@@ -135,9 +135,12 @@ func TestSkillListsTheRealExitCodes(t *testing.T) {
 // skill tells an agent to run first -- exits 137 with both streams empty.
 // Unexplained, that reads as a broken build, and the natural response cannot
 // work: retrying changes nothing, the approval has to come from Finder.
+// The attribute name is pinned too: an earlier wording named `--no-quarantine`,
+// which Homebrew no longer offers while still stamping every cask it installs,
+// and a guard on the mechanism is what keeps that from drifting back.
 func TestSkillWarnsAboutTheGatekeeperKill(t *testing.T) {
 	body := readSkillFile(t, "skills/svc/SKILL.md")
-	for _, want := range []string{"Gatekeeper", "137", "Finder"} {
+	for _, want := range []string{"Gatekeeper", "137", "Finder", "com.apple.quarantine"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("skills/svc/SKILL.md must mention %q: a silent exit 137 on macOS "+
 				"is the one failure an agent cannot diagnose from what it printed", want)
