@@ -18,12 +18,12 @@
           "0409": {
             "Comments": "",
             "CompanyName": "",
-            "FileDescription": "svc",
+            "FileDescription": "SVC",
             "FileVersion": "1.1.1.0",
             "InternalName": "svc",
             "LegalCopyright": "MIT License",
             "OriginalFilename": "svc.exe",
-            "ProductName": "svc",
+            "ProductName": "SVC",
             "ProductVersion": "1.1.1.0"
           }
         }

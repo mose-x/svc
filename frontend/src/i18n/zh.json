@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "svc",
+    "title": "SVC",
     "configured": "已配置",
     "notConfigured": "未配置",
     "inPathOnly": "仅在 PATH 中",

@@ -1,6 +1,6 @@
 {
   "app": {
-    "title": "svc",
+    "title": "SVC",
     "configured": "Configured",
     "notConfigured": "Not Configured",
     "inPathOnly": "In PATH Only",
@@ -245,7 +245,7 @@
     "applyUpdateFail": "Failed to apply update: {{error}}"
   },
   "home": {
-    "welcome": "svc",
+    "welcome": "SVC",
     "subtitle": "Manage your development environment in one place. Install, switch, and configure SDK versions with ease.",
     "totalSdks": "Total SDKs",
     "configured": "Configured",

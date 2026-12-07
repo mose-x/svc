@@ -116,7 +116,7 @@ hint_font = load_font(14)
 small_font = load_font(12)
 cx = w / 2
 
-draw.text((cx, 40), "svc", fill=(30, 30, 46, 255),
+draw.text((cx, 40), "SVC", fill=(30, 30, 46, 255),
           font=title_font, anchor="mm")
 draw.text((cx, 130),
           "Drag the app icon to the Applications folder on the right",
@@ -136,7 +136,7 @@ PYEOF
 
 DMG_NAME="svc-${VERSION}-macos-${ASSET_ARCH}.dmg"
 create-dmg \
-  --volname "svc" \
+  --volname "SVC" \
   --background "$BG_PATH" \
   --window-pos 200 120 \
   --window-size 660 400 \
