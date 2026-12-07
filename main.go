@@ -65,7 +65,7 @@ func runGUI() {
 	}
 
 	err := wails.Run(&options.App{
-		Title:            "svc",
+		Title:            "SVC",
 		Width:            1200,
 		Height:           800,
 		DisableResize:    true,
