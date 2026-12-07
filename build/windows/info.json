@@ -6,9 +6,9 @@
 		"0409": {
 			"ProductVersion": "0.1.0",
 			"CompanyName": "",
-			"FileDescription": "svc",
+			"FileDescription": "SVC",
 			"LegalCopyright": "MIT License",
-			"ProductName": "svc",
+			"ProductName": "SVC",
 			"Comments": "SDK Version Management Tool"
 		}
 	}

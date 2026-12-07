@@ -83,7 +83,7 @@ mkdir -p "$STAGING/share/applications"
 cat > "$STAGING/share/applications/sdkversioncontrol.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=svc
+Name=SVC
 Comment=Manage SDK versions in one place
 Exec=/usr/bin/svc
 Icon=sdkversioncontrol
@@ -109,7 +109,7 @@ fpm -s dir -t deb \
   --depends libwebkit2gtk-4.0-37 \
   --depends libayatana-appindicator3-1 \
   --depends librsvg2-2 \
-  --description "svc" \
+  --description "SVC" \
   -p "build/bin/${DEB_NAME}" \
   "build/bin/${ASSET_NAME}=/usr/bin/svc" \
   "$STAGING/share/=/usr/share/"
@@ -120,7 +120,7 @@ fpm -s dir -t rpm \
   --depends webkit2gtk3 \
   --depends libayatana-appindicator3 \
   --depends librsvg2 \
-  --description "svc" \
+  --description "SVC" \
   -p "build/bin/${RPM_NAME}" \
   "build/bin/${ASSET_NAME}=/usr/bin/svc" \
   "$STAGING/share/=/usr/share/"
