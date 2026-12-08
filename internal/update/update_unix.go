@@ -85,39 +85,62 @@ func secureUpdatePayload(fixedPath string) (string, error) {
 	return securePath, nil
 }
 
-// buildBundleVersionSync renders the sh snippet that keeps a macOS .app
-// bundle's Info.plist in step with the binary that was just put in place.
-// exeQ is the already shell-quoted path of that binary.
+// bundleDisplayName is the name macOS shows for the app in the menu bar, the
+// Dock, Launchpad and Spotlight. It has to agree with wails.json's
+// info.productName, which is what both Info.plist templates are rendered from;
+// nothing at build time derives one from the other, so displayname_test.go in
+// the root package pins the two together.
+const bundleDisplayName = "SVC"
+
+// buildBundleInfoSync renders the sh snippet that keeps a macOS .app bundle's
+// Info.plist in step with the binary that was just put in place. exeQ is the
+// already shell-quoted path of that binary.
 //
 // A self-update only replaces Contents/MacOS/svc, so without this the bundle
 // keeps reporting the version its .dmg was built with -- Finder "Get Info",
 // LaunchServices and anything else reading CFBundleShortVersionString -- even
-// though `svc version` and the in-app About page are already correct.
+// though `svc version` and the in-app About page are already correct. The
+// display name goes stale the same way: a bundle installed before the app was
+// renamed carries CFBundleName=svc and no CFBundleDisplayName at all, and no
+// amount of binary swapping fixes either, so the menu bar keeps showing the
+// old name after an otherwise successful update.
 //
-// The stamp is read back from the binary itself instead of being threaded
+// The version is read back from the binary itself instead of being threaded
 // through from version.json: both scripts already exec that binary to relaunch
 // it, and deriving the version from the bytes that actually landed keeps the
 // rollback path from ever disagreeing with what it restored. The value is
 // re-checked against a strict charset before it reaches PlistBuddy, so hostile
-// or truncated `version` output cannot inject shell.
+// or truncated `version` output cannot inject shell. The name needs no such
+// check -- it is a compile-time constant, quoted once by shellQuote -- but it
+// is stamped inside the same guard, so an unusable version still leaves the
+// plist wholly untouched rather than half-renamed.
+//
+// Both name keys go through Set-then-Add because CFBundleDisplayName only
+// entered the plist templates with the rename: a bundle built before that has
+// to grow the key rather than have it set.
 //
 // Outside an .app bundle -- every Linux layout -- there is no Info.plist next
 // to the binary's parent directory and the whole snippet is a no-op.
-func buildBundleVersionSync(exeQ string) string {
-	return fmt.Sprintf(`plist="$(dirname %s)/../Info.plist"
+func buildBundleInfoSync(exeQ string) string {
+	return fmt.Sprintf(`plist="$(dirname %[1]s)/../Info.plist"
 if [ -f "$plist" ] && [ -x /usr/libexec/PlistBuddy ]; then
-    new_ver=$(%s version 2>/dev/null | awk '{print $2; exit}')
+    new_ver=$(%[1]s version 2>/dev/null | awk '{print $2; exit}')
     case "$new_ver" in
     '' | *[!A-Za-z0-9._+-]*) new_ver="" ;;
     esac
     if [ -n "$new_ver" ]; then
-        echo "Syncing bundle version to $new_ver..."
+        new_name=%[2]s
+        echo "Syncing bundle info to $new_name $new_ver..."
+        for key in CFBundleName CFBundleDisplayName; do
+            /usr/libexec/PlistBuddy -c "Set :$key $new_name" "$plist" 2>/dev/null ||
+                /usr/libexec/PlistBuddy -c "Add :$key string $new_name" "$plist" 2>/dev/null || true
+        done
         for key in CFBundleShortVersionString CFBundleVersion; do
             /usr/libexec/PlistBuddy -c "Set :$key $new_ver" "$plist" 2>/dev/null ||
                 /usr/libexec/PlistBuddy -c "Add :$key string $new_ver" "$plist" 2>/dev/null || true
         done
     fi
-fi`, exeQ, exeQ)
+fi`, exeQ, shellQuote(bundleDisplayName))
 }
 
 // buildRelaunchBlock renders the two script lines that start the binary the
@@ -149,7 +172,7 @@ func buildUnixUpdateScript(pid int, currentExe, bak, newExe, expectedHash string
 	bakQ := shellQuote(bak)
 	newQ := shellQuote(newExe)
 	hashQ := shellQuote(expectedHash)
-	plistSync := buildBundleVersionSync(exeQ)
+	plistSync := buildBundleInfoSync(exeQ)
 	launch := buildRelaunchBlock(relaunch, "Starting new version...", exeQ)
 	return fmt.Sprintf(`#!/bin/sh
 expected_hash=%s
@@ -207,7 +230,7 @@ fi
 func buildUnixRollbackScript(pid int, bak, currentExe string, relaunch bool) string {
 	exeQ := shellQuote(currentExe)
 	bakQ := shellQuote(bak)
-	plistSync := buildBundleVersionSync(exeQ)
+	plistSync := buildBundleInfoSync(exeQ)
 	launch := buildRelaunchBlock(relaunch, "Starting restored version...", exeQ)
 	return fmt.Sprintf(`#!/bin/sh
 echo "Waiting for application to close..."
