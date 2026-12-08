@@ -8,14 +8,17 @@ import (
 	"testing"
 )
 
-// The app's display name is spelled in eleven places that no build step derives
+// The app's display name is spelled in twelve places that no build step derives
 // from one another: the Wails window title, wails.json (which feeds both the
 // macOS Info.plist templates and the NSIS installer), two Windows version-info
 // resources, the DMG volume name, the Linux .desktop entry, the deb and rpm
-// descriptions, the HTML <title> and both i18n catalogs. A rename that misses
-// one of them ships an app whose window says SVC while the taskbar still says
-// svc, and nothing at runtime ever complains. That is not hypothetical: the
-// frontend <title> still read "SDK Version Control" two renames later.
+// descriptions, the HTML <title>, both i18n catalogs and the constant a macOS
+// self-update stamps back into an installed bundle's Info.plist. A rename that
+// misses one of them ships an app whose window says SVC while the taskbar still
+// says svc, and nothing at runtime ever complains. That is not hypothetical: the
+// frontend <title> still read "SDK Version Control" two renames later, and the
+// self-update stamp only ever rewrote the version keys, so an updated bundle
+// kept the menu-bar name it was installed with.
 //
 // wails.json is the source of truth here because it is the only one of them a
 // build consumes ({{.Info.ProductName}}); every other surface is compared to it.
@@ -100,6 +103,11 @@ func TestDisplayNameIsSpelledTheSameEverywhere(t *testing.T) {
 		{"app.title in the English catalog", jsonStringAt(t, decodedJSON(t, "frontend/src/i18n/en.json"), "app.title")},
 		{"app.title in the Chinese catalog", jsonStringAt(t, decodedJSON(t, "frontend/src/i18n/zh.json"), "app.title")},
 		{"home.welcome in the English catalog", jsonStringAt(t, decodedJSON(t, "frontend/src/i18n/en.json"), "home.welcome")},
+		// A self-update replaces only Contents/MacOS/svc, so the name has to be
+		// written back into the installed bundle's Info.plist by the script the
+		// running binary renders. That script is built from this constant, not
+		// from wails.json, which is what makes it a twelfth place to forget.
+		{"the name self-update stamps into Info.plist", onlyCapture(t, "internal/update/update_unix.go", `bundleDisplayName = "([^"]+)"`)},
 	}
 	for _, surface := range surfaces {
 		if surface.got != name {

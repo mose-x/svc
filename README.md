@@ -1,4 +1,4 @@
-# svc
+# SVC
 
 A cross-platform desktop application for unified management of multiple SDK versions (Node.js, JDK, Go, Python, Rust, etc.), including installation, switching, environment variable configuration, and self-update with integrity verification.
 
@@ -69,8 +69,8 @@ See [Command Line](#command-line) for the full reference.
 ![Jdk](./image/jdk.png)
 #### download
 ![download](./image/download.png)
-#### svc warning
-![svc](./image/sys_path_check.png)
+#### SVC warning
+![SVC](./image/sys_path_check.png)
 #### setting
 ![setting](./image/setting.png)
 
@@ -84,8 +84,8 @@ svc versions nodejs --lts         # what can be installed, newest first
 svc install nodejs 22.11.0        # download, verify, activate
 svc switch nodejs 20.18.0         # point the shims at an installed version
 svc current nodejs                # the active version, and nothing else
-svc doctor                        # check svc's own setup, repair what it can
-svc self update                   # update svc itself
+svc doctor                        # check SVC's own setup, repair what it can
+svc self update                   # update SVC itself
 ```
 
 Two guarantees hold for every command:
@@ -115,7 +115,7 @@ These predate the CLI and keep the behaviour they have always had. `svc version`
 | `-q`, `--quiet` | Results and errors only — no progress, no notes |
 | `-y`, `--yes` | Answer yes to every confirmation prompt |
 | `--no-color` | Never emit ANSI colour sequences |
-| `--no-wait` | Fail with exit 7 instead of waiting when another svc operation holds the lock |
+| `--no-wait` | Fail with exit 7 instead of waiting when another SVC operation holds the lock |
 | `--lang zh\|en` | Message language. Default: `$SVC_LANG`, then `language` in `settings.json` |
 | `--install-path <dir>` | Operate on another SVC home for this run only; never saved |
 
@@ -144,7 +144,7 @@ Stable by contract: a script keys on the number rather than on a localized sente
 | 4 | Integrity — checksum mismatch, incomplete SDK tree, version mismatch |
 | 5 | Cancelled — SIGINT, or a declined confirmation prompt |
 | 6 | Network — HTTP status, proxy policy, disallowed scheme |
-| 7 | Busy — another svc process holds the operation lock and `--no-wait` was given |
+| 7 | Busy — another SVC process holds the operation lock and `--no-wait` was given |
 
 ### Commands
 
@@ -160,9 +160,9 @@ Aliases are in parentheses.
 | `svc dir <sdk>` | The install directory |
 | `svc url <sdk> <version>` | The download URL, with the configured proxy and GitHub mirror already applied |
 | `svc conflicts <sdk>` | System PATH and environment entries that compete with the shims. Exits 0 whether or not any were found |
-| `svc path` | Every PATH entry that looks like an SDK, what svc identified it as, and whether svc manages it |
+| `svc path` | Every PATH entry that looks like an SDK, what SVC identified it as, and whether SVC manages it |
 | `svc storage` | Disk usage per SDK, version counts, the active one, and the leftover download cache |
-| `svc about` | svc's own version, the Go version it was built with, its license and its repository |
+| `svc about` | SVC's own version, the Go version it was built with, its license and its repository |
 
 **Install and switch**
 
@@ -198,9 +198,9 @@ The group is named `pkg` rather than `npm`: a subcommand may not share a name wi
 | Command | What it does |
 |---|---|
 | `svc clean tmp` | Empty the download and extraction cache |
-| `svc clean logs` | Delete every svc log file and reopen today's empty |
+| `svc clean logs` | Delete every SVC log file and reopen today's empty |
 | `svc clean inactive <sdk>` | Delete every version of an SDK except the active one |
-| `svc logs list` | List svc's own log files |
+| `svc logs list` | List SVC's own log files |
 | `svc logs show <file>` | Print one of them |
 | `svc logs dir` | The log directory |
 | `svc logs rm <file>...` | Delete log files |
@@ -221,19 +221,19 @@ The group is named `pkg` rather than `npm`: a subcommand may not share a name wi
 
 `svc settings` also answers to `svc config`. `settings set installPath` does not edit a field: it migrates the whole SDK tree, backs the old one up to the desktop and re-runs the shim setup.
 
-**svc itself**
+**SVC itself**
 
 | Command | What it does |
 |---|---|
-| `svc self check` | Whether a newer svc release is published |
+| `svc self check` | Whether a newer SVC release is published |
 | `svc self update` | Download it, verify its checksum, and hand the running binary to a swap script |
 | `svc self rollback` | Restore the `<exe>.bak` the previous update left behind |
 
 ### Concurrency
 
-Every command that changes something svc owns — `install`, `reinstall`, `switch`, `uninstall`, `import`, `clean tmp`, `clean inactive`, the `pkg` mutations, `settings set`, `settings token`, `endpoints set`, `endpoints unset`, `self update`, `self rollback` — takes a cross-process lock on the SVC directory before touching `config.json`, `shims.json` or the shell rc. A terminal running next to an open window is serialized instead of racing it. By default a command waits and says so on stderr; `--no-wait` makes it fail with exit 7.
+Every command that changes something SVC owns — `install`, `reinstall`, `switch`, `uninstall`, `import`, `clean tmp`, `clean inactive`, the `pkg` mutations, `settings set`, `settings token`, `endpoints set`, `endpoints unset`, `self update`, `self rollback` — takes a cross-process lock on the SVC directory before touching `config.json`, `shims.json` or the shell rc. A terminal running next to an open window is serialized instead of racing it. By default a command waits and says so on stderr; `--no-wait` makes it fail with exit 7.
 
-The log commands are the exception and take no lock: they touch the log directory only, every svc process writes to it independently, and a file deleted under a running process is simply recreated.
+The log commands are the exception and take no lock: they touch the log directory only, every SVC process writes to it independently, and a file deleted under a running process is simply recreated.
 
 ### Shell Completion
 
@@ -420,7 +420,7 @@ There is no manifest to fetch. The app queries the GitHub Releases API at the `u
 1. **Check**: In-app "Check for Updates" reads the release list, picks the newest stable tag and compares it with the running version semantically.
 2. **Download**: User clicks "Download & Install"; the new binary is downloaded to a temp path with real-time progress, applying the configured GitHub mirror and proxy.
 3. **Verify**: the expected digest is looked up by filename in that release's `sha256sums.txt` asset and compared with the SHA256 of what actually landed. On mismatch the temp file is deleted and the update aborts (defense against CDN tampering or partial downloads). A release without `sha256sums.txt` logs a warning and skips verification, so older releases stay updatable.
-4. **Apply**: A shell/batch script is spawned that waits for the app to exit, backs up the current binary to `<exe>.bak`, replaces it with the new one, and relaunches. On macOS it also re-stamps `CFBundleShortVersionString` and `CFBundleVersion` in the bundle's `Info.plist`, which swapping the binary alone leaves behind.
+4. **Apply**: A shell/batch script is spawned that waits for the app to exit, backs up the current binary to `<exe>.bak`, replaces it with the new one, and relaunches. On macOS it also re-stamps `CFBundleShortVersionString`, `CFBundleVersion`, `CFBundleName` and `CFBundleDisplayName` in the bundle's `Info.plist`, which swapping the binary alone leaves behind. That script is rendered by the *running* binary, so a bundle picks up a display-name change only from the first update performed by a build that already knows the new name.
 5. **Rollback** (optional): If the new version misbehaves, "Rollback" in Settings restores `<exe>.bak` via the same wait-replace-relaunch pattern. One-shot — `.bak` always holds the immediately previous version.
 
 ### Asset Selection

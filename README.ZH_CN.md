@@ -1,4 +1,4 @@
-# svc
+# SVC
 
 一个跨平台桌面应用，用于统一管理多种 SDK（Node.js、JDK、Go、Python、Rust 等）的版本安装、切换、环境变量配置，以及带完整性校验的应用内自更新。
 
@@ -70,7 +70,7 @@
 #### 一键导入安装
 ![download](./image/download_cn.png)
 #### 非SVC管理提示
-![svc](./image/sys_path_check_cn.png)
+![SVC](./image/sys_path_check_cn.png)
 #### 设置
 ![setting](./image/setting_cn.png)
 
@@ -84,8 +84,8 @@ svc versions nodejs --lts         # 可安装的版本，从新到旧
 svc install nodejs 22.11.0        # 下载、校验、激活
 svc switch nodejs 20.18.0         # 把 shim 指向已安装的版本
 svc current nodejs                # 只输出激活版本
-svc doctor                        # 自检 svc 自身的安装，能修的就修
-svc self update                   # 更新 svc 自己
+svc doctor                        # 自检 SVC 自身的安装，能修的就修
+svc self update                   # 更新 SVC 自己
 ```
 
 所有命令都满足两条保证：
@@ -115,7 +115,7 @@ svc self update                   # 更新 svc 自己
 | `-q`、`--quiet` | 只输出结果与错误——没有进度，没有提示 |
 | `-y`、`--yes` | 对所有确认提示回答「是」 |
 | `--no-color` | 绝不输出 ANSI 颜色序列 |
-| `--no-wait` | 有其他 svc 操作持锁时直接以退出码 7 失败，而不是等待 |
+| `--no-wait` | 有其他 SVC 操作持锁时直接以退出码 7 失败，而不是等待 |
 | `--lang zh\|en` | 消息语言。默认取 `$SVC_LANG`，其次取 `settings.json` 里的 `language` |
 | `--install-path <dir>` | 仅本次运行使用另一个 SVC home；不会写盘 |
 
@@ -144,7 +144,7 @@ svc self update                   # 更新 svc 自己
 | 4 | 完整性——校验和不匹配、SDK 目录不完整、版本不匹配 |
 | 5 | 已取消——SIGINT，或确认提示被拒绝 |
 | 6 | 网络——HTTP 状态码、代理策略、不允许的协议 |
-| 7 | 忙——有其他 svc 进程持有操作锁，且传了 `--no-wait` |
+| 7 | 忙——有其他 SVC 进程持有操作锁，且传了 `--no-wait` |
 
 ### 命令
 
@@ -160,9 +160,9 @@ svc self update                   # 更新 svc 自己
 | `svc dir <sdk>` | 安装目录 |
 | `svc url <sdk> <version>` | 下载 URL，已套用配置好的代理与 GitHub 镜像 |
 | `svc conflicts <sdk>` | 与 shim 竞争的系统 PATH 与环境变量条目。无论是否发现冲突都退出 0 |
-| `svc path` | 所有看起来像 SDK 的 PATH 条目、svc 把它识别成了什么、以及是否已由 svc 接管 |
+| `svc path` | 所有看起来像 SDK 的 PATH 条目、SVC 把它识别成了什么、以及是否已由 SVC 接管 |
 | `svc storage` | 每个 SDK 的磁盘占用、版本数、激活版本，以及残留的下载缓存 |
-| `svc about` | svc 自身的版本、构建所用的 Go 版本、协议与仓库地址 |
+| `svc about` | SVC 自身的版本、构建所用的 Go 版本、协议与仓库地址 |
 
 **安装与切换**
 
@@ -198,9 +198,9 @@ svc self update                   # 更新 svc 自己
 | 命令 | 作用 |
 |---|---|
 | `svc clean tmp` | 清空下载与解压缓存 |
-| `svc clean logs` | 删除所有 svc 日志文件，并重新打开一个空的当日日志 |
+| `svc clean logs` | 删除所有 SVC 日志文件，并重新打开一个空的当日日志 |
 | `svc clean inactive <sdk>` | 删除某个 SDK 除激活版本外的所有版本 |
-| `svc logs list` | 列出 svc 自己的日志文件 |
+| `svc logs list` | 列出 SVC 自己的日志文件 |
 | `svc logs show <file>` | 打印其中一个 |
 | `svc logs dir` | 日志目录 |
 | `svc logs rm <file>...` | 删除日志文件 |
@@ -221,19 +221,19 @@ svc self update                   # 更新 svc 自己
 
 `svc settings` 也可写作 `svc config`。`settings set installPath` 不是改一个字段：它会迁移整棵 SDK 目录树、把旧目录备份到桌面，并在新位置重跑 shim 初始化。
 
-**svc 自身**
+**SVC 自身**
 
 | 命令 | 作用 |
 |---|---|
-| `svc self check` | 是否已发布更新的 svc 版本 |
+| `svc self check` | 是否已发布更新的 SVC 版本 |
 | `svc self update` | 下载新版本、校验其校验和，并把运行中的二进制交给替换脚本 |
 | `svc self rollback` | 恢复上次升级留下的 `<exe>.bak` |
 
 ### 并发
 
-所有会改动 svc 所管内容的命令——`install`、`reinstall`、`switch`、`uninstall`、`import`、`clean tmp`、`clean inactive`、`pkg` 下的各类变更、`settings set`、`settings token`、`endpoints set`、`endpoints unset`、`self update`、`self rollback`——在动 `config.json`、`shims.json` 或 shell rc 之前，都会对 SVC 目录取一把跨进程锁。因此终端与开着的窗口之间是排队执行，而不是互相竞争。默认行为是等待，并在 stderr 上说明；加 `--no-wait` 则直接以退出码 7 失败。
+所有会改动 SVC 所管内容的命令——`install`、`reinstall`、`switch`、`uninstall`、`import`、`clean tmp`、`clean inactive`、`pkg` 下的各类变更、`settings set`、`settings token`、`endpoints set`、`endpoints unset`、`self update`、`self rollback`——在动 `config.json`、`shims.json` 或 shell rc 之前，都会对 SVC 目录取一把跨进程锁。因此终端与开着的窗口之间是排队执行，而不是互相竞争。默认行为是等待，并在 stderr 上说明；加 `--no-wait` 则直接以退出码 7 失败。
 
-日志类命令是例外，不取锁：它们只动日志目录，每个 svc 进程都独立往里写，而在一个正在运行的进程脚下被删掉的日志文件会被重新创建。
+日志类命令是例外，不取锁：它们只动日志目录，每个 SVC 进程都独立往里写，而在一个正在运行的进程脚下被删掉的日志文件会被重新创建。
 
 ### Shell 补全
 
@@ -420,7 +420,7 @@ Homebrew 7 会拒绝加载未信任第三方 tap 的**任何**条目，上面的
 1. **检查**：应用内「检查更新」读取 release 列表，选出最新的稳定 tag，与当前运行版本按语义化版本比较。
 2. **下载**：用户点「下载并安装」；新二进制下载到临时路径，实时显示进度，应用配置的 GitHub 镜像和代理。
 3. **校验**：按文件名在该 release 的 `sha256sums.txt` 资源里查出期望摘要，与实际下载到的文件算出的 SHA256 比对。不匹配则删除临时文件并中止更新（防御 CDN 篡改或下载不完整）。如果某个 release 没有 `sha256sums.txt`，则记录一条警告并跳过校验，这样老版本依然可以更新。
-4. **应用**：生成 shell/batch 脚本，等待应用退出 → 备份当前二进制到 `<exe>.bak` → 替换为新版本 → 重启。在 macOS 上还会重写 bundle 内 `Info.plist` 的 `CFBundleShortVersionString` 和 `CFBundleVersion` —— 只换二进制的话这两个值会留在旧版本上。
+4. **应用**：生成 shell/batch 脚本，等待应用退出 → 备份当前二进制到 `<exe>.bak` → 替换为新版本 → 重启。在 macOS 上还会重写 bundle 内 `Info.plist` 的 `CFBundleShortVersionString`、`CFBundleVersion`、`CFBundleName` 和 `CFBundleDisplayName` —— 只换二进制的话这几个值会留在旧版本上。该脚本由**正在运行的**二进制渲染，所以显示名的变更要等到「已经知道新名字的版本」去执行更新时，才会落到 bundle 上。
 5. **回滚**（可选）：新版本出问题时，设置页的「回滚」通过同样的等待-替换-重启模式恢复 `<exe>.bak`。一次性 —— `.bak` 始终指向紧邻的上一版本。
 
 ### 资源选择

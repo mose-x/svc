@@ -3,6 +3,7 @@
 package update
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -213,7 +214,7 @@ func TestSecureUpdatePayload_MissingFile(t *testing.T) {
 	}
 }
 
-// --- macOS bundle version sync ---
+// --- macOS bundle Info.plist sync ---
 
 // writeFakeSvcBinary writes an executable that answers `version` with
 // "svc <ver>", standing in for the real binary so the tests need no build.
@@ -243,8 +244,10 @@ func plistValue(t *testing.T, plist, key string) string {
 }
 
 // fakeAppBundle builds <dir>/svc.app/Contents/{MacOS/svc,Info.plist} with both
-// version keys still at the version the "dmg" shipped, and returns the paths
-// of the binary and the plist.
+// version keys still at the version the "dmg" shipped, the pre-rename
+// CFBundleName and no CFBundleDisplayName at all, and returns the paths of the
+// binary and the plist. That is exactly the shape a bundle installed before the
+// display-name change has, which is the one a self-update has to repair.
 func fakeAppBundle(t *testing.T, staleVersion string) (exe, plist string) {
 	t.Helper()
 	macOS := filepath.Join(t.TempDir(), "svc.app", "Contents", "MacOS")
@@ -273,49 +276,73 @@ func fakeAppBundle(t *testing.T, staleVersion string) (exe, plist string) {
 	return exe, plist
 }
 
-// TestBuildBundleVersionSync pins the shape of the snippet: the version is read
-// back from the binary that just landed (never interpolated from Go), both
-// bundle keys are stamped, and the value is charset-checked before it reaches
+// TestBuildBundleInfoSync pins the shape of the snippet: the version is read
+// back from the binary that just landed (never interpolated from Go), all four
+// bundle keys are stamped, and the version is charset-checked before it reaches
 // PlistBuddy. The plist and PlistBuddy guards are what make it a no-op on
 // Linux, where the installed binary has no bundle around it.
-func TestBuildBundleVersionSync(t *testing.T) {
-	snippet := buildBundleVersionSync(shellQuote("/Applications/svc.app/Contents/MacOS/svc"))
+func TestBuildBundleInfoSync(t *testing.T) {
+	snippet := buildBundleInfoSync(shellQuote("/Applications/svc.app/Contents/MacOS/svc"))
 	for _, want := range []string{
 		`plist="$(dirname '/Applications/svc.app/Contents/MacOS/svc')/../Info.plist"`,
 		`[ -f "$plist" ]`,
 		`[ -x /usr/libexec/PlistBuddy ]`,
 		`'/Applications/svc.app/Contents/MacOS/svc' version`,
+		"CFBundleName",
+		"CFBundleDisplayName",
 		"CFBundleShortVersionString",
 		"CFBundleVersion",
 		`*[!A-Za-z0-9._+-]*) new_ver=""`,
+		// The name is a Go constant, so it is interpolated literally -- but
+		// through shellQuote, never bare into the PlistBuddy command line.
+		"new_name=" + shellQuote(bundleDisplayName),
 	} {
 		if !strings.Contains(snippet, want) {
-			t.Errorf("buildBundleVersionSync missing %q\n--- snippet ---\n%s", want, snippet)
+			t.Errorf("buildBundleInfoSync missing %q\n--- snippet ---\n%s", want, snippet)
 		}
+	}
+	// The name keys must be stamped inside the same guard as the version keys:
+	// an unusable `version` has to leave the plist wholly alone, not half-renamed.
+	if strings.Index(snippet, "CFBundleName") < strings.Index(snippet, `if [ -n "$new_ver" ]`) {
+		t.Errorf("the display name is stamped before the version guard\n--- snippet ---\n%s", snippet)
 	}
 }
 
-// TestBuildBundleVersionSync_QuotesHostilePaths: the exe path is interpolated
+// TestBundleInfoSync_DisplayNameSurvivesTheShell reads the rendered assignment
+// back through /bin/sh. A rename that introduces a space or a quote has to fail
+// here rather than at swap time, when the running binary is already named .bak.
+func TestBundleInfoSync_DisplayNameSurvivesTheShell(t *testing.T) {
+	script := "new_name=" + shellQuote(bundleDisplayName) + "\nprintf %s \"$new_name\""
+	out, err := exec.Command("/bin/sh", "-c", script).Output()
+	if err != nil {
+		t.Fatalf("/bin/sh rejected the rendered assignment: %v\n--- script ---\n%s", err, script)
+	}
+	if string(out) != bundleDisplayName {
+		t.Errorf("the shell round-trip turned %q into %q", bundleDisplayName, out)
+	}
+}
+
+// TestBuildBundleInfoSync_QuotesHostilePaths: the exe path is interpolated
 // only through the caller's shellQuote, so a path with spaces and quotes stays
 // a single argument.
-func TestBuildBundleVersionSync_QuotesHostilePaths(t *testing.T) {
+func TestBuildBundleInfoSync_QuotesHostilePaths(t *testing.T) {
 	hostile := `/tmp/o'halloran/svc app/Contents/MacOS/svc`
-	snippet := buildBundleVersionSync(shellQuote(hostile))
+	snippet := buildBundleInfoSync(shellQuote(hostile))
 	want := shellQuote(hostile) + " version"
 	if !strings.Contains(snippet, want) {
 		t.Errorf("snippet does not quote the hostile path; want substring %q\n--- snippet ---\n%s", want, snippet)
 	}
 }
 
-// TestBundleVersionSync_NoOpOutsideAppBundle runs on every Unix CI host: with
+// TestBundleInfoSync_NoOpOutsideAppBundle runs on every Unix CI host: with
 // no Info.plist next to the binary's parent the snippet must exit 0 and touch
 // nothing, which is what keeps the shared Linux update path unaffected.
-func TestBundleVersionSync_NoOpOutsideAppBundle(t *testing.T) {
+func TestBundleInfoSync_NoOpOutsideAppBundle(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "svc")
 	writeFakeSvcBinary(t, exe, "9.9.9")
 
-	runSh(t, "set -e\n"+buildBundleVersionSync(shellQuote(exe)))
+	runSh(t, "set -e\n"+buildBundleInfoSync(shellQuote(exe)))
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -330,9 +357,9 @@ func TestBundleVersionSync_NoOpOutsideAppBundle(t *testing.T) {
 	}
 }
 
-// TestBundleVersionSync_StampsInfoPlist is the end-to-end half on the only
+// TestBundleInfoSync_StampsInfoPlist is the end-to-end half on the only
 // platform that has both a bundle and PlistBuddy.
-func TestBundleVersionSync_StampsInfoPlist(t *testing.T) {
+func TestBundleInfoSync_StampsInfoPlist(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("Info.plist stamping is macOS-only")
 	}
@@ -341,22 +368,31 @@ func TestBundleVersionSync_StampsInfoPlist(t *testing.T) {
 	}
 	exe, plist := fakeAppBundle(t, "2.0.2-rc1")
 
-	runSh(t, buildBundleVersionSync(shellQuote(exe)))
+	runSh(t, buildBundleInfoSync(shellQuote(exe)))
 
 	for _, key := range []string{"CFBundleShortVersionString", "CFBundleVersion"} {
 		if got := plistValue(t, plist, key); got != "9.9.9" {
 			t.Errorf("%s = %q; want the version the binary reports (9.9.9)", key, got)
 		}
 	}
-	if got := plistValue(t, plist, "CFBundleName"); got != "svc" {
-		t.Errorf("unrelated key CFBundleName = %q; want svc (only the version keys may change)", got)
+	// CFBundleName exercises the Set path and CFBundleDisplayName the Add path:
+	// a pre-rename bundle has the first key and not the second, so an
+	// unconditional Set would silently leave the name Launchpad and Spotlight
+	// prefer missing.
+	for _, key := range []string{"CFBundleName", "CFBundleDisplayName"} {
+		if got := plistValue(t, plist, key); got != bundleDisplayName {
+			t.Errorf("%s = %q; want the display name the binary was built with (%q)", key, got, bundleDisplayName)
+		}
 	}
 }
 
-// TestBundleVersionSync_RejectsHostileVersionOutput proves the charset filter:
-// a binary whose `version` output carries shell metacharacters must leave the
-// plist alone instead of injecting into the PlistBuddy command line.
-func TestBundleVersionSync_RejectsHostileVersionOutput(t *testing.T) {
+// TestBundleInfoSync_RejectsHostileVersionOutput proves the charset filter: a
+// binary whose `version` output carries shell metacharacters must leave the
+// plist alone instead of injecting into the PlistBuddy command line. "Alone"
+// means all four keys, including the display name, which is a constant and so
+// would be perfectly writable -- a bundle half-synced by a run whose binary
+// proved unusable is worse than one not synced at all.
+func TestBundleInfoSync_RejectsHostileVersionOutput(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("Info.plist stamping is macOS-only")
 	}
@@ -389,8 +425,12 @@ func TestBundleVersionSync_RejectsHostileVersionOutput(t *testing.T) {
 	if err := os.WriteFile(plist, []byte(stale), 0644); err != nil {
 		t.Fatal(err)
 	}
+	before, err := os.ReadFile(plist)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	runSh(t, buildBundleVersionSync(shellQuote(exe)))
+	runSh(t, buildBundleInfoSync(shellQuote(exe)))
 
 	if _, err := os.Stat(marker); err == nil {
 		t.Error("hostile `version` output reached the shell; the charset filter must blank it")
@@ -398,12 +438,19 @@ func TestBundleVersionSync_RejectsHostileVersionOutput(t *testing.T) {
 	if got := plistValue(t, plist, "CFBundleShortVersionString"); got != "2.0.2-rc1" {
 		t.Errorf("CFBundleShortVersionString = %q; want it left alone for an unusable version", got)
 	}
+	after, err := os.ReadFile(plist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Errorf("an unusable version still changed the plist\n--- before ---\n%s\n--- after ---\n%s", before, after)
+	}
 }
 
-// TestBuildUnixUpdateScript_SyncsBundleVersion pins the placement: the stamp
-// must run after the checksum verify (never on a payload that failed it) and
-// before the relaunch, so LaunchServices sees the new version at launch.
-func TestBuildUnixUpdateScript_SyncsBundleVersion(t *testing.T) {
+// TestBuildUnixUpdateScript_SyncsBundleInfo pins the placement: the stamp must
+// run after the checksum verify (never on a payload that failed it) and before
+// the relaunch, so LaunchServices sees the new name and version at launch.
+func TestBuildUnixUpdateScript_SyncsBundleInfo(t *testing.T) {
 	exe := "/Applications/svc.app/Contents/MacOS/svc"
 	script := buildUnixUpdateScript(1, exe, exe+".bak", "/tmp/payload", "abc", true)
 
@@ -420,9 +467,9 @@ func TestBuildUnixUpdateScript_SyncsBundleVersion(t *testing.T) {
 	}
 }
 
-// TestBuildUnixRollbackScript_SyncsBundleVersion: a rollback restores the .bak
+// TestBuildUnixRollbackScript_SyncsBundleInfo: a rollback restores the .bak
 // binary, so the bundle must go back to the version that binary reports too.
-func TestBuildUnixRollbackScript_SyncsBundleVersion(t *testing.T) {
+func TestBuildUnixRollbackScript_SyncsBundleInfo(t *testing.T) {
 	exe := "/Applications/svc.app/Contents/MacOS/svc"
 	script := buildUnixRollbackScript(1, exe+".bak", exe, true)
 
