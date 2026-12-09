@@ -27,6 +27,38 @@ esac
 
 APP="build/bin/svc.app"
 
+# --- Code signing mode
+# Apple Silicon leaves no choice: the kernel refuses to exec an arm64 Mach-O
+# carrying no LC_CODE_SIGNATURE at all -- launchd reports "Launchd job spawn
+# failed" with POSIX error 163 and the app never even reaches Gatekeeper. Go's
+# linker ad-hoc signs every darwin/arm64 binary it produces, so the signature is
+# there to keep; stripping it makes the artifact unrunnable on the only
+# architecture it was built for. The two architectures are therefore packaged
+# differently on purpose:
+#
+#   amd64  strip both signatures. An unsigned quarantined .app still offers the
+#          right-click -> Open bypass, while an ad-hoc signed one is reported as
+#          "damaged" with no bypass at all.
+#   arm64  sign ad-hoc after every bundle mutation, and do not stamp the DMG
+#          with com.apple.quarantine -- ad-hoc *and* quarantined is precisely
+#          the un-bypassable "damaged" case, so an arm64 install has to end up
+#          unquarantined (the README and the cask caveats say how).
+#
+# Set SVC_CODESIGN_IDENTITY to a real identity ("Developer ID Application: ...")
+# to sign both architectures properly. That is the only configuration a strict
+# MDM policy accepts, and it is worth being blunt about why: amfid rejects
+# ad-hoc with -423, and the kernel rejects unsigned arm64 outright, so on such a
+# machine those are the only two outcomes and neither works. A Developer ID
+# build additionally needs notarization, and cannot be self-updated by swapping
+# a bare binary -- internal/update re-signs ad-hoc because no user's machine
+# holds the private key.
+SIGN_ID="${SVC_CODESIGN_IDENTITY:--}"
+if [ "$ARCH" = "arm64" ] || [ -n "${SVC_CODESIGN_IDENTITY:-}" ]; then
+  SIGN_BUNDLE=1
+else
+  SIGN_BUNDLE=0
+fi
+
 # --- Bump about.json so the binary reports the correct version to CheckUpdate.
 jq --arg v "$VERSION" '.version = $v' about.json > about.json.tmp && mv about.json.tmp about.json
 jq --arg v "$VERSION" '.info.productVersion = $v' wails.json > wails.json.tmp && mv wails.json.tmp wails.json
@@ -50,17 +82,22 @@ WAILS_FLAGS=""
 [ "${SVC_SKIP_BINDINGS:-0}" = "1" ] && WAILS_FLAGS="-skipbindings"
 wails build $WAILS_FLAGS -platform "darwin/$ARCH" -o svc
 
-# Strip the ad-hoc signature Wails/Go applies to the .app. An ad-hoc-signed
-# .app under Gatekeeper (browser quarantine) shows "damaged" with no
-# right-click -> Open bypass. Strip BOTH the bundle signature AND the inner
+# amd64 only: strip the ad-hoc signature Wails/Go applies to the .app, so a
+# quarantined install still offers the right-click -> Open bypass instead of
+# being reported as "damaged". Strip BOTH the bundle signature AND the inner
 # executable's ad-hoc: removing only the bundle seal while leaving the inner
 # binary ad-hoc-signed leaves a signature mismatch that Gatekeeper still
 # rejects (confirmed on a strict MDM Mac: bundle-only strip still blocked;
-# stripping both let the app launch). The arm64 kernel re-applies an ad-hoc
-# signature to the inner binary at exec time, so stripping it is safe (the
-# binary still runs). See note/t.md.
-codesign --remove-signature "$APP" 2>/dev/null || true
-codesign --remove-signature "$APP/Contents/MacOS/svc" 2>/dev/null || true
+# stripping both let the app launch).
+#
+# arm64 must never reach this block. The claim that used to justify it -- that
+# the arm64 kernel re-applies an ad-hoc signature at exec time -- is false: the
+# kernel refuses the exec, and the shipped arm64 .bin had no LC_CODE_SIGNATURE
+# at all. See the signing-mode note above.
+if [ "$SIGN_BUNDLE" = 0 ]; then
+  codesign --remove-signature "$APP" 2>/dev/null || true
+  codesign --remove-signature "$APP/Contents/MacOS/svc" 2>/dev/null || true
+fi
 
 # --- Apply rounded desktop icon (Dock/Launchpad readability).
 ICONSET="$(mktemp -d)/icon.iconset"
@@ -75,12 +112,19 @@ ICNS="$(dirname "$ICONSET")/iconfile.icns"
 iconutil -c icns "$ICONSET" -o "$ICNS"
 cp "$ICNS" "$APP/Contents/Resources/iconfile.icns"
 
-# NOTE: No ad-hoc codesign here. Under strict MDM, ad-hoc (--sign -) is
-# rejected by amfid with -423 and is strictly worse than leaving the bundle
-# unsigned (see note/t.md). A browser-downloaded DMG carries
-# com.apple.quarantine, which the .app inherits on drag-install, routing the
-# launch through Gatekeeper (right-click -> Open) instead of the provenance
-# path that kills unsigned/ad-hoc binaries with SIGKILL 137.
+# Sign after every bundle mutation, not before: replacing the icon above
+# invalidates the seal Wails/Go applied, and a bundle whose seal is broken is
+# what Gatekeeper reports as "damaged". Inner executable first, then the bundle
+# that seals it. There is no nested code to reach (no frameworks, no helpers),
+# so --deep is not needed and is deliberately not used.
+#
+# Not fatal-free on purpose: under `set -e`, a failed signature aborts the
+# build, which is correct -- an arm64 artifact that is not signed cannot run
+# anywhere, so shipping it would only move the failure onto the user.
+if [ "$SIGN_BUNDLE" = 1 ]; then
+  codesign --force --sign "$SIGN_ID" "$APP/Contents/MacOS/svc"
+  codesign --force --sign "$SIGN_ID" "$APP"
+fi
 
 # --- Create DMG with a pure-white background + English red security hint.
 command -v create-dmg >/dev/null 2>&1 || brew install create-dmg
@@ -91,7 +135,7 @@ python3 -m venv "$VENV"
 "$VENV/bin/pip" install --quiet Pillow
 
 BG_PATH="build/bin/dmg_bg.png"
-export BG_PATH VERSION
+export BG_PATH VERSION ARCH
 "$VENV/bin/python" << 'PYEOF'
 import os
 from PIL import Image, ImageDraw, ImageFont
@@ -122,14 +166,32 @@ draw.text((cx, 130),
           "Drag the app icon to the Applications folder on the right",
           fill=(90, 90, 90, 255), font=hint_font, anchor="mm")
 
-# Security hint in RED: the correct unsigned-app bypass. NOT `xattr -cr`,
-# which strips quarantine and routes MDM users back to the provenance path
-# (SIGKILL). English per spec.
+# Security hint in RED. English per spec. It differs per architecture, because
+# the two architectures ship differently and only one of them has a Finder
+# bypass to point at.
+#
+# amd64 is unsigned, so the bypass is the Finder one: right-click -> Open.
+# `xattr -cr` is deliberately NOT suggested there -- on an unsigned app,
+# stripping quarantine routes the launch down the provenance path, which a
+# strict MDM policy SIGKILLs.
+#
+# arm64 is ad-hoc signed (the kernel refuses to exec an arm64 Mach-O with no
+# signature at all), and a *signed* quarantined app has no Finder bypass:
+# Gatekeeper reports "damaged" and offers nothing to click. Clearing the one
+# quarantine attribute off the installed app is the only thing that launches it,
+# so that is what gets printed -- scoped to the attribute and to
+# /Applications/svc.app rather than a blanket `xattr -cr`. On a strict-MDM Mac
+# even that fails, because amfid rejects the ad-hoc signature itself, and only a
+# Developer ID signed and notarized build helps.
 RED = (200, 0, 0, 255)
-draw.text((cx, 290), 'If macOS says "cannot be opened":',
-          fill=RED, font=small_font, anchor="mm")
-draw.text((cx, 320), 'Right-click the app  ->  Open  ->  "Open"',
-          fill=RED, font=hint_font, anchor="mm")
+if os.environ.get("ARCH") == "arm64":
+    lead = 'If macOS says "damaged" or refuses to open:'
+    action = "Run:  xattr -dr com.apple.quarantine /Applications/svc.app"
+else:
+    lead = 'If macOS says "cannot be opened":'
+    action = 'Right-click the app  ->  Open  ->  "Open"'
+draw.text((cx, 290), lead, fill=RED, font=small_font, anchor="mm")
+draw.text((cx, 320), action, fill=RED, font=hint_font, anchor="mm")
 
 img.save(os.environ["BG_PATH"])
 PYEOF
@@ -147,14 +209,21 @@ create-dmg \
   "build/bin/${DMG_NAME}" \
   "$APP"
 
-# Stamp the DMG with com.apple.quarantine so a drag-installed .app inherits
-# it and launches via Gatekeeper (right-click -> Open), not the provenance
-# path that SIGKILLs unsigned binaries under MDM. Browser-downloaded DMGs get
-# quarantine automatically; this covers locally-built / non-browser DMGs
-# (the xattr is lost when CI uploads the artifact, but release downloaders get
-# it from the browser anyway -- see note/t.md).
-xattr -w com.apple.quarantine "0083;00000000;SVC;|com.mose-x.sdkversioncontrol" \
-  "build/bin/${DMG_NAME}" 2>/dev/null || true
+# amd64 only: stamp the DMG with com.apple.quarantine so a drag-installed .app
+# inherits it and launches via Gatekeeper (right-click -> Open), not the
+# provenance path that SIGKILLs unsigned binaries under MDM. Browser-downloaded
+# DMGs get quarantine automatically; this covers locally-built / non-browser
+# DMGs (the xattr is lost when CI uploads the artifact, but release downloaders
+# get it from the browser anyway).
+#
+# arm64 skips it: the signature there is mandatory, and quarantine plus a
+# signature is exactly the combination Gatekeeper reports as "damaged" with no
+# bypass. A browser-downloaded arm64 DMG still arrives quarantined, which is why
+# the arm64 install instructions clear the attribute after installing.
+if [ "$SIGN_BUNDLE" = 0 ]; then
+  xattr -w com.apple.quarantine "0083;00000000;SVC;|com.mose-x.sdkversioncontrol" \
+    "build/bin/${DMG_NAME}" 2>/dev/null || true
+fi
 
 # --- Extract bare inner binary for in-app self-update.
 # ApplyUpdate swaps the executable inside the existing .app bundle, not the

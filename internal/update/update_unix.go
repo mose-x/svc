@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"svc/internal/apperr"
@@ -143,6 +144,49 @@ if [ -f "$plist" ] && [ -x /usr/libexec/PlistBuddy ]; then
 fi`, exeQ, shellQuote(bundleDisplayName))
 }
 
+// buildBundleResign renders the sh snippet that restores a macOS .app bundle's
+// code signature after the swap, or nothing at all where a signature is neither
+// required nor wanted.
+//
+// On arm64 it is mandatory, for two separate reasons. The kernel refuses to exec
+// an arm64 Mach-O carrying no LC_CODE_SIGNATURE -- launchd reports "Launchd job
+// spawn failed" with POSIX error 163 -- so the binary that just landed has to be
+// signed. And both steps before this one invalidate whatever signature the
+// bundle had: replacing Contents/MacOS/svc breaks the seal over it, and
+// PlistBuddy rewriting Info.plist breaks the seal over that, which is exactly
+// what Gatekeeper reports as "damaged". So sign the binary first and the bundle
+// that seals it second.
+//
+// The identity is ad-hoc and cannot be anything else: re-applying a Developer ID
+// signature needs the private key, which no user's machine has. A Developer ID
+// build therefore cannot be self-updated by swapping a bare binary at all -- it
+// would have to ship a signed bundle or package.
+//
+// goarch is the running binary's own runtime.GOARCH, not `uname -m`: an amd64
+// build under Rosetta on Apple Silicon reports arm64 from uname while being an
+// x86_64 executable that runs perfectly well unsigned, and signing it ad-hoc
+// would only cost it the Intel bypass described below.
+//
+// On every other architecture this returns "". The amd64 build deliberately
+// ships unsigned, because an unsigned quarantined .app still offers the
+// right-click -> Open bypass while an ad-hoc signed one is reported as
+// "damaged" with no bypass at all. Stamping a signature here would break every
+// Intel install, so the guard is the whole point of the function.
+func buildBundleResign(exeQ, goarch string) string {
+	if goarch != "arm64" {
+		return ""
+	}
+	return fmt.Sprintf(`if command -v codesign >/dev/null 2>&1; then
+    bundle="$(dirname "$(dirname "$(dirname %[1]s)")")"
+    if [ -f "$bundle/Contents/Info.plist" ]; then
+        echo "Re-signing bundle (ad-hoc)..."
+        codesign --force --sign - %[1]s 2>/dev/null || true
+        codesign --force --sign - "$bundle" 2>/dev/null || true
+    fi
+fi
+`, exeQ)
+}
+
 // buildRelaunchBlock renders the two script lines that start the binary the
 // swap just put in place -- or nothing at all when relaunch is false.
 //
@@ -166,13 +210,16 @@ func buildRelaunchBlock(relaunch bool, message, exeQ string) string {
 // buildUnixUpdateScript renders the /bin/sh body for ApplyUpdate. Extracted so
 // the wait/backup/replace/verify/rollback logic can be unit-tested without
 // launching the updater for real (it touches the running binary + quits the
-// app). All paths are shell-quoted by the caller's Sprintf arguments.
-func buildUnixUpdateScript(pid int, currentExe, bak, newExe, expectedHash string, relaunch bool) string {
+// app). All paths are shell-quoted by the caller's Sprintf arguments. goarch is
+// a parameter rather than a runtime.GOARCH read for the same reason: it lets the
+// arm64 re-sign block be tested on an amd64 host.
+func buildUnixUpdateScript(pid int, currentExe, bak, newExe, expectedHash string, relaunch bool, goarch string) string {
 	exeQ := shellQuote(currentExe)
 	bakQ := shellQuote(bak)
 	newQ := shellQuote(newExe)
 	hashQ := shellQuote(expectedHash)
 	plistSync := buildBundleInfoSync(exeQ)
+	resign := buildBundleResign(exeQ, goarch)
 	launch := buildRelaunchBlock(relaunch, "Starting new version...", exeQ)
 	return fmt.Sprintf(`#!/bin/sh
 expected_hash=%s
@@ -221,16 +268,21 @@ if [ "$actual_hash" != "$expected_hash" ]; then
     exit 1
 fi
 %s
+%s
 %srm -f "$0"
-`, hashQ, pid, bakQ, bakQ, exeQ, bakQ, exeQ, bakQ, exeQ, newQ, exeQ, newQ, exeQ, newQ, bakQ, exeQ, bakQ, exeQ, exeQ, exeQ, exeQ, bakQ, exeQ, bakQ, exeQ, plistSync, launch)
+`, hashQ, pid, bakQ, bakQ, exeQ, bakQ, exeQ, bakQ, exeQ, newQ, exeQ, newQ, exeQ, newQ, bakQ, exeQ, bakQ, exeQ, exeQ, exeQ, exeQ, bakQ, exeQ, bakQ, exeQ, plistSync, resign, launch)
 }
 
 // buildUnixRollbackScript renders the /bin/sh body for RollbackUpdate.
-// Extracted for the same testability reasons as buildUnixUpdateScript.
-func buildUnixRollbackScript(pid int, bak, currentExe string, relaunch bool) string {
+// Extracted for the same testability reasons as buildUnixUpdateScript. A
+// rollback needs the re-sign just as much as an update does: the .bak it
+// restores is an unsigned-or-differently-signed binary landing in a bundle whose
+// Info.plist is about to be rewritten.
+func buildUnixRollbackScript(pid int, bak, currentExe string, relaunch bool, goarch string) string {
 	exeQ := shellQuote(currentExe)
 	bakQ := shellQuote(bak)
 	plistSync := buildBundleInfoSync(exeQ)
+	resign := buildBundleResign(exeQ, goarch)
 	launch := buildRelaunchBlock(relaunch, "Starting restored version...", exeQ)
 	return fmt.Sprintf(`#!/bin/sh
 echo "Waiting for application to close..."
@@ -253,8 +305,9 @@ if ! mv -f %s %s 2>/dev/null; then
 fi
 chmod +x %s
 %s
+%s
 %srm -f "$0"
-`, pid, bakQ, exeQ, bakQ, exeQ, bakQ, exeQ, plistSync, launch)
+`, pid, bakQ, exeQ, bakQ, exeQ, bakQ, exeQ, plistSync, resign, launch)
 }
 
 // ApplyUpdate launches a background /bin/sh script that: waits for the
@@ -305,7 +358,7 @@ func (u *Updater) ApplyUpdate(opts ApplyOptions) error {
 
 	bak := backupPath(currentExe)
 	pid := os.Getpid()
-	scriptContent := buildUnixUpdateScript(pid, currentExe, bak, securePayload, expectedHash, opts.Relaunch)
+	scriptContent := buildUnixUpdateScript(pid, currentExe, bak, securePayload, expectedHash, opts.Relaunch, runtime.GOARCH)
 
 	scriptPath, err := writeTempScript("svc_updater_*.sh", scriptContent)
 	if err != nil {
@@ -343,7 +396,7 @@ func (u *Updater) RollbackUpdate(opts ApplyOptions) error {
 	}
 
 	pid := os.Getpid()
-	scriptContent := buildUnixRollbackScript(pid, bak, currentExe, opts.Relaunch)
+	scriptContent := buildUnixRollbackScript(pid, bak, currentExe, opts.Relaunch, runtime.GOARCH)
 
 	scriptPath, err := writeTempScript("svc_rollback_*.sh", scriptContent)
 	if err != nil {

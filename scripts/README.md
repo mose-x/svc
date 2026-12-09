@@ -17,7 +17,7 @@ These scripts build and package svc for each platform. They are shared between C
 | `build-macos.sh` | macOS (amd64/arm64) | `.dmg` + `.bin` (self-update) |
 | `build-macos-local.sh` | macOS (local MDM build) | same as above, with `-skipbindings` |
 | `build-linux.sh` | Linux (amd64/arm64) | bare binary + `.deb` + `.rpm` |
-| `run-first-installed-local-mac.sh` | macOS (post-install fix) | fixes ad-hoc signing + quarantine |
+| `run-first-installed-local-mac.sh` | macOS (post-install fix) | arch-aware signing / quarantine fix |
 
 ---
 
@@ -88,8 +88,10 @@ These scripts build and package svc for each platform. They are shared between C
 
 **Notes / 注意:**
 - `arch` defaults to `$(go env GOARCH)`.
-- The script strips ad-hoc signatures from both the `.app` bundle and the inner binary (`codesign --remove-signature`). This is required for the app to launch under MDM (ad-hoc + quarantine = "damaged", no right-click bypass).
-- 脚本会扒掉 `.app` bundle 和内层二进制的 ad-hoc 签名。这在 MDM 下是必须的(ad-hoc + quarantine = "已损坏",无右键旁路)。
+- Signing is per-architecture. amd64 strips the ad-hoc signature from both the `.app` bundle and the inner binary (`codesign --remove-signature`), because an unsigned quarantined app keeps the right-click → Open bypass while a signed one reads as "damaged"; arm64 keeps an ad-hoc signature (the kernel refuses to exec an unsigned arm64 Mach-O), re-signs after the icon replacement, and its DMG is left unquarantined.
+- 签名按架构分叉。amd64 扒掉 `.app` bundle 和内层二进制的 ad-hoc 签名(未签名 + 带隔离还能走「右键 → 打开」旁路,签了名反而被判「已损坏」);arm64 保留 ad-hoc 签名(内核拒绝 exec 无签名的 arm64 Mach-O),换完图标后重签,且 DMG 不打隔离属性。
+- Set `SVC_CODESIGN_IDENTITY` to a real identity (e.g. `Developer ID Application: ...`) to sign both architectures properly. That plus notarization is the only configuration a strict MDM policy accepts.
+- 设置 `SVC_CODESIGN_IDENTITY` 为真实身份(如 `Developer ID Application: ...`)即可两种架构都正常签名;再加上公证,这是严格 MDM 策略唯一接受的配置。
 - The DMG background image shows "Right-click -> Open" in red (English) as the launch instruction.
 - DMG 背景图以红色英文显示 "Right-click -> Open" 作为启动指引。
 
@@ -129,19 +131,20 @@ These scripts build and package svc for each platform. They are shared between C
 
 ### When to use / 什么时候用
 
-After installing from a **locally-built** DMG on macOS (especially under MDM), the app may be blocked ("damaged" or SIGKILL 137). This happens because:
-1. Wails/Go ad-hoc signs the `.app` bundle + inner binary.
-2. macOS adds `com.apple.quarantine` on download.
-3. Ad-hoc + quarantine = "damaged", no right-click bypass (worse than truly unsigned).
+After installing on macOS the app may be blocked ("damaged", SIGKILL 137, or on Apple Silicon a launch failure with POSIX error 163). The two architectures fail for opposite reasons, so the fix is arch-aware:
 
-从**本地构建**的 DMG 安装到 macOS 后(尤其 MDM 下),应用可能被拦("已损坏"或 SIGKILL 137)。原因:
-1. Wails/Go 给 `.app` bundle + 内层二进制打了 ad-hoc 签名。
-2. macOS 下载时加了 `com.apple.quarantine`。
-3. Ad-hoc + quarantine = "已损坏",无右键旁路(比完全未签名更糟)。
+在 macOS 上安装后,应用可能被拦(「已损坏」、SIGKILL 137,或 Apple Silicon 上 POSIX 163 的启动失败)。两种架构失败的原因正好相反,所以修复也是按架构分叉的:
 
-The build scripts already strip ad-hoc signatures (`codesign --remove-signature`). But the browser download re-adds quarantine. The `run-first-installed-local-mac.sh` script strips + re-stamps a clean quarantine so the app launches via Gatekeeper's right-click -> Open bypass.
+| | Intel (amd64) | Apple Silicon (arm64) |
+|---|---|---|
+| Signature shipped / 出厂签名 | none, stripped on purpose / 故意剥掉 | ad-hoc, kernel requirement / 内核要求 |
+| Quarantine / 隔离属性 | stamped on the DMG on purpose / 故意打上 | must be absent / 必须没有 |
+| Fix / 修复 | right-click → Open in Finder / 访达里右键 → 打开 | `xattr -dr com.apple.quarantine /Applications/svc.app` |
+| Strict MDM / 严格 MDM | works via the bypass / 旁路可用 | no fix; needs Developer ID + notarization / 无解,需 Developer ID + 公证 |
 
-构建脚本已经扒掉了 ad-hoc 签名。但浏览器下载会重新加 quarantine。`run-first-installed-local-mac.sh` 脚本清除 + 重新打一个干净的 quarantine,让应用走 Gatekeeper 的右键 -> 打开旁路。
+`run-first-installed-local-mac.sh` applies the right combination for whichever architecture it runs on: on Intel it strips both signatures and re-stamps a clean quarantine so the app takes Gatekeeper's right-click → Open bypass; on arm64 it clears every xattr and re-signs the inner binary and the bundle ad-hoc.
+
+`run-first-installed-local-mac.sh` 会按自己运行的架构选对组合:Intel 上扒掉两层签名、重新打一个干净的 quarantine,让应用走 Gatekeeper 的「右键 → 打开」旁路;arm64 上清除所有 xattr,并把内层二进制和 bundle 重签成 ad-hoc。
 
 ### Usage / 用法
 
@@ -151,10 +154,10 @@ chmod +x scripts/run-first-installed-local-mac.sh
 ./scripts/run-first-installed-local-mac.sh
 ```
 
-- Only run once on first install. After that, double-click the `.app` directly.
-- 只需首次安装运行一次。之后直接双击 `.app` 即可。
-- If installing from a CI release DMG downloaded via browser, this script is usually not needed (the browser adds correct quarantine automatically).
-- 如果从 CI release 浏览器下载的 DMG 安装,通常不需要此脚本(浏览器会自动加正确的 quarantine)。
+- On Intel, run once on first install; after that double-click the `.app` directly. On arm64, re-run it after any reinstall or upgrade that re-quarantines the app (a browser download, or a brew install).
+- Intel 上只需首次安装运行一次,之后直接双击 `.app`;arm64 上每次重装或升级导致重新隔离(浏览器下载、brew 安装)之后都要再跑一次。
+- If installing from a CI release DMG downloaded via browser, Intel usually needs nothing (the browser adds the quarantine the bypass relies on), while arm64 still needs the quarantine cleared.
+- 从 CI release 浏览器下载 DMG 安装时,Intel 通常不需要此脚本(浏览器会加上旁路所依赖的 quarantine),arm64 仍然需要清隔离属性。
 
 ---
 

@@ -395,6 +395,16 @@ Verify integrity with the published checksums:
 sha256sum -c sha256sums.txt --ignore-missing
 ```
 
+### Apple Silicon
+
+The two macOS builds are packaged differently, because the two architectures leave nothing in common. Intel ships unsigned on purpose: an unsigned quarantined `.app` still offers the right-click → Open bypass, while an ad-hoc signed one is reported as "damaged" with no bypass at all. arm64 cannot ship unsigned — the kernel refuses to exec an arm64 Mach-O carrying no code signature, and launchd reports `Launchd job spawn failed` with POSIX error 163 — so it ships ad-hoc signed, and ad-hoc *plus* quarantine is precisely the un-bypassable "damaged" case. After installing on Apple Silicon, clear the quarantine attribute once:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/svc.app
+```
+
+`scripts/run-first-installed-local-mac.sh` picks the right combination for whichever architecture it runs on. A Mac under strict MDM management rejects ad-hoc signatures outright and kills the process at exec, so neither combination works there: that takes a Developer ID signed and notarized build, or an allowlist entry from whoever manages the machine.
+
 ### Homebrew (macOS)
 
 ```bash
@@ -405,7 +415,7 @@ brew install --cask mose-x/tap/svc
 
 Installs the `.dmg` of the latest release into `/Applications`, and links the command line onto your PATH: `/usr/local/bin/svc` points at `/Applications/svc.app/Contents/MacOS/svc`, the very binary the window runs. [Command Line](#command-line) therefore needs no setup of its own on macOS, and `brew uninstall` takes the link back off. The cask lives in [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap), where a daily workflow rewrites the version and recomputes every `sha256` from the published release assets. Homebrew is optional: the direct download in [Installation](#installation) needs none of this.
 
-The app is not code signed and the download arrives quarantined, so Gatekeeper kills that same binary before it prints anything: `svc list` exits `137` with no output at all. Approve it once from Finder — right-click `svc` in `/Applications`, choose Open, then Open again in the dialog — and the window and the terminal command both work from then on. `brew info --cask mose-x/tap/svc` prints this ordering as a caveat, plus the rest: uninstalling keeps `~/.svc` and the `source ~/.svc.rc` line in your shell rc.
+On Intel the app is not code signed and the download arrives quarantined, so Gatekeeper kills that same binary before it prints anything: `svc list` exits `137` with no output at all. Approve it once from Finder — right-click `svc` in `/Applications`, choose Open, then Open again in the dialog — and the window and the terminal command both work from then on. Apple Silicon never offers that approval, because the arm64 build has to carry a signature and a signed quarantined app reads as "damaged": clear the quarantine attribute instead, as in [Apple Silicon](#apple-silicon). `brew info --cask mose-x/tap/svc` prints this ordering as a caveat, plus the rest: uninstalling keeps `~/.svc` and the `source ~/.svc.rc` line in your shell rc.
 
 Homebrew 7 refuses to load *any* entry of an untrusted third-party tap, the fully qualified name above included, which is why `brew trust mose-x/tap` comes first. It is idempotent and does not need the tap to exist yet, so that order is also correct on a machine that has never seen it. Homebrew 6 only required trust for the short form (`brew install --cask svc`); `brew untrust mose-x/tap` undoes it on either.
 
@@ -420,7 +430,7 @@ There is no manifest to fetch. The app queries the GitHub Releases API at the `u
 1. **Check**: In-app "Check for Updates" reads the release list, picks the newest stable tag and compares it with the running version semantically.
 2. **Download**: User clicks "Download & Install"; the new binary is downloaded to a temp path with real-time progress, applying the configured GitHub mirror and proxy.
 3. **Verify**: the expected digest is looked up by filename in that release's `sha256sums.txt` asset and compared with the SHA256 of what actually landed. On mismatch the temp file is deleted and the update aborts (defense against CDN tampering or partial downloads). A release without `sha256sums.txt` logs a warning and skips verification, so older releases stay updatable.
-4. **Apply**: A shell/batch script is spawned that waits for the app to exit, backs up the current binary to `<exe>.bak`, replaces it with the new one, and relaunches. On macOS it also re-stamps `CFBundleShortVersionString`, `CFBundleVersion`, `CFBundleName` and `CFBundleDisplayName` in the bundle's `Info.plist`, which swapping the binary alone leaves behind. That script is rendered by the *running* binary, so a bundle picks up a display-name change only from the first update performed by a build that already knows the new name.
+4. **Apply**: A shell/batch script is spawned that waits for the app to exit, backs up the current binary to `<exe>.bak`, replaces it with the new one, and relaunches. On macOS it also re-stamps `CFBundleShortVersionString`, `CFBundleVersion`, `CFBundleName` and `CFBundleDisplayName` in the bundle's `Info.plist`, which swapping the binary alone leaves behind. On arm64 it then re-signs the inner binary and the bundle ad-hoc, since the swap and that rewrite each break the seal and an arm64 bundle with a broken seal will not launch. That script is rendered by the *running* binary, so a bundle picks up a display-name change only from the first update performed by a build that already knows the new name, and the re-signing can only ever be ad-hoc — no user's machine holds a Developer ID private key.
 5. **Rollback** (optional): If the new version misbehaves, "Rollback" in Settings restores `<exe>.bak` via the same wait-replace-relaunch pattern. One-shot — `.bak` always holds the immediately previous version.
 
 ### Asset Selection

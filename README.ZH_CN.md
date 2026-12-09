@@ -395,6 +395,16 @@ Wails v2 不支持交叉编译 Linux（CGO 链接 webkit2gtk/gtk），Linux ARM6
 sha256sum -c sha256sums.txt --ignore-missing
 ```
 
+### Apple Silicon
+
+两个 macOS 产物的打包方式不同，因为两种架构没有共同的最优解。Intel 故意不签名：未签名且带隔离属性的 `.app` 还留着「右键 → 打开」这条旁路，而 ad-hoc 签名的会被判成「已损坏」且完全没有旁路。arm64 不能不签名 —— 内核拒绝 exec 没有代码签名的 arm64 Mach-O，launchd 报 `Launchd job spawn failed`、POSIX 错误 163 —— 所以它带 ad-hoc 签名出厂，而 ad-hoc **加**隔离属性正好就是那条绕不过去的「已损坏」。在 Apple Silicon 上安装之后，清一次隔离属性：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/svc.app
+```
+
+`scripts/run-first-installed-local-mac.sh` 会按自己运行的架构选对组合。严格 MDM 纳管的 Mac 会直接拒绝 ad-hoc 签名并在 exec 时杀掉进程，两种组合都不成立：那种机器只能用 Developer ID 签名 + 公证的构建，或让管理者在 MDM 里加白名单。
+
 ### Homebrew（macOS）
 
 ```bash
@@ -405,7 +415,7 @@ brew install --cask mose-x/tap/svc
 
 安装的是最新 release 的 `.dmg`，会放进 `/Applications`，同时把命令行挂到 PATH 上：`/usr/local/bin/svc` 指向 `/Applications/svc.app/Contents/MacOS/svc`，和窗口启动的是同一个二进制。因此在 macOS 上[命令行](#命令行)一节不需要任何额外配置，`brew uninstall` 也会把这个链接一并撤掉。cask 位于 [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap)，那边的定时任务每天按已发布的 release 资源重写版本号并重算全部 `sha256`。Homebrew 只是可选路径：直接用[安装](#安装)一节的下载链接即可，不需要下面这些。
 
-应用没有签名，下载来的文件还带着隔离属性，所以 Gatekeeper 会在它输出任何内容之前就把这个二进制杀掉：`svc list` 以 `137` 退出且毫无提示。在访达里放行一次（`/Applications` 中右键 `svc` → 打开 → 在弹窗里再点打开），此后窗口和终端命令都能正常用。这个先后顺序写在 `brew info --cask mose-x/tap/svc` 的注意事项里，其余几条也一样：卸载后会保留 `~/.svc` 以及 shell 配置里的 `source ~/.svc.rc` 这一行。
+Intel 上应用没有签名，下载来的文件还带着隔离属性，所以 Gatekeeper 会在它输出任何内容之前就把这个二进制杀掉：`svc list` 以 `137` 退出且毫无提示。在访达里放行一次（`/Applications` 中右键 `svc` → 打开 → 在弹窗里再点打开），此后窗口和终端命令都能正常用。Apple Silicon 上根本不会出现这个放行入口 —— arm64 产物必须带签名，而「已签名 + 带隔离」会被判成「已损坏」，所以要改成清隔离属性，见 [Apple Silicon](#apple-silicon)。这个先后顺序写在 `brew info --cask mose-x/tap/svc` 的注意事项里，其余几条也一样：卸载后会保留 `~/.svc` 以及 shell 配置里的 `source ~/.svc.rc` 这一行。
 
 Homebrew 7 会拒绝加载未信任第三方 tap 的**任何**条目，上面的全限定名也不例外，所以 `brew trust mose-x/tap` 要放在最前面。它是幂等的，而且不要求 tap 已经存在，因此这个顺序在从没见过该 tap 的机器上同样成立。Homebrew 6 只对短名（`brew install --cask svc`）要求信任；两者都可以用 `brew untrust mose-x/tap` 撤销。
 
@@ -420,7 +430,7 @@ Homebrew 7 会拒绝加载未信任第三方 tap 的**任何**条目，上面的
 1. **检查**：应用内「检查更新」读取 release 列表，选出最新的稳定 tag，与当前运行版本按语义化版本比较。
 2. **下载**：用户点「下载并安装」；新二进制下载到临时路径，实时显示进度，应用配置的 GitHub 镜像和代理。
 3. **校验**：按文件名在该 release 的 `sha256sums.txt` 资源里查出期望摘要，与实际下载到的文件算出的 SHA256 比对。不匹配则删除临时文件并中止更新（防御 CDN 篡改或下载不完整）。如果某个 release 没有 `sha256sums.txt`，则记录一条警告并跳过校验，这样老版本依然可以更新。
-4. **应用**：生成 shell/batch 脚本，等待应用退出 → 备份当前二进制到 `<exe>.bak` → 替换为新版本 → 重启。在 macOS 上还会重写 bundle 内 `Info.plist` 的 `CFBundleShortVersionString`、`CFBundleVersion`、`CFBundleName` 和 `CFBundleDisplayName` —— 只换二进制的话这几个值会留在旧版本上。该脚本由**正在运行的**二进制渲染，所以显示名的变更要等到「已经知道新名字的版本」去执行更新时，才会落到 bundle 上。
+4. **应用**：生成 shell/batch 脚本，等待应用退出 → 备份当前二进制到 `<exe>.bak` → 替换为新版本 → 重启。在 macOS 上还会重写 bundle 内 `Info.plist` 的 `CFBundleShortVersionString`、`CFBundleVersion`、`CFBundleName` 和 `CFBundleDisplayName` —— 只换二进制的话这几个值会留在旧版本上。arm64 上随后还会把内层二进制和 bundle 重签成 ad-hoc —— 换二进制和改 plist 各自都会破坏 seal，而 seal 损坏的 arm64 bundle 起不来。该脚本由**正在运行的**二进制渲染，所以显示名的变更要等到「已经知道新名字的版本」去执行更新时才会落到 bundle 上；重签也只能是 ad-hoc —— 用户机器上没有 Developer ID 私钥。
 5. **回滚**（可选）：新版本出问题时，设置页的「回滚」通过同样的等待-替换-重启模式恢复 `<exe>.bak`。一次性 —— `.bak` 始终指向紧邻的上一版本。
 
 ### 资源选择

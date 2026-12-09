@@ -100,7 +100,7 @@ func TestBuildUnixUpdateScript(t *testing.T) {
 	const currentExe = "/opt/svc/svc"
 	const bak = "/opt/svc/svc.bak"
 	const newExe = "/tmp/svc_update_payload_123456"
-	script := buildUnixUpdateScript(pid, currentExe, bak, newExe, hash, true)
+	script := buildUnixUpdateScript(pid, currentExe, bak, newExe, hash, true, runtime.GOARCH)
 
 	checks := []struct {
 		name string
@@ -133,7 +133,7 @@ func TestBuildUnixUpdateScript(t *testing.T) {
 // injected via the install path.
 func TestBuildUnixUpdateScript_QuotesHostilePaths(t *testing.T) {
 	exe := `/opt/svc dir/with"space$/svc`
-	script := buildUnixUpdateScript(1, exe, exe+".bak", "/tmp/payload", "abc", true)
+	script := buildUnixUpdateScript(1, exe, exe+".bak", "/tmp/payload", "abc", true, runtime.GOARCH)
 	want := shellQuote(exe)
 	if !strings.Contains(script, want) {
 		t.Errorf("buildUnixUpdateScript does not shell-quote hostile path; want substring %q\n--- script ---\n%s", want, script)
@@ -146,7 +146,7 @@ func TestBuildUnixRollbackScript(t *testing.T) {
 	const pid = 4242
 	const currentExe = "/opt/svc/svc"
 	const bak = "/opt/svc/svc.bak"
-	script := buildUnixRollbackScript(pid, bak, currentExe, true)
+	script := buildUnixRollbackScript(pid, bak, currentExe, true, runtime.GOARCH)
 
 	checks := []struct {
 		name string
@@ -447,12 +447,188 @@ func TestBundleInfoSync_RejectsHostileVersionOutput(t *testing.T) {
 	}
 }
 
+// --- macOS bundle re-sign (arm64) ---
+
+// TestBuildBundleResign_Arm64RendersTheReseal pins the shape of the arm64
+// snippet: the codesign probe, the three dirname hops from the executable up to
+// the .app, and the inner binary signed before the bundle that seals it.
+func TestBuildBundleResign_Arm64RendersTheReseal(t *testing.T) {
+	snippet := buildBundleResign(shellQuote("/Applications/svc.app/Contents/MacOS/svc"), "arm64")
+	for _, want := range []string{
+		`command -v codesign`,
+		`bundle="$(dirname "$(dirname "$(dirname '/Applications/svc.app/Contents/MacOS/svc')")")"`,
+		`[ -f "$bundle/Contents/Info.plist" ]`,
+		// ad-hoc is the only identity available: a Developer ID re-sign needs the
+		// private key, which no user's machine has.
+		`codesign --force --sign - '/Applications/svc.app/Contents/MacOS/svc'`,
+		`codesign --force --sign - "$bundle"`,
+	} {
+		if !strings.Contains(snippet, want) {
+			t.Errorf("buildBundleResign(arm64) missing %q\n--- snippet ---\n%s", want, snippet)
+		}
+	}
+	inner := strings.Index(snippet, "codesign --force --sign - '/Applications")
+	bundle := strings.Index(snippet, `codesign --force --sign - "$bundle"`)
+	if !(inner >= 0 && bundle > inner) {
+		t.Errorf("the executable must be signed before the bundle that seals it (inner=%d bundle=%d)\n--- snippet ---\n%s",
+			inner, bundle, snippet)
+	}
+	// A failed re-sign must not abort the swap: the binary is already in place
+	// and the .bak already made, so bailing here would leave neither runnable.
+	if got := strings.Count(snippet, "2>/dev/null || true"); got != 2 {
+		t.Errorf("found %d non-fatal codesign calls, want 2", got)
+	}
+}
+
+// TestBuildBundleResign_OtherArchsRenderNothing is the other half, and the half
+// that protects Intel: an amd64 bundle must stay unsigned, because an unsigned
+// quarantined .app still offers the right-click -> Open bypass while an ad-hoc
+// signed one is reported as "damaged" with no bypass at all.
+func TestBuildBundleResign_OtherArchsRenderNothing(t *testing.T) {
+	for _, goarch := range []string{"amd64", "386", "arm", ""} {
+		if got := buildBundleResign(shellQuote("/Applications/svc.app/Contents/MacOS/svc"), goarch); got != "" {
+			t.Errorf("buildBundleResign(%q) rendered %d bytes, want none:\n%s", goarch, len(got), got)
+		}
+	}
+}
+
+// TestBundleResign_NoOpOutsideAppBundle runs on every Unix CI host: with no
+// Info.plist two levels up, the snippet must exit 0 and touch nothing, which is
+// what keeps the shared Linux update path unaffected even when the test forces
+// the arm64 branch.
+func TestBundleResign_NoOpOutsideAppBundle(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "svc")
+	writeFakeSvcBinary(t, exe, "9.9.9")
+
+	runSh(t, "set -e\n"+buildBundleResign(shellQuote(exe), "arm64"))
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		names := make([]string, 0, len(entries))
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		t.Errorf("the arm64 re-sign created files next to a bare binary: %v; want only the binary", names)
+	}
+}
+
+// TestBundleResign_SealsABundle is the end-to-end half, and it runs on any
+// darwin host regardless of its own architecture: codesign ad-hoc signs a
+// foreign-arch Mach-O happily, and the block is rendered with an explicit
+// "arm64" rather than the host's. The bundle starts valid, has its seal broken
+// the way the real swap breaks it (new binary + rewritten Info.plist), and must
+// come back verifiable.
+func TestBundleResign_SealsABundle(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("codesign is macOS-only")
+	}
+	if _, err := exec.LookPath("codesign"); err != nil {
+		t.Skip("codesign unavailable")
+	}
+	// A real Mach-O, not a shell script: signing a script proves nothing about
+	// the LC_CODE_SIGNATURE the arm64 kernel insists on. /bin/echo is copied
+	// rather than executed, so no Gatekeeper assessment is triggered.
+	macOS := filepath.Join(t.TempDir(), "svc.app", "Contents", "MacOS")
+	if err := os.MkdirAll(macOS, 0755); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(macOS, "svc")
+	if out, err := exec.Command("cp", "/bin/echo", exe).CombinedOutput(); err != nil {
+		t.Fatalf("cp /bin/echo: %v\n%s", err, out)
+	}
+	bundle := filepath.Join(macOS, "..", "..")
+	plist := filepath.Join(macOS, "..", "Info.plist")
+	body := `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>svc</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+</dict>
+</plist>
+`
+	if err := os.WriteFile(plist, []byte(body), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	runSh(t, buildBundleResign(shellQuote(exe), "arm64"))
+	if out, err := exec.Command("codesign", "--verify", "--strict", bundle).CombinedOutput(); err != nil {
+		t.Fatalf("a freshly signed bundle does not verify: %v\n%s", err, out)
+	}
+
+	// Break it exactly the way the update script does: rewrite a sealed plist
+	// key. Without the re-sign this is the "damaged" state Gatekeeper reports.
+	if out, err := exec.Command("/usr/libexec/PlistBuddy",
+		"-c", "Set :CFBundleShortVersionString 2.0.0", plist).CombinedOutput(); err != nil {
+		t.Fatalf("PlistBuddy: %v\n%s", err, out)
+	}
+	if out, err := exec.Command("codesign", "--verify", "--strict", bundle).CombinedOutput(); err == nil {
+		t.Fatalf("rewriting Info.plist left the seal valid; the test no longer proves anything\n%s", out)
+	}
+
+	runSh(t, buildBundleResign(shellQuote(exe), "arm64"))
+	if out, err := exec.Command("codesign", "--verify", "--strict", bundle).CombinedOutput(); err != nil {
+		t.Errorf("the bundle does not verify after the re-sign: %v\n%s", err, out)
+	}
+	if got := plistValue(t, plist, "CFBundleShortVersionString"); got != "2.0.0" {
+		t.Errorf("the re-sign rewrote CFBundleShortVersionString to %q; want the stamped 2.0.0 preserved", got)
+	}
+}
+
+// TestBuildUnixScripts_ResignBetweenStampAndRelaunch pins the placement in both
+// scripts: the re-sign has to run after the Info.plist stamp (otherwise it
+// seals a plist that is about to change and the seal breaks immediately) and
+// before the relaunch (otherwise the app is launched from a bundle that does
+// not verify). On amd64 the marker must be absent entirely.
+func TestBuildUnixScripts_ResignBetweenStampAndRelaunch(t *testing.T) {
+	exe := "/Applications/svc.app/Contents/MacOS/svc"
+	cases := []struct {
+		what     string
+		script   string
+		relaunch string
+	}{
+		{"update", buildUnixUpdateScript(1, exe, exe+".bak", "/tmp/payload", "abc", true, "arm64"), "Starting new version"},
+		{"rollback", buildUnixRollbackScript(1, exe+".bak", exe, true, "arm64"), "Starting restored version"},
+	}
+	for _, c := range cases {
+		stamp := strings.Index(c.script, "Info.plist")
+		resign := strings.Index(c.script, "Re-signing bundle")
+		relaunch := strings.Index(c.script, c.relaunch)
+		if stamp < 0 || resign < 0 || relaunch < 0 {
+			t.Fatalf("%s script is missing a stage (stamp=%d resign=%d relaunch=%d)\n--- script ---\n%s",
+				c.what, stamp, resign, relaunch, c.script)
+		}
+		if !(stamp < resign && resign < relaunch) {
+			t.Errorf("%s: the re-sign must sit between the plist stamp and the relaunch (stamp=%d resign=%d relaunch=%d)\n--- script ---\n%s",
+				c.what, stamp, resign, relaunch, c.script)
+		}
+	}
+	for _, c := range []struct {
+		what   string
+		script string
+	}{
+		{"update", buildUnixUpdateScript(1, exe, exe+".bak", "/tmp/payload", "abc", true, "amd64")},
+		{"rollback", buildUnixRollbackScript(1, exe+".bak", exe, true, "amd64")},
+	} {
+		if strings.Contains(c.script, "codesign") {
+			t.Errorf("%s script renders a codesign call on amd64, which would break the Intel right-click -> Open bypass\n--- script ---\n%s",
+				c.what, c.script)
+		}
+	}
+}
+
 // TestBuildUnixUpdateScript_SyncsBundleInfo pins the placement: the stamp must
 // run after the checksum verify (never on a payload that failed it) and before
 // the relaunch, so LaunchServices sees the new name and version at launch.
 func TestBuildUnixUpdateScript_SyncsBundleInfo(t *testing.T) {
 	exe := "/Applications/svc.app/Contents/MacOS/svc"
-	script := buildUnixUpdateScript(1, exe, exe+".bak", "/tmp/payload", "abc", true)
+	script := buildUnixUpdateScript(1, exe, exe+".bak", "/tmp/payload", "abc", true, runtime.GOARCH)
 
 	verify := strings.Index(script, "Verifying integrity")
 	stamp := strings.Index(script, "Info.plist")
@@ -471,7 +647,7 @@ func TestBuildUnixUpdateScript_SyncsBundleInfo(t *testing.T) {
 // binary, so the bundle must go back to the version that binary reports too.
 func TestBuildUnixRollbackScript_SyncsBundleInfo(t *testing.T) {
 	exe := "/Applications/svc.app/Contents/MacOS/svc"
-	script := buildUnixRollbackScript(1, exe+".bak", exe, true)
+	script := buildUnixRollbackScript(1, exe+".bak", exe, true, runtime.GOARCH)
 
 	restore := strings.Index(script, "Restoring previous version")
 	stamp := strings.Index(script, "Info.plist")
@@ -527,7 +703,7 @@ func TestBuildRelaunchBlock(t *testing.T) {
 // any of them would be a different and worse update than the GUI's.
 func TestBuildUnixUpdateScript_NoRelaunch(t *testing.T) {
 	const exe = "/opt/svc/svc"
-	script := buildUnixUpdateScript(4242, exe, exe+".bak", "/tmp/payload", "abc", false)
+	script := buildUnixUpdateScript(4242, exe, exe+".bak", "/tmp/payload", "abc", false, runtime.GOARCH)
 
 	for _, absent := range []string{
 		"nohup",
@@ -556,7 +732,7 @@ func TestBuildUnixUpdateScript_NoRelaunch(t *testing.T) {
 // path, which the CLI reaches through `svc self rollback`.
 func TestBuildUnixRollbackScript_NoRelaunch(t *testing.T) {
 	const exe = "/opt/svc/svc"
-	script := buildUnixRollbackScript(4242, exe+".bak", exe, false)
+	script := buildUnixRollbackScript(4242, exe+".bak", exe, false, runtime.GOARCH)
 
 	for _, absent := range []string{"nohup", "Starting restored version"} {
 		if strings.Contains(script, absent) {
@@ -582,6 +758,8 @@ func TestBuildUnixRollbackScript_NoRelaunch(t *testing.T) {
 // window's updater rather than the terminal's.
 func TestBuildUnixScripts_RelaunchStillParses(t *testing.T) {
 	const exe = "/opt/svc/svc"
-	shSyntaxCheck(t, buildUnixUpdateScript(4242, exe, exe+".bak", "/tmp/payload", "abc", true))
-	shSyntaxCheck(t, buildUnixRollbackScript(4242, exe+".bak", exe, true))
+	shSyntaxCheck(t, buildUnixUpdateScript(4242, exe, exe+".bak", "/tmp/payload", "abc", true, runtime.GOARCH))
+	shSyntaxCheck(t, buildUnixUpdateScript(4242, exe, exe+".bak", "/tmp/payload", "abc", true, "arm64"))
+	shSyntaxCheck(t, buildUnixRollbackScript(4242, exe+".bak", exe, true, runtime.GOARCH))
+	shSyntaxCheck(t, buildUnixRollbackScript(4242, exe+".bak", exe, true, "arm64"))
 }

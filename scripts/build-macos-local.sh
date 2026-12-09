@@ -16,8 +16,10 @@
 # `wails build` (on a non-MDM machine or CI) to regenerate + commit the
 # bindings, otherwise this script builds against stale bindings.
 #
-# The bundle's ad-hoc signature is still stripped (right-click -> Open bypass)
-# and the DMG is still stamped with com.apple.quarantine -- both handled by
-# build-macos.sh. Run on macOS only (delegates to macOS-only tools).
+# Signing is handled entirely by build-macos.sh and differs per architecture:
+# amd64 strips the bundle signature and stamps the DMG with com.apple.quarantine
+# (the right-click -> Open bypass), while arm64 keeps an ad-hoc signature and
+# leaves the DMG unquarantined, because the kernel refuses to exec an unsigned
+# arm64 Mach-O. Run on macOS only (delegates to macOS-only tools).
 set -euo pipefail
 exec env SVC_SKIP_BINDINGS=1 "$(dirname "$0")/build-macos.sh" "$@"
