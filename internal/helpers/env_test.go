@@ -55,8 +55,11 @@ func TestSystemDirsIsCrossPlatform(t *testing.T) {
 				t.Errorf("systemDirs(%q, %q) = %v, want %v",
 					testCase.goos, testCase.systemRoot, got, testCase.want)
 			}
+			// filepath.IsAbs is host-relative, so the check spells out what
+			// absolute means for each family instead of asking the host.
 			for _, dir := range got {
-				if !filepath.IsAbs(dir) && !strings.Contains(dir, `:\`) {
+				absolute := strings.HasPrefix(dir, "/") || strings.Contains(dir, `:\`)
+				if !absolute {
 					t.Errorf("systemDirs(%q, ...) returned the relative directory %q", testCase.goos, dir)
 				}
 			}

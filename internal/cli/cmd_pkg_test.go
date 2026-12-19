@@ -441,14 +441,30 @@ func seedPythonVersion(t *testing.T, home string) string {
 	return binDir
 }
 
-// writeFakePython writes a python that records the arguments it was given into
-// marker, which is how these tests tell a bootstrap that ran from a refusal
-// that only claims it did not.
+// writeFakePython writes a python that answers every call and records the
+// arguments it was given into marker, which is how these tests tell a
+// bootstrap that ran from a refusal that only claims it did not.
 func writeFakePython(t *testing.T, dir, marker string) {
 	t.Helper()
 	writeFakeTool(t, dir, "python",
 		"@echo off\r\n> \""+marker+"\" echo %*\r\nexit /b 0\r\n",
 		"#!/bin/sh\nprintf '%s' \"$*\" > \""+marker+"\"\nexit 0\n")
+}
+
+// writeFakePythonWithoutPip is writeFakePython with the pip probe removed: a
+// failing `-m pip --version` is the Python-without-pip the install button
+// exists for. On Windows that probe is how detection asks whether pip is there
+// at all, so a fake that answered it would report pip as installed and the
+// bootstrap under test would never run.
+func writeFakePythonWithoutPip(t *testing.T, dir, marker string) {
+	t.Helper()
+	writeFakeTool(t, dir, "python",
+		"@echo off\r\n"+
+			"if \"%1 %2 %3\"==\"-m pip --version\" exit /b 1\r\n"+
+			"> \""+marker+"\" echo %*\r\nexit /b 0\r\n",
+		"#!/bin/sh\n"+
+			"if [ \"$1 $2 $3\" = \"-m pip --version\" ]; then exit 1; fi\n"+
+			"printf '%s' \"$*\" > \""+marker+"\"\nexit 0\n")
 }
 
 func TestPkgInstallOfPipBootstrapsAMissingPip(t *testing.T) {
@@ -458,7 +474,7 @@ func TestPkgInstallOfPipBootstrapsAMissingPip(t *testing.T) {
 	// the success it was.
 	home := t.TempDir()
 	marker := markerFile(t)
-	writeFakePython(t, seedPythonVersion(t, home), marker)
+	writeFakePythonWithoutPip(t, seedPythonVersion(t, home), marker)
 
 	code, s := runHome(t, home, "pkg", "install", "pip")
 	if code != ExitOK {
@@ -493,8 +509,11 @@ func TestPkgInstallOfPipIsRefusedWhilePipIsThere(t *testing.T) {
 	if !strings.Contains(s.stderr.String(), want) {
 		t.Errorf("stderr = %q, want %q", s.stderr, want)
 	}
-	if got := readMarker(t, marker); got != "" {
-		t.Errorf("python ran %q; a refused install must run nothing", got)
+	// Nothing mutating may have run. On Windows the presence probe is itself
+	// `python -m pip --version`, so what the marker must never carry is the
+	// bootstrap rather than silence.
+	if got := readMarker(t, marker); strings.Contains(got, "ensurepip") {
+		t.Errorf("python ran %q; a refused install must not bootstrap", got)
 	}
 }
 

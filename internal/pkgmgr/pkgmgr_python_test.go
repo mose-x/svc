@@ -55,13 +55,30 @@ func newPythonTestService(t *testing.T, pythonVersion string) (*Service, string)
 	return New(cfg, registry), binDir
 }
 
-// fakePythonRecording writes a python that records the arguments it was given
-// into marker, so a test can pin which module a call went through -- and can
-// tell a refusal that ran nothing from one that only says it did.
+// fakePythonRecording writes a python that answers every call and records the
+// arguments it was given into marker, so a test can pin which module a call
+// went through -- and can tell a refusal that ran nothing mutating from one
+// that only says it did.
 func fakePythonRecording(t *testing.T, dir, marker string) {
 	t.Helper()
 	win := "@echo off\r\n> \"" + marker + "\" echo %*\r\nexit /b 0\r\n"
 	unix := "#!/bin/sh\nprintf '%s' \"$*\" > \"" + marker + "\"\nexit 0\n"
+	writeFakeTool(t, dir, "python", win, unix)
+}
+
+// fakePythonWithoutPip is fakePythonRecording with the pip probe removed: a
+// `-m pip --version` (or, on Unix, a pip launcher) that fails is the
+// Python-without-pip the install button exists for. On Windows the probe goes
+// through the interpreter, so a fake that answered it would report pip as
+// installed and the bootstrap under test would never run.
+func fakePythonWithoutPip(t *testing.T, dir, marker string) {
+	t.Helper()
+	win := "@echo off\r\n" +
+		"if \"%1 %2 %3\"==\"-m pip --version\" exit /b 1\r\n" +
+		"> \"" + marker + "\" echo %*\r\nexit /b 0\r\n"
+	unix := "#!/bin/sh\n" +
+		"if [ \"$1 $2 $3\" = \"-m pip --version\" ]; then exit 1; fi\n" +
+		"printf '%s' \"$*\" > \"" + marker + "\"\nexit 0\n"
 	writeFakeTool(t, dir, "python", win, unix)
 }
 
@@ -121,7 +138,7 @@ func TestPipProbeMatchesThePlatform(t *testing.T) {
 func TestInstallPipBootstrapsAMissingPip(t *testing.T) {
 	s, binDir := newPythonTestService(t, testPythonVersion)
 	marker := markerFile(t)
-	fakePythonRecording(t, binDir, marker)
+	fakePythonWithoutPip(t, binDir, marker)
 
 	if err := s.InstallPackageManager("pip"); err != nil {
 		t.Fatalf("InstallPackageManager(pip) = %v, want the ensurepip bootstrap", err)
@@ -150,8 +167,11 @@ func TestInstallPipRefusesWhilePipIsThere(t *testing.T) {
 	if strings.Contains(err.Error(), "need-sdk") {
 		t.Errorf("InstallPackageManager(pip) = %v; blaming a missing SDK on a machine that has Python is the bug", err)
 	}
-	if got := readMarkerText(t, marker); got != "" {
-		t.Errorf("python ran %q; a refusal must run nothing", got)
+	// The invariant is that nothing *mutating* ran. On Windows the presence
+	// probe itself is `python -m pip --version`, so the marker legitimately
+	// holds that; what must never appear is the bootstrap.
+	if got := readMarkerText(t, marker); strings.Contains(got, "ensurepip") {
+		t.Errorf("python ran %q; a refusal must not bootstrap over an existing pip", got)
 	}
 }
 
