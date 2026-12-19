@@ -183,15 +183,27 @@ draw.text((cx, 130),
 # /Applications/svc.app rather than a blanket `xattr -cr`. On a strict-MDM Mac
 # even that fails, because amfid rejects the ad-hoc signature itself, and only a
 # Developer ID signed and notarized build helps.
+#
+# The third line is arm64 only, and it is the way out that needs no attribute
+# cleared at all: quarantine is stamped by whatever downloaded the file, not by
+# this DMG, so a curl download arrives clean and the dragged-out app opens on
+# the first try. A user who would rather not run a command against
+# /Applications gets told so here, where the alternative is still one download
+# away. Intel has no equivalent line because it does not need one -- its
+# unsigned app has the Finder bypass.
 RED = (200, 0, 0, 255)
 if os.environ.get("ARCH") == "arm64":
     lead = 'If macOS says "damaged" or refuses to open:'
     action = "Run:  xattr -dr com.apple.quarantine /Applications/svc.app"
+    extra = "Or download this DMG with curl instead of a browser: no quarantine, no command."
 else:
     lead = 'If macOS says "cannot be opened":'
     action = 'Right-click the app  ->  Open  ->  "Open"'
+    extra = ""
 draw.text((cx, 290), lead, fill=RED, font=small_font, anchor="mm")
 draw.text((cx, 320), action, fill=RED, font=hint_font, anchor="mm")
+if extra:
+    draw.text((cx, 352), extra, fill=RED, font=small_font, anchor="mm")
 
 img.save(os.environ["BG_PATH"])
 PYEOF
