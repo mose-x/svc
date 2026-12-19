@@ -164,15 +164,24 @@ const DetailPanel: React.FC<DetailPanelProps> = ({
     [status?.sdkType],
   )
 
+  // GetPackageManagers runs one `--version` probe per card on the backend, so
+  // overlapping calls finish in issue order only by luck. The refetch after a
+  // package-manager install can be overtaken by a slower call that was issued
+  // before the install finished, and that older response would win -- showing
+  // a just-installed package manager as missing until something else re-fetches
+  // (in practice, switching SDK and back). Only the newest request may write.
+  const pmReqSeq = useRef(0)
+
   const fetchPackageManagers = useCallback(
     async (stale?: () => boolean) => {
       if (!status) return
+      const seq = ++pmReqSeq.current
       try {
         const pms = await GetPackageManagers(status.sdkType)
-        if (stale?.()) return
+        if (stale?.() || seq !== pmReqSeq.current) return
         setPackageManagers(pms || [])
       } catch {
-        if (!stale?.()) setPackageManagers([])
+        if (!stale?.() && seq === pmReqSeq.current) setPackageManagers([])
       }
     },
     // Depend only on sdkType (see fetchVersions comment).

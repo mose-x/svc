@@ -480,3 +480,87 @@ func TestGetPackageManagers_WindowsPrefersCmdLauncher(t *testing.T) {
 		t.Fatalf("yarn version = %q; want 4.18.0 (noise line filtered)", versions["yarn"])
 	}
 }
+
+func TestHasScopedCommand(t *testing.T) {
+	s, binDir := newInstallTestService(t, "23.0.0")
+	if s.hasScopedCommand("corepack", sdk.NodeJS) {
+		t.Fatal("hasScopedCommand(corepack) = true with an empty bin dir")
+	}
+	writeFakeTool(t, binDir, "corepack", corepackOKWin, corepackOKUnix)
+	if !s.hasScopedCommand("corepack", sdk.NodeJS) {
+		t.Fatal("hasScopedCommand(corepack) = false with the fake on disk")
+	}
+	if s.hasScopedCommand("pnpm", sdk.NodeJS) {
+		t.Fatal("hasScopedCommand(pnpm) = true for a binary that was never written")
+	}
+}
+
+// Nothing active means no scoped PATH at all, so every probe is absent rather
+// than an unqualified lookup that could fall through to a host binary.
+func TestHasScopedCommand_NoActiveVersion(t *testing.T) {
+	s, _ := newInstallTestService(t, "")
+	if s.hasScopedCommand("corepack", sdk.NodeJS) {
+		t.Fatal("hasScopedCommand = true with no active nodejs version")
+	}
+}
+
+// Node >= 25 dropped corepack from the distribution, so the version gate alone
+// would send the install down a route that can only fail. But corepack can be
+// installed back with `npm install -g corepack`, and then the route is the
+// right one: the decision has to follow the binary, not the major version.
+func TestInstallPnpm_CorepackAddedOnNewNode_UsesCorepack(t *testing.T) {
+	s, binDir := newInstallTestService(t, "25.0.0")
+	writeFakeTool(t, binDir, "corepack", corepackOKWin, corepackOKUnix)
+	marker := markerFile(t)
+	fakeNpmOK(t, binDir, marker)
+	if err := s.InstallPackageManager("pnpm"); err != nil {
+		t.Fatalf("InstallPackageManager(pnpm) = %v; want nil via corepack", err)
+	}
+	assertMarker(t, marker, false)
+}
+
+// A package manager whose binary resolves but whose version probe fails must
+// still read as not installed -- the WARN this now emits explains why in the
+// log without changing what the card shows.
+func TestGetPackageManagers_ProbeFails_ReportsNotInstalled(t *testing.T) {
+	s, binDir := newInstallTestService(t, "23.0.0")
+	writeFakeTool(t, binDir, "npm",
+		"@echo off\r\necho 11.20.0\r\nexit /b 0\r\n",
+		"#!/bin/sh\necho 11.20.0\nexit 0\n")
+	writeFakeTool(t, binDir, "yarn", failToolWin, failToolUnix)
+	cards := s.GetPackageManagers("nodejs")
+	byName := map[string]sdk.PackageManagerInfo{}
+	for _, pm := range cards {
+		byName[pm.Name] = pm
+	}
+	if !byName["npm"].Installed || byName["npm"].Version != "11.20.0" {
+		t.Fatalf("npm card = %+v; want installed 11.20.0", byName["npm"])
+	}
+	if byName["yarn"].Installed || byName["yarn"].Version != "" {
+		t.Fatalf("yarn card = %+v; want not installed with an empty version", byName["yarn"])
+	}
+}
+
+// The probes run concurrently, so each slot must keep its own card's result:
+// a crossed index would still produce six correctly named cards and would go
+// unnoticed while every fake reports the same version.
+func TestGetPackageManagers_ConcurrentProbes_KeepCardOrder(t *testing.T) {
+	s, binDir := newInstallTestService(t, "23.0.0")
+	want := map[string]string{
+		"npm": "1.0.0", "yarn": "2.0.0", "pnpm": "3.0.0",
+		"cnpm": "4.0.0", "nrm": "5.0.0", "corepack": "6.0.0",
+	}
+	for name, ver := range want {
+		writeFakeTool(t, binDir, name,
+			"@echo off\r\necho "+ver+"\r\nexit /b 0\r\n",
+			"#!/bin/sh\necho "+ver+"\nexit 0\n")
+	}
+	for _, pm := range s.GetPackageManagers("nodejs") {
+		if !pm.Installed {
+			t.Fatalf("%s card = %+v; want installed", pm.Name, pm)
+		}
+		if pm.Version != want[pm.Name] {
+			t.Fatalf("%s card version = %q; want %q", pm.Name, pm.Version, want[pm.Name])
+		}
+	}
+}
