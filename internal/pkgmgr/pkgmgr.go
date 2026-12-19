@@ -20,7 +20,9 @@ import (
 
 // Service detects and manages SDK package managers (npm/yarn/pnpm,
 // composer, pip): version detection, installation and updates, all run
-// with the owning SDK scoped to the front of PATH.
+// with the owning SDK's bin directories at the front of PATH and the
+// machine's own PATH behind them, so the wrapper scripts those managers
+// ship can still reach the system utilities they call.
 type Service struct {
 	cfg      *config.Config
 	registry *sdk.Registry
@@ -59,17 +61,25 @@ func (s *Service) GetPackageManagers(sdkType string) []sdk.PackageManagerInfo {
 			s.detectPM("composer", "composer", []string{"--version"}, sdk.PHP),
 		}
 	case sdk.Python:
-		if runtime.GOOS == "windows" {
-			return []sdk.PackageManagerInfo{
-				s.detectPM("pip", "python", []string{"-m", "pip", "--version"}, sdk.Python),
-			}
-		}
+		cmd, args := pipProbe()
 		return []sdk.PackageManagerInfo{
-			s.detectPM("pip", "pip", []string{"--version"}, sdk.Python),
+			s.detectPM("pip", cmd, args, sdk.Python),
 		}
 	default:
 		return nil
 	}
+}
+
+// pipProbe returns the command and arguments that report the active Python's
+// pip: through the interpreter on Windows, straight to the pip launcher
+// everywhere else. Detection and installation share it, so "the card says pip
+// is missing" and "install refuses because pip is already there" can never
+// disagree about which probe they mean.
+func pipProbe() (string, []string) {
+	if runtime.GOOS == "windows" {
+		return "python", []string{"-m", "pip", "--version"}
+	}
+	return "pip", []string{"--version"}
 }
 
 func (s *Service) detectPM(name, cmd string, args []string, parent sdk.SdkType) sdk.PackageManagerInfo {
@@ -82,7 +92,13 @@ func (s *Service) detectPM(name, cmd string, args []string, parent sdk.SdkType) 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	c := helpers.CreateCmdContext(ctx, fullPath, args...)
-	c.Env = helpers.ReplacePathEnv(os.Environ(), scopedPath)
+	// The scoped directories alone are not a usable PATH: pip is a /bin/sh
+	// launcher that runs realpath and dirname to find its own interpreter, and
+	// with no system directory to find them in it exits 126 -- which reads as
+	// "pip is not installed" and puts an install button on a card that has pip.
+	// Resolution above stays scoped to the SDK, so only the child's environment
+	// widens.
+	c.Env = helpers.ReplacePathEnv(os.Environ(), helpers.WithSystemPath(scopedPath))
 	out, err := c.CombinedOutput()
 	if err != nil {
 		return sdk.PackageManagerInfo{Name: name, Installed: false, ParentSdk: parent}
@@ -202,7 +218,10 @@ func (s *Service) InstallPackageManager(name string) error {
 		if s.cfg.GetActiveVersion("nodejs") == "" {
 			return apperr.New(apperr.NeedSdk, map[string]string{"name": name, "sdk": "Node.js"})
 		}
-		return apperr.New(apperr.NeedSdk, map[string]string{"name": name, "sdk": "Node.js"})
+		// npm ships inside every Node.js, so there is nothing to fetch. The
+		// refusal says that: answering with need-sdk here tells a user who has
+		// Node.js installed to go and install Node.js.
+		return apperr.New(apperr.PMBundled, map[string]string{"name": name, "sdk": "Node.js"})
 	case "yarn":
 		if s.cfg.GetActiveVersion("nodejs") == "" {
 			return apperr.New(apperr.NeedSdk, map[string]string{"name": name, "sdk": "Node.js"})
@@ -241,7 +260,16 @@ func (s *Service) InstallPackageManager(name string) error {
 		if s.cfg.GetActiveVersion("python") == "" {
 			return apperr.New(apperr.NeedSdk, map[string]string{"name": name, "sdk": "Python"})
 		}
-		return apperr.New(apperr.NeedSdk, map[string]string{"name": name, "sdk": "Python"})
+		cmd, args := pipProbe()
+		if s.detectPM("pip", cmd, args, sdk.Python).Installed {
+			return apperr.New(apperr.PMBundled, map[string]string{"name": name, "sdk": "Python"})
+		}
+		// A Python that genuinely has no pip -- a build without its bundled
+		// wheels, or one whose pip was deleted -- is bootstrapped from the
+		// standard library, which needs no network. ensurepip is deliberately
+		// not run when pip is already there: --upgrade would trade a pip the
+		// user updated for the older one the interpreter bundles.
+		return s.runScopedCommand("python", sdk.Python, "-m", "ensurepip", "--upgrade")
 	default:
 		return apperr.New(apperr.UnknownPackageManager, map[string]string{"name": name})
 	}
@@ -416,7 +444,7 @@ func (s *Service) runScopedCommandCapture(name string, parent sdk.SdkType, args 
 	ctx, cancel := newCtx()
 	defer cancel()
 	cmd := helpers.CreateCmdContext(ctx, fullPath, args...)
-	cmd.Env = helpers.ReplacePathEnv(os.Environ(), scopedPath)
+	cmd.Env = helpers.ReplacePathEnv(os.Environ(), helpers.WithSystemPath(scopedPath))
 	out, err := cmd.CombinedOutput()
 	trimmed := strings.TrimSpace(string(out))
 	cmdLine := strings.TrimSpace(name + " " + strings.Join(args, " "))

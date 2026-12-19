@@ -195,19 +195,21 @@ func (r *runner) newPkgInstallCommand() *cobra.Command {
 		Use:   "install <name>",
 		Short: "Install a package manager",
 		Long: "Install one of the package managers svc knows: yarn, pnpm, cnpm, nrm or\n" +
-			"corepack for Node.js.\n" +
+			"corepack for Node.js, and pip for Python.\n" +
 			"\n" +
-			"Three names are refused, and the reason is the service's rather than this\n" +
-			"command's: npm ships inside every Node.js and pip inside every Python, so\n" +
-			"there is nothing to install, and composer is a manual download whose URL the\n" +
-			"error carries.\n" +
+			"npm and composer are refused, and the reason is the service's rather than\n" +
+			"this command's: npm ships inside every Node.js, so there is nothing to\n" +
+			"install, and composer is a manual download whose URL the error carries. pip\n" +
+			"is refused the same way while the active Python has one, and bootstrapped\n" +
+			"with 'python -m ensurepip --upgrade' when it has none.\n" +
 			"\n" +
 			"yarn and pnpm go through corepack when the active Node.js has it, and fall\n" +
 			"back to 'npm install -g' when it does not or it fails. Nothing is asked\n" +
 			"before installing -- the GUI's card does not ask either -- and whether the\n" +
 			"manager is already there is not checked first: finding out means running up\n" +
 			"to six --version probes, and the answer would change nothing, because\n" +
-			"installing over a manager that exists replaces it.",
+			"installing over a manager that exists replaces it. pip is the one\n" +
+			"exception: a single probe there decides between a refusal and a bootstrap.",
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
