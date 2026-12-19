@@ -156,3 +156,64 @@ func TestActiveVersionDeletedPrefixMatchesTheFrontend(t *testing.T) {
 		t.Errorf("DetailPanel.tsx no longer matches on %s; ActiveVersionDeletedPrefix and the GUI have drifted", want)
 	}
 }
+
+// handlerBody returns the source of a top-level `const <name> = ...` handler in
+// a TSX component: from its declaration up to the next declaration at the same
+// two-space indent. Nested declarations are indented deeper, so they stay
+// inside the slice.
+func handlerBody(src, name string) (string, bool) {
+	start := strings.Index(src, "const "+name+" = ")
+	if start < 0 {
+		return "", false
+	}
+	rest := src[start:]
+	if end := strings.Index(rest, "\n  const "); end >= 0 {
+		return rest[:end], true
+	}
+	return rest, true
+}
+
+// TestUninstallRefetchesPackageManagers pins the GUI half of clearing the
+// active version. UninstallVersion is the only mutation that can leave an SDK
+// with no active version at all, and GetPackageManagers answers that with an
+// empty list -- the CLI says so outright (cli.noActiveVersion). The panel has
+// to ask again or its cards keep showing the package managers of a version that
+// was just deleted. Both exits need it: the last installed version is always
+// the active one, so the sentinel path is what a user hits when they remove an
+// SDK entirely, and the plain path is what they hit when other versions remain.
+func TestUninstallRefetchesPackageManagers(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "components", "Panel", "DetailPanel.tsx"))
+	if err != nil {
+		t.Fatalf("read DetailPanel.tsx: %v", err)
+	}
+	body, ok := handlerBody(string(raw), "handleUninstallVersion")
+	if !ok {
+		t.Fatal("handleUninstallVersion is gone from DetailPanel.tsx; this guard needs a new home")
+	}
+	if n := strings.Count(body, "fetchPackageManagers()"); n != 2 {
+		t.Errorf("handleUninstallVersion calls fetchPackageManagers() %d time(s); want 2, one per exit (success and the %s sentinel)", n, ActiveVersionDeletedPrefix)
+	}
+	if n := strings.Count(body, "onRefresh()"); n != 2 {
+		t.Errorf("handleUninstallVersion calls onRefresh() %d time(s); want 2, one per exit", n)
+	}
+}
+
+// TestHandlerBodySlicesOneHandler keeps the extractor honest: it must stop at
+// the next sibling handler and must not mistake a deeper-indented declaration
+// inside the body for one.
+func TestHandlerBodySlicesOneHandler(t *testing.T) {
+	src := "  const handleA = () => {\n    const inner = 1\n    return inner\n  }\n\n  const handleB = () => {}\n"
+	body, ok := handlerBody(src, "handleA")
+	if !ok {
+		t.Fatal("handlerBody(handleA) = false; want true")
+	}
+	if strings.Contains(body, "handleB") {
+		t.Errorf("handlerBody ran past the handler: %q", body)
+	}
+	if !strings.Contains(body, "const inner = 1") {
+		t.Errorf("handlerBody dropped a nested declaration: %q", body)
+	}
+	if _, ok := handlerBody(src, "handleMissing"); ok {
+		t.Error("handlerBody(handleMissing) = true; want false")
+	}
+}
