@@ -349,6 +349,7 @@
     "path-not-absolute": "安装路径必须是绝对路径：{{path}}",
     "system-dir": "不能迁移到系统目录：{{path}}",
     "need-sdk": "使用 {{name}} 需要先安装 {{sdk}}",
+    "pm-bundled": "{{name}} 随 {{sdk}} 一同提供，无需单独安装；如需升级请使用更新",
     "composer-manual": "Composer 需要手动下载：{{url}}",
     "unknown-package-manager": "未知的包管理器：{{name}}",
     "private-ip": "不允许使用回环/内网 IP 地址：{{host}}",
