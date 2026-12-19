@@ -170,6 +170,11 @@ func TestBuildMacosScriptDmgHintIsArchAware(t *testing.T) {
 		`if os.environ.get("ARCH") == "arm64":`,
 		`action = "Run:  xattr -dr com.apple.quarantine /Applications/svc.app"`,
 		`action = 'Right-click the app  ->  Open  ->  "Open"'`,
+		// The arm64-only third line is the way out that needs no attribute
+		// cleared: quarantine comes from the downloader, so a curl download of
+		// this very DMG arrives clean.
+		`extra = "Or download this DMG with curl instead of a browser: no quarantine, no command."`,
+		`if extra:`,
 	} {
 		if !strings.Contains(content, want) {
 			t.Errorf("scripts/build-macos.sh missing %q", want)

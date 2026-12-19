@@ -40,6 +40,8 @@ const (
 	nodeVersion = "22.11.0"
 	// npmVersion is what the fake npm answers to --version.
 	npmVersion = "10.9.0"
+	// pythonVersion is the version the seeded Python claims to be.
+	pythonVersion = "3.13.14"
 	// globalPackagesJSON is the fake npm's answer to `ls -g --depth=0 --json`,
 	// in the shape parseGlobalPackages reads: a dependencies map whose entries
 	// carry versions. Unsorted on purpose -- the service sorts by name, and a
@@ -398,7 +400,9 @@ func TestPkgInstallReportsTheResultInJSON(t *testing.T) {
 
 func TestPkgInstallOfNpmIsRefusedBeforeAnythingRuns(t *testing.T) {
 	// npm ships with Node.js, so there is nothing to install and the service
-	// says so with its need-sdk marker. The assertion that matters is the one
+	// says so with its pm-bundled marker. It must not say need-sdk: Node.js is
+	// active in this home, and telling a user who has it to go and install it
+	// sends them after the wrong thing. The assertion that matters is the one
 	// about the marker file: a refusal that still ran npm would be a refusal
 	// in name only.
 	_, marker, run := seededNodeHome(t)
@@ -406,12 +410,122 @@ func TestPkgInstallOfNpmIsRefusedBeforeAnythingRuns(t *testing.T) {
 	if code != ExitUsage {
 		t.Fatalf("svc pkg install npm = exit %d, want %d; stderr:\n%s", code, ExitUsage, s.stderr)
 	}
-	want := catalogWord(t, "zh", "errors.need-sdk", map[string]string{"name": "npm", "sdk": "Node.js"})
+	want := catalogWord(t, "zh", "errors.pm-bundled", map[string]string{"name": "npm", "sdk": "Node.js"})
 	if !strings.Contains(s.stderr.String(), want) {
 		t.Errorf("stderr = %q, want %q", s.stderr, want)
 	}
+	if strings.Contains(s.stderr.String(), catalogWord(t, "zh", "errors.need-sdk",
+		map[string]string{"name": "npm", "sdk": "Node.js"})) {
+		t.Errorf("stderr = %q; an active Node.js must not be answered with need-sdk", s.stderr)
+	}
 	if got := readMarker(t, marker); got != "" {
 		t.Errorf("npm ran %q; a refused install must run nothing", got)
+	}
+}
+
+// seedPythonVersion lays down the directory tree an extracted Python has and
+// makes it the active version, returning the bin directory the fake
+// executables go into. The level under the version directory is the archive's
+// own (python/bin on Unix, python on Windows), the same distinction the
+// Node.js seeding makes for its bin/.
+func seedPythonVersion(t *testing.T, home string) string {
+	t.Helper()
+	binDir := filepath.Join(home, ".svc", string(sdk.Python), pythonVersion, "python")
+	if !config.IsWindows() {
+		binDir = filepath.Join(binDir, "bin")
+	}
+	if err := os.MkdirAll(binDir, 0755); err != nil {
+		t.Fatalf("mkdir %s: %v", binDir, err)
+	}
+	setActiveVersion(t, home, string(sdk.Python), pythonVersion)
+	return binDir
+}
+
+// writeFakePython writes a python that answers every call and records the
+// arguments it was given into marker, which is how these tests tell a
+// bootstrap that ran from a refusal that only claims it did not.
+func writeFakePython(t *testing.T, dir, marker string) {
+	t.Helper()
+	writeFakeTool(t, dir, "python",
+		"@echo off\r\n> \""+marker+"\" echo %*\r\nexit /b 0\r\n",
+		"#!/bin/sh\nprintf '%s' \"$*\" > \""+marker+"\"\nexit 0\n")
+}
+
+// writeFakePythonWithoutPip is writeFakePython with the pip probe removed: a
+// failing `-m pip --version` is the Python-without-pip the install button
+// exists for. On Windows that probe is how detection asks whether pip is there
+// at all, so a fake that answered it would report pip as installed and the
+// bootstrap under test would never run.
+func writeFakePythonWithoutPip(t *testing.T, dir, marker string) {
+	t.Helper()
+	writeFakeTool(t, dir, "python",
+		"@echo off\r\n"+
+			"if \"%1 %2 %3\"==\"-m pip --version\" exit /b 1\r\n"+
+			"> \""+marker+"\" echo %*\r\nexit /b 0\r\n",
+		"#!/bin/sh\n"+
+			"if [ \"$1 $2 $3\" = \"-m pip --version\" ]; then exit 1; fi\n"+
+			"printf '%s' \"$*\" > \""+marker+"\"\nexit 0\n")
+}
+
+func TestPkgInstallOfPipBootstrapsAMissingPip(t *testing.T) {
+	// The case the GUI's install button exists for: an active Python with no
+	// pip in it. The bootstrap goes through the standard library, so it needs
+	// neither a network nor a registry, and the command reports the install as
+	// the success it was.
+	home := t.TempDir()
+	marker := markerFile(t)
+	writeFakePythonWithoutPip(t, seedPythonVersion(t, home), marker)
+
+	code, s := runHome(t, home, "pkg", "install", "pip")
+	if code != ExitOK {
+		t.Fatalf("svc pkg install pip = exit %d, want %d; stderr:\n%s", code, ExitOK, s.stderr)
+	}
+	if got, want := readMarker(t, marker), "-m ensurepip --upgrade"; got != want {
+		t.Errorf("python ran %q, want %q", got, want)
+	}
+	want := catalogWord(t, "zh", "detail.pmInstallSuccess", map[string]string{"name": "pip"})
+	if got := outLines(s); !slices.Equal(got, []string{want}) {
+		t.Errorf("stdout = %q, want only %q", got, want)
+	}
+}
+
+func TestPkgInstallOfPipIsRefusedWhilePipIsThere(t *testing.T) {
+	// ensurepip --upgrade would trade a pip the user updated for the older
+	// wheel the interpreter bundles, so an existing pip is answered with a
+	// refusal that runs nothing.
+	home := t.TempDir()
+	marker := markerFile(t)
+	binDir := seedPythonVersion(t, home)
+	writeFakePython(t, binDir, marker)
+	writeFakeTool(t, binDir, "pip",
+		"@echo off\r\necho pip 26.1.2 from C:\\svc (python 3.13)\r\nexit /b 0\r\n",
+		"#!/bin/sh\necho 'pip 26.1.2 from /svc (python 3.13)'\nexit 0\n")
+
+	code, s := runHome(t, home, "pkg", "install", "pip")
+	if code != ExitUsage {
+		t.Fatalf("svc pkg install pip = exit %d, want %d; stderr:\n%s", code, ExitUsage, s.stderr)
+	}
+	want := catalogWord(t, "zh", "errors.pm-bundled", map[string]string{"name": "pip", "sdk": "Python"})
+	if !strings.Contains(s.stderr.String(), want) {
+		t.Errorf("stderr = %q, want %q", s.stderr, want)
+	}
+	// Nothing mutating may have run. On Windows the presence probe is itself
+	// `python -m pip --version`, so what the marker must never carry is the
+	// bootstrap rather than silence.
+	if got := readMarker(t, marker); strings.Contains(got, "ensurepip") {
+		t.Errorf("python ran %q; a refused install must not bootstrap", got)
+	}
+}
+
+func TestPkgInstallOfPipNeedsAnActivePython(t *testing.T) {
+	home := t.TempDir()
+	code, s := runHome(t, home, "pkg", "install", "pip")
+	if code != ExitUsage {
+		t.Fatalf("svc pkg install pip = exit %d, want %d", code, ExitUsage)
+	}
+	want := catalogWord(t, "zh", "errors.need-sdk", map[string]string{"name": "pip", "sdk": "Python"})
+	if !strings.Contains(s.stderr.String(), want) {
+		t.Errorf("stderr = %q, want %q", s.stderr, want)
 	}
 }
 

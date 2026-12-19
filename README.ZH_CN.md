@@ -397,11 +397,24 @@ sha256sum -c sha256sums.txt --ignore-missing
 
 ### Apple Silicon
 
-两个 macOS 产物的打包方式不同，因为两种架构没有共同的最优解。Intel 故意不签名：未签名且带隔离属性的 `.app` 还留着「右键 → 打开」这条旁路，而 ad-hoc 签名的会被判成「已损坏」且完全没有旁路。arm64 不能不签名 —— 内核拒绝 exec 没有代码签名的 arm64 Mach-O，launchd 报 `Launchd job spawn failed`、POSIX 错误 163 —— 所以它带 ad-hoc 签名出厂，而 ad-hoc **加**隔离属性正好就是那条绕不过去的「已损坏」。在 Apple Silicon 上安装之后，清一次隔离属性：
+两个 macOS 产物的打包方式不同，因为两种架构没有共同的最优解。Intel 故意不签名：未签名且带隔离属性的 `.app` 还留着「右键 → 打开」这条旁路，而 ad-hoc 签名的会被判成「已损坏」且完全没有旁路。arm64 不能不签名 —— 内核拒绝 exec 没有代码签名的 arm64 Mach-O，launchd 报 `Launchd job spawn failed`、POSIX 错误 163 —— 所以它带 ad-hoc 签名出厂，而 ad-hoc **加**隔离属性正好就是那条绕不过去的「已损坏」。
+
+隔离属性是**下载它的那个程序**打上去的，不是 `.dmg` 自带的，所以下载方式就是全部的决定：
+
+```bash
+# curl 不会打隔离属性，从这个 DMG 拖出来的应用第一次双击就能打开。
+curl -L -o ~/Downloads/svc.dmg \
+  https://github.com/mose-x/svc/releases/latest/download/svc-{ver}-macos-arm64.dmg
+open ~/Downloads/svc.dmg
+```
+
+`{ver}` 是[发布页](https://github.com/mose-x/svc/releases/latest)上写的那个版本号。浏览器下载会打上这个属性，Gatekeeper 随后把应用判成「已损坏」且没有任何可点的按钮，所以装完之后清一次：
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/svc.app
 ```
+
+Homebrew 的 cask 下载同样会打上这个属性，所以 Apple Silicon 上的 cask 安装也以同一条命令收尾。
 
 `scripts/run-first-installed-local-mac.sh` 会按自己运行的架构选对组合。严格 MDM 纳管的 Mac 会直接拒绝 ad-hoc 签名并在 exec 时杀掉进程，两种组合都不成立：那种机器只能用 Developer ID 签名 + 公证的构建，或让管理者在 MDM 里加白名单。
 

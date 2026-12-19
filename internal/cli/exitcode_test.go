@@ -103,6 +103,8 @@ func TestExitCodeForCode(t *testing.T) {
 		{"update-http-status", ExitNetwork},
 		{"managed-dir", ExitUsage},
 		{"jdk-required", ExitUsage},
+		{"need-sdk", ExitUsage},
+		{"pm-bundled", ExitUsage},
 		{"protected-package", ExitUsage},
 		{"cli-no-dialog", ExitUsage},
 		{"invalid-package-name", ExitUsage},

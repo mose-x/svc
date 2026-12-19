@@ -349,6 +349,7 @@
     "path-not-absolute": "The install path must be absolute: {{path}}",
     "system-dir": "Cannot migrate into a system directory: {{path}}",
     "need-sdk": "{{name}} requires {{sdk}}. Please install {{sdk}} first.",
+    "pm-bundled": "{{name}} ships with {{sdk}}, so there is nothing to install. Use update to move it to the latest version.",
     "composer-manual": "Composer requires a manual download: {{url}}",
     "unknown-package-manager": "Unknown package manager: {{name}}",
     "private-ip": "Loopback/private IP addresses are not allowed: {{host}}",
