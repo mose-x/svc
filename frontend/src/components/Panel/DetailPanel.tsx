@@ -418,6 +418,12 @@ const DetailPanel: React.FC<DetailPanelProps> = ({
     })
   }
 
+  // Both exits refresh the package-manager cards, not just the version list.
+  // Removing the active version clears it, and GetPackageManagers answers "no
+  // active version" with nothing at all -- so without a refetch the cards keep
+  // advertising the npm/yarn/pip of a version that was just deleted. The last
+  // installed version is always the active one, which makes the sentinel path
+  // below exactly what a user hits when they remove an SDK entirely.
   const handleUninstallVersion = (version: string) => {
     if (!status) return
     const isActive = version === status.currentVersion
@@ -439,6 +445,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({
           await UninstallVersion(status.sdkType, version)
           msgApi.success(t('detail.uninstallSuccess', { version }))
           onRefresh()
+          fetchPackageManagers()
         } catch (e: any) {
           const msg = e?.message || String(e)
           if (msg.startsWith('ACTIVE_VERSION_DELETED:')) {
@@ -446,6 +453,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({
               t('detail.activeVersionDeleted', { sdk: status.displayName }),
             )
             onRefresh()
+            fetchPackageManagers()
           } else {
             msgApi.error(t('detail.uninstallFail', { error: msg }))
           }
