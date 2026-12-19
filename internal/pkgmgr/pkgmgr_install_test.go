@@ -564,3 +564,17 @@ func TestGetPackageManagers_ConcurrentProbes_KeepCardOrder(t *testing.T) {
 		}
 	}
 }
+
+// The backend half of the uninstall contract: with no active version there is
+// nothing to probe, so the answer is no cards at all -- not cards resolved out
+// of a leftover directory, and not the previous version's. The GUI refetches
+// after an uninstall (pinned by storage.TestUninstallRefetchesPackageManagers);
+// this early return is what makes that refetch clear the panel.
+func TestGetPackageManagers_NoActiveVersion_NoCards(t *testing.T) {
+	for _, sdkType := range []string{"nodejs", "python", "php"} {
+		s, _ := newInstallTestService(t, "")
+		if got := s.GetPackageManagers(sdkType); len(got) != 0 {
+			t.Errorf("GetPackageManagers(%s) = %+v; want no cards with no active version", sdkType, got)
+		}
+	}
+}
