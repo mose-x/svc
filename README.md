@@ -397,11 +397,24 @@ sha256sum -c sha256sums.txt --ignore-missing
 
 ### Apple Silicon
 
-The two macOS builds are packaged differently, because the two architectures leave nothing in common. Intel ships unsigned on purpose: an unsigned quarantined `.app` still offers the right-click → Open bypass, while an ad-hoc signed one is reported as "damaged" with no bypass at all. arm64 cannot ship unsigned — the kernel refuses to exec an arm64 Mach-O carrying no code signature, and launchd reports `Launchd job spawn failed` with POSIX error 163 — so it ships ad-hoc signed, and ad-hoc *plus* quarantine is precisely the un-bypassable "damaged" case. After installing on Apple Silicon, clear the quarantine attribute once:
+The two macOS builds are packaged differently, because the two architectures leave nothing in common. Intel ships unsigned on purpose: an unsigned quarantined `.app` still offers the right-click → Open bypass, while an ad-hoc signed one is reported as "damaged" with no bypass at all. arm64 cannot ship unsigned — the kernel refuses to exec an arm64 Mach-O carrying no code signature, and launchd reports `Launchd job spawn failed` with POSIX error 163 — so it ships ad-hoc signed, and ad-hoc *plus* quarantine is precisely the un-bypassable "damaged" case.
+
+Quarantine is stamped by whatever downloads the file, not by the `.dmg` itself, which makes the download method the whole decision:
+
+```bash
+# curl stamps no quarantine, so the app dragged out of this DMG opens on first try.
+curl -L -o ~/Downloads/svc.dmg \
+  https://github.com/mose-x/svc/releases/latest/download/svc-{ver}-macos-arm64.dmg
+open ~/Downloads/svc.dmg
+```
+
+`{ver}` is the version the [release page](https://github.com/mose-x/svc/releases/latest) names. A browser download does stamp the attribute, and Gatekeeper then reports the app as damaged with nothing to click, so clear it once after installing:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/svc.app
 ```
+
+Homebrew's cask download stamps the same attribute, so a cask install on Apple Silicon ends with that same command.
 
 `scripts/run-first-installed-local-mac.sh` picks the right combination for whichever architecture it runs on. A Mac under strict MDM management rejects ad-hoc signatures outright and kills the process at exec, so neither combination works there: that takes a Developer ID signed and notarized build, or an allowlist entry from whoever manages the machine.
 
