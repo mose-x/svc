@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"svc/internal/apperr"
@@ -48,26 +49,55 @@ func (s *Service) GetPackageManagers(sdkType string) []sdk.PackageManagerInfo {
 
 	switch sdk.SdkType(sdkType) {
 	case sdk.NodeJS:
-		return []sdk.PackageManagerInfo{
-			s.detectPM("npm", "npm", []string{"--version"}, sdk.NodeJS),
-			s.detectPM("yarn", "yarn", []string{"--version"}, sdk.NodeJS),
-			s.detectPM("pnpm", "pnpm", []string{"--version"}, sdk.NodeJS),
-			s.detectPM("cnpm", "cnpm", []string{"--version"}, sdk.NodeJS),
-			s.detectPM("nrm", "nrm", []string{"--version"}, sdk.NodeJS),
-			s.detectPM("corepack", "corepack", []string{"--version"}, sdk.NodeJS),
-		}
+		return s.probeAll(sdk.NodeJS, []pmCard{
+			{name: "npm", cmd: "npm", args: []string{"--version"}},
+			{name: "yarn", cmd: "yarn", args: []string{"--version"}},
+			{name: "pnpm", cmd: "pnpm", args: []string{"--version"}},
+			{name: "cnpm", cmd: "cnpm", args: []string{"--version"}},
+			{name: "nrm", cmd: "nrm", args: []string{"--version"}},
+			{name: "corepack", cmd: "corepack", args: []string{"--version"}},
+		})
 	case sdk.PHP:
-		return []sdk.PackageManagerInfo{
-			s.detectPM("composer", "composer", []string{"--version"}, sdk.PHP),
-		}
+		return s.probeAll(sdk.PHP, []pmCard{
+			{name: "composer", cmd: "composer", args: []string{"--version"}},
+		})
 	case sdk.Python:
 		cmd, args := pipProbe()
-		return []sdk.PackageManagerInfo{
-			s.detectPM("pip", cmd, args, sdk.Python),
-		}
+		return s.probeAll(sdk.Python, []pmCard{
+			{name: "pip", cmd: cmd, args: args},
+		})
 	default:
 		return nil
 	}
+}
+
+// pmCard names one package-manager card: the label to show and the command
+// whose version probe decides whether it is installed.
+type pmCard struct {
+	name string
+	cmd  string
+	args []string
+}
+
+// probeAll detects every card concurrently and returns the results in card
+// order. Each probe is its own child process with its own 30s bound, so a
+// sequential Node.js sweep costs the sum of six V8 startups -- seconds on a
+// busy machine, during which a package manager installed moments ago still
+// reads as missing. GetPackageManagers is already re-entered concurrently
+// (every frontend call lands on its own goroutine), so overlapping probes are
+// nothing new; this just stops one sweep from serializing its own.
+func (s *Service) probeAll(parent sdk.SdkType, cards []pmCard) []sdk.PackageManagerInfo {
+	results := make([]sdk.PackageManagerInfo, len(cards))
+	var wg sync.WaitGroup
+	for i, card := range cards {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i] = s.detectPM(card.name, card.cmd, card.args, parent)
+		}()
+	}
+	wg.Wait()
+	return results
 }
 
 // pipProbe returns the command and arguments that report the active Python's
@@ -101,6 +131,11 @@ func (s *Service) detectPM(name, cmd string, args []string, parent sdk.SdkType) 
 	c.Env = helpers.ReplacePathEnv(os.Environ(), helpers.WithSystemPath(scopedPath))
 	out, err := c.CombinedOutput()
 	if err != nil {
+		// The binary resolved but its version probe failed, so the card reads
+		// "not installed" for a package manager that is on disk. Nothing else
+		// records why -- the child's output dies with it -- so keep a bounded
+		// tail that makes the gap diagnosable from a user log.
+		logger.Warn("%s detection failed (%v): %s", name, err, truncatedTail(string(out), outputTailLen))
 		return sdk.PackageManagerInfo{Name: name, Installed: false, ParentSdk: parent}
 	}
 	ver := strings.TrimSpace(string(out))
@@ -354,6 +389,14 @@ func resolveInPath(cmd, searchPath string) string {
 	return cmd
 }
 
+// hasScopedCommand reports whether name resolves to a real file inside the
+// scoped PATH of parent's active version. resolveInPath returns its input
+// unchanged when nothing matches, which is also a valid (if unlikely) file
+// name, so the comparison is the same one callers already use.
+func (s *Service) hasScopedCommand(name string, parent sdk.SdkType) bool {
+	return resolveInPath(name, s.buildSdkPath(parent)) != name
+}
+
 // installWithCorepackFallback installs/updates name (yarn|pnpm) at
 // versionSpec via corepack when the active Node.js supports it, falling back
 // to `npm install -g name@versionSpec` when corepack is missing or fails.
@@ -365,13 +408,19 @@ func resolveInPath(cmd, searchPath string) string {
 // the fallback. The worst case is three bounded commands (corepack enable +
 // prepare/disable + npm, each 180s). enableCorepack is true for fresh
 // installs, false for updates.
+//
+// The corepack route also needs the binary to actually be there. The version
+// gate cannot tell: Node >= 25 dropped corepack from the distribution, so on
+// those versions the route is available only after `npm install -g corepack`.
+// Probing up front keeps a missing corepack from costing two doomed execs and
+// two WARN lines that read like a real failure.
 func (s *Service) installWithCorepackFallback(name, versionSpec string, enableCorepack bool) error {
 	if name == "pnpm" && versionSpec == "latest" {
 		// pnpm@latest may require newer Node APIs than the active version
 		// provides (e.g. node:sqlite on Node < 23.4); pin a compatible major.
 		versionSpec = pnpmSpecForNode(s.cfg.GetActiveVersion("nodejs"))
 	}
-	if nodeSupportsCorepack(s.cfg.GetActiveVersion("nodejs")) {
+	if nodeSupportsCorepack(s.cfg.GetActiveVersion("nodejs")) && s.hasScopedCommand("corepack", sdk.NodeJS) {
 		corepackOK := true
 		if enableCorepack {
 			if err := s.runScopedCommand("corepack", sdk.NodeJS, "enable"); err != nil {
