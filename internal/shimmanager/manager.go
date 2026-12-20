@@ -108,8 +108,18 @@ func (m *Manager) ensureSvcShimLink() {
 	if runtime.GOOS != "windows" {
 		return
 	}
+	link := filepath.Join(m.cfg.ShimsDir(), "svc.exe")
+	if li, err := os.Stat(link); err == nil {
+		if bi, err := os.Stat(m.getShimBinaryPath()); err == nil && os.SameFile(li, bi) {
+			return // already a hardlink to the current base shim
+		}
+	}
 	if err := m.createShimFor("svc", ".exe"); err != nil {
-		logger.Warn("Failed to create svc CLI shim: %v", err)
+		// The forwarder can be the running process itself: a CLI invoked
+		// through shims\svc.exe execs the app from inside that very file, and
+		// Windows locks running executables. The existing link keeps working;
+		// the next lock-free startup (GUI, svc init) refreshes it.
+		logger.Info("svc CLI shim refresh deferred (file in use): %v", err)
 	}
 }
 

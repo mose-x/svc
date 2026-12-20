@@ -33,10 +33,20 @@ func TestEnsureSvcShimLink(t *testing.T) {
 		if !bytes.Equal(svc, base) {
 			t.Error("svc.exe bytes differ from svc-shim.exe; the hardlink/copy target is wrong")
 		}
-		// Idempotent: a second call rebuilds the link without error.
+		// Idempotent: a second call keeps the link, and once the link is a
+		// hardlink to the current base shim it is left completely alone.
 		m.ensureSvcShimLink()
-		if _, err := os.Stat(filepath.Join(dir, "svc.exe")); err != nil {
-			t.Errorf("svc.exe gone after second call: %v", err)
+		link := filepath.Join(dir, "svc.exe")
+		li, err := os.Stat(link)
+		if err != nil {
+			t.Fatalf("svc.exe gone after second call: %v", err)
+		}
+		bi, err := os.Stat(filepath.Join(dir, "svc-shim.exe"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !os.SameFile(li, bi) {
+			t.Error("svc.exe is not a hardlink of svc-shim.exe")
 		}
 		return
 	}
