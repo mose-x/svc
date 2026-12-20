@@ -189,19 +189,9 @@ func requireInstalled(status *sdk.SdkStatus, version string) error {
 
 func (r *runner) newInstallCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "install <sdk> <version>",
-		Short: "Download, install and activate one SDK version",
-		Long: "Download one version of an SDK into the SVC directory, verify it, and make\n" +
-			"it the active version -- the same three steps the GUI's install button runs,\n" +
-			"in the same order.\n" +
-			"\n" +
-			"Activation is not optional: installing a version also points the shims at it,\n" +
-			"which is why there is nothing to undo after a successful install. A shell that\n" +
-			"is already running keeps the environment it started with, so reopen it if the\n" +
-			"shims were never on PATH; 'svc init' sets them up.\n" +
-			"\n" +
-			"Available versions come from 'svc versions <sdk>'. The download honours the\n" +
-			"mirrors in ~/.svc/mirrors.json and the proxy saved in settings.json.",
+		Use:               "install <sdk> <version>",
+		Short:             r.T("cli.mutate.install.short", nil),
+		Long:              r.T("cli.mutate.install.long", nil),
 		Args:              r.exactArgs(2),
 		ValidArgsFunction: r.sdkThenNothing,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -212,13 +202,9 @@ func (r *runner) newInstallCommand() *cobra.Command {
 
 func (r *runner) newReinstallCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "reinstall <sdk> <version>",
-		Short: "Download an installed SDK version again, replacing its files",
-		Long: "Re-download a version that is already installed and overwrite its directory.\n" +
-			"This is the GUI's reinstall button: the same call the install button makes,\n" +
-			"with different confirmation wording.\n" +
-			"\n" +
-			"The version must already be installed; use 'svc install' for one that is not.",
+		Use:               "reinstall <sdk> <version>",
+		Short:             r.T("cli.mutate.reinstall.short", nil),
+		Long:              r.T("cli.mutate.reinstall.long", nil),
 		Args:              r.exactArgs(2),
 		ValidArgsFunction: r.sdkThenNothing,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -306,17 +292,10 @@ func (r *runner) runInstall(action, sdkInput, version string) error {
 
 func (r *runner) newSwitchCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:     "switch <sdk> <version>",
-		Aliases: []string{"use"},
-		Short:   "Make an installed SDK version the active one",
-		Long: "Point an SDK's shims and environment variables at a version that is already\n" +
-			"installed. Nothing is downloaded.\n" +
-			"\n" +
-			"Reopen the terminal afterwards: a shell that is already running keeps the\n" +
-			"environment it started with.\n" +
-			"\n" +
-			"Switching to the version that is already active changes nothing, says so, and\n" +
-			"still exits 0.",
+		Use:               "switch <sdk> <version>",
+		Aliases:           []string{"use"},
+		Short:             r.T("cli.mutate.switch.short", nil),
+		Long:              r.T("cli.mutate.switch.long", nil),
 		Args:              r.exactArgs(2),
 		ValidArgsFunction: r.sdkThenNothing,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -389,17 +368,10 @@ func (r *runner) newSwitchCommand() *cobra.Command {
 
 func (r *runner) newUninstallCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:     "uninstall <sdk> <version>",
-		Aliases: []string{"rm"},
-		Short:   "Delete one installed SDK version from disk",
-		Long: "Delete one version's directory. Other versions of the same SDK are left alone,\n" +
-			"and so are the shims -- they route by SDK type and resolve the active version\n" +
-			"at run time.\n" +
-			"\n" +
-			"Uninstalling the active version is allowed: the activation is cleared and the\n" +
-			"command exits 0 with a warning telling you to pick another version. That is\n" +
-			"the GUI's behaviour too. Removing the last version of an SDK also removes its\n" +
-			"shims.",
+		Use:               "uninstall <sdk> <version>",
+		Aliases:           []string{"rm"},
+		Short:             r.T("cli.mutate.uninstall.short", nil),
+		Long:              r.T("cli.mutate.uninstall.long", nil),
 		Args:              r.exactArgs(2),
 		ValidArgsFunction: r.sdkThenNothing,
 		RunE: func(cmd *cobra.Command, args []string) error {

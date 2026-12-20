@@ -29,16 +29,9 @@ import (
 
 func (r *runner) newEndpointsSetCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "set <sdk> <url>",
-		Short: "Override one SDK's download endpoint",
-		Long: "Point one SDK at a different download endpoint -- a company mirror, a national\n" +
-			"mirror, a local cache -- and save it in <home>/.svc/settings.json.\n" +
-			"\n" +
-			"The override is what the fetcher resolves at download time, so it affects both\n" +
-			"the version list and the files themselves. 'svc endpoints list' shows every\n" +
-			"SDK's default next to the one in effect.\n" +
-			"\n" +
-			"Only the SDK named here changes; every other override already saved is kept.",
+		Use:               "set <sdk> <url>",
+		Short:             r.T("cli.endpoints.set.short", nil),
+		Long:              r.T("cli.endpoints.set.long", nil),
 		Args:              r.exactArgs(2),
 		ValidArgsFunction: r.sdkThenNothing,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -86,13 +79,9 @@ func (r *runner) runEndpointsSet(cmd *cobra.Command, sdkInput, rawURL string) er
 
 func (r *runner) newEndpointsUnsetCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "unset <sdk>",
-		Short: "Restore one SDK's default download endpoint",
-		Long: "Remove one SDK's endpoint override and leave it downloading from the built-in\n" +
-			"default again. Every other override already saved is kept.\n" +
-			"\n" +
-			"Removing an override that is not there is not an error: the state the command\n" +
-			"was asked for is the state it leaves behind.",
+		Use:               "unset <sdk>",
+		Short:             r.T("cli.endpoints.unset.short", nil),
+		Long:              r.T("cli.endpoints.unset.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.sdkCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {

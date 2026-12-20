@@ -31,22 +31,16 @@ type SettingsResult struct {
 func (r *runner) newSettingsCommand() *cobra.Command {
 	settings := &cobra.Command{
 		Use:     "settings",
-		Short:   "Inspect and change svc's settings",
+		Short:   r.T("cli.config.settings.short", nil),
 		Aliases: []string{"config"},
 	}
 	settings.AddCommand(r.newSettingsSetCommand(), r.newSettingsTokenCommand())
 	settings.AddCommand(r.newSettingsCheckProxyCommand())
 	settings.AddCommand(&cobra.Command{
 		Use:   "show",
-		Short: "Print the effective settings",
-		Long: "Print the settings svc is running with: theme, language, proxy, GitHub mirror and\n" +
-			"token (masked), download threads, and the install path with its default for\n" +
-			"comparison.\n" +
-			"\n" +
-			"These are the values in <home>/.svc/settings.json, which is the fixed location\n" +
-			"the shim runtime reads regardless of any custom install path. --install-path\n" +
-			"redirects the SDK tree for one run, not this file.",
-		Args: r.noArgs(),
+		Short: r.T("cli.config.show.short", nil),
+		Long:  r.T("cli.config.show.long", nil),
+		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			core, err := r.readCore()
 			if err != nil {
@@ -194,30 +188,9 @@ var proxyCheckDefaults = []proxyCheckTarget{
 // the write half of the group is the half that has to take the operation lock.
 func (r *runner) newSettingsCheckProxyCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "check-proxy [url...]",
-		Short: "Test whether the configured proxy can reach a site",
-		Long: "Probe one or more URLs through the proxy settings.json currently configures, and\n" +
-			"report each one.\n" +
-			"\n" +
-			"With no argument the two sites the window's proxy buttons probe are checked:\n" +
-			"https://www.baidu.com and https://www.google.com. Checking both is what tells a\n" +
-			"user in China whether the proxy is actually doing its job -- one is reachable\n" +
-			"either way and the other is not reachable without it.\n" +
-			"\n" +
-			"A custom proxy mode with an empty address is refused before anything is sent,\n" +
-			"with the window's own warning: the probe would silently fall back to a direct\n" +
-			"connection and then report a misleading failure. Exit code is 2.\n" +
-			"\n" +
-			"CheckProxy carries an SSRF guard, so a loopback or private address is refused\n" +
-			"rather than fetched -- exit 6 -- which is also why this command cannot be\n" +
-			"pointed at a local test server.\n" +
-			"\n" +
-			"Each target is reported on stdout whether it passed or failed. When one\n" +
-			"failed the run also exits non-zero, with the first failure deciding the code:\n" +
-			"6 for a proxy-policy or HTTP-status refusal, 1 for a transport failure the\n" +
-			"service reports without a code of its own. 'svc doctor' has the same shape --\n" +
-			"the whole report on stdout, and an error on stderr because the report says\n" +
-			"something the caller has to act on.",
+		Use:               "check-proxy [url...]",
+		Short:             r.T("cli.config.checkproxy.short", nil),
+		Long:              r.T("cli.config.checkproxy.long", nil),
 		Args:              r.anyArgs(),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -328,17 +301,14 @@ type EndpointsResult struct {
 func (r *runner) newEndpointsCommand() *cobra.Command {
 	endpoints := &cobra.Command{
 		Use:   "endpoints",
-		Short: "Inspect and override the SDK download endpoints",
+		Short: r.T("cli.config.endpoints.short", nil),
 	}
 	endpoints.AddCommand(r.newEndpointsSetCommand(), r.newEndpointsUnsetCommand())
 	endpoints.AddCommand(&cobra.Command{
 		Use:   "list",
-		Short: "List every SDK's default and effective endpoint",
-		Long: "List each SDK's built-in download endpoint next to the one actually in effect.\n" +
-			"\n" +
-			"The two differ only where an override was saved; 'svc endpoints set' writes one\n" +
-			"and 'svc endpoints unset' removes it again.",
-		Args: r.noArgs(),
+		Short: r.T("cli.config.list.short", nil),
+		Long:  r.T("cli.config.list.long", nil),
+		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			core, err := r.readCore()
 			if err != nil {

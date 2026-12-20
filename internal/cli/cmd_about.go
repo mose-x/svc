@@ -21,18 +21,9 @@ import (
 // schema, two shells.
 func (r *runner) newAboutCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "about",
-		Short: "Print svc's own version, license and repository",
-		Long: "Print what this svc build says about itself: its version, the Go version it was\n" +
-			"built with, its license and its repository.\n" +
-			"\n" +
-			"These are the four rows of the window's About tab, read from the about.json\n" +
-			"embedded in the binary -- not from a file on disk, so they cannot disagree with\n" +
-			"the executable that is answering.\n" +
-			"\n" +
-			"'svc version' keeps printing the single legacy line it has always printed; this\n" +
-			"command is the one that reports the rest, and 'svc self check' is the one that\n" +
-			"asks whether a newer build exists.",
+		Use:               "about",
+		Short:             r.T("cli.about.about.short", nil),
+		Long:              r.T("cli.about.about.long", nil),
 		Args:              r.noArgs(),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {

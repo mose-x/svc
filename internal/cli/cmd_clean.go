@@ -146,13 +146,8 @@ func validateLogNames(names []string) error {
 func (r *runner) newCleanCommand() *cobra.Command {
 	clean := &cobra.Command{
 		Use:   "clean",
-		Short: "Delete what svc no longer needs",
-		Long: "Delete leftover downloads, svc's own log files, or every version of an SDK\n" +
-			"except the active one.\n" +
-			"\n" +
-			"'svc clean' on its own lists these and deletes nothing; a target has to be\n" +
-			"named. 'svc storage' reports what each target would reclaim, also without\n" +
-			"deleting it.",
+		Short: r.T("cli.clean.clean.short", nil),
+		Long:  r.T("cli.clean.clean.long", nil),
 	}
 	clean.AddCommand(r.newCleanTmpCommand(), r.newCleanLogsCommand(), r.newCleanInactiveCommand())
 	return clean
@@ -161,21 +156,9 @@ func (r *runner) newCleanCommand() *cobra.Command {
 func (r *runner) newCleanTmpCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "tmp",
-		Short: "Empty the download and extraction cache",
-		Long: "Delete everything under the SVC temp directory: archives a download left\n" +
-			"behind and trees an interrupted extraction did not clean up.\n" +
-			"\n" +
-			"Installed versions live outside this directory and are never touched. The GUI\n" +
-			"asks no question before doing this and neither does svc, and a write-level\n" +
-			"startup empties the same directory as a matter of course.\n" +
-			"\n" +
-			"The command bootstraps read-only on purpose. A write-level startup would\n" +
-			"empty the cache before this command could measure it, so every invocation\n" +
-			"would report 'Freed 0 B'. Nothing here edits the shell rc or the registry\n" +
-			"PATH, so read-only is also the honest level -- the operation lock, which is\n" +
-			"what actually keeps a concurrent install from losing its download, is taken\n" +
-			"either way.",
-		Args: r.noArgs(),
+		Short: r.T("cli.clean.tmp.short", nil),
+		Long:  r.T("cli.clean.tmp.long", nil),
+		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			core, err := r.readCore()
 			if err != nil {
@@ -202,17 +185,9 @@ func (r *runner) newCleanTmpCommand() *cobra.Command {
 func (r *runner) newCleanLogsCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "logs",
-		Short: "Delete every svc log file",
-		Long: "Delete all of svc's own log files and reopen today's as an empty file, so\n" +
-			"the next run starts from a clean slate.\n" +
-			"\n" +
-			"Use 'svc logs rm <file>...' to delete some of them instead.\n" +
-			"\n" +
-			"Neither command takes the operation lock and neither bootstraps the services:\n" +
-			"they touch the log directory and nothing else, every svc process writes to it\n" +
-			"independently, and a file that is deleted under a running process is simply\n" +
-			"recreated.",
-		Args: r.noArgs(),
+		Short: r.T("cli.clean.logs.short", nil),
+		Long:  r.T("cli.clean.logs.long", nil),
+		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			files, err := logmgr.GetLogFiles()
 			if err != nil {
@@ -246,17 +221,9 @@ func (r *runner) newCleanLogsCommand() *cobra.Command {
 
 func (r *runner) newCleanInactiveCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "inactive <sdk>",
-		Short: "Delete every version of an SDK except the active one",
-		Long: "Delete each installed version of one SDK except the active one, and report how\n" +
-			"many went.\n" +
-			"\n" +
-			"Removing the last version of an SDK also removes its shims, so a 'go' that\n" +
-			"resolved through svc stops resolving at all -- which is why the active version\n" +
-			"is always kept and why the count is quoted in the question.\n" +
-			"\n" +
-			"'svc storage' lists how many versions each SDK holds, and 'svc versions <sdk>'\n" +
-			"marks which of them are installed.",
+		Use:               "inactive <sdk>",
+		Short:             r.T("cli.clean.inactive.short", nil),
+		Long:              r.T("cli.clean.inactive.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.sdkThenNothing,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -327,20 +294,9 @@ func (r *runner) newCleanInactiveCommand() *cobra.Command {
 func (r *runner) newLogsRemoveCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "rm <file>...",
-		Short: "Delete log files",
-		Long: "Delete one or more of svc's own log files, by name.\n" +
-			"\n" +
-			"The names are bare file names from 'svc logs list', not paths: each is\n" +
-			"validated as a single path segment, so neither ../ nor an absolute path is\n" +
-			"accepted. Deleting today's active log is allowed and reopens it empty. A\n" +
-			"name that is already gone counts as deleted, so the command is safe to\n" +
-			"repeat.\n" +
-			"\n" +
-			"Several names are asked about once, as a set. If some of them fail the\n" +
-			"command reports the names that failed and exits non-zero, because it was\n" +
-			"asked to do more than it managed -- the deletions that did happen are not\n" +
-			"undone.",
-		Args: r.atLeastArgs(1),
+		Short: r.T("cli.clean.rm.short", nil),
+		Long:  r.T("cli.clean.rm.long", nil),
+		Args:  r.atLeastArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := validateLogNames(args); err != nil {
 				return err

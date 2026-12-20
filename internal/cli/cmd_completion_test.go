@@ -129,7 +129,7 @@ func TestCompletionWithAnUnknownShellIsHelpLikeEveryOtherParent(t *testing.T) {
 	var wantCode int
 	var wantHelp bool
 	for index, parent := range variants {
-		code, s := pipedRun(t, nil, parent, "klingon")
+		code, s := runArgs(t, &Environment{EnvLang: "en"}, nil, parent, "klingon")
 		gotHelp := strings.Contains(s.stdout.String(), "Available Commands:")
 		if index > 0 {
 			if code != wantCode || gotHelp != wantHelp {

@@ -66,7 +66,7 @@ func TestBareRootPrintsHelpAndExitsZero(t *testing.T) {
 			Stdout:   s.stdout,
 			Stderr:   s.stderr,
 			OpenHome: closedHome(t),
-			Env:      &Environment{},
+			Env:      &Environment{EnvLang: "en"},
 		})
 		if code != ExitOK {
 			t.Fatalf("bare svc exited %d, want %d; stderr:\n%s", code, ExitOK, s.stderr)
@@ -91,7 +91,7 @@ func TestGuiFlagIsHiddenFromHelp(t *testing.T) {
 		Stdout:   s.stdout,
 		Stderr:   s.stderr,
 		OpenHome: closedHome(t),
-		Env:      &Environment{},
+		Env:      &Environment{EnvLang: "en"},
 	})
 	if code != ExitOK {
 		t.Fatalf("--help exited %d: %s", code, s.stderr)
@@ -123,7 +123,7 @@ func TestExecuteUsageFailuresNeverOpenTheHome(t *testing.T) {
 				Stdout:   s.stdout,
 				Stderr:   s.stderr,
 				OpenHome: closedHome(t),
-				Env:      &Environment{},
+				Env:      &Environment{EnvLang: "en"},
 			})
 
 			if code != ExitUsage {
@@ -158,7 +158,7 @@ func TestExecuteHelpIsAResultNotAnError(t *testing.T) {
 		Stdout:   s.stdout,
 		Stderr:   s.stderr,
 		OpenHome: closedHome(t),
-		Env:      &Environment{},
+		Env:      &Environment{EnvLang: "en"},
 	})
 
 	if code != ExitOK {
@@ -530,6 +530,7 @@ func TestReportErrorTranslatesAndSeparatesUsage(t *testing.T) {
 	t.Run("a usage failure adds usage", func(t *testing.T) {
 		s := newStreams()
 		r := newRunner(t, s, globalFlags{}, tempHome(t, nil))
+		r.in.Env = &Environment{EnvLang: "en"}
 		if err := r.resolveOptions(); err != nil {
 			t.Fatalf("resolveOptions: %v", err)
 		}

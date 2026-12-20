@@ -99,17 +99,8 @@ func emptyManagers(managers []sdk.PackageManagerInfo) []sdk.PackageManagerInfo {
 func (r *runner) newPkgCommand() *cobra.Command {
 	pkg := &cobra.Command{
 		Use:   "pkg",
-		Short: "Manage package managers, the npm registry and global npm packages",
-		Long: "Manage the package managers that belong to an SDK, and the npm-scoped\n" +
-			"settings of the active Node.js.\n" +
-			"\n" +
-			"  svc pkg list <sdk>              the managers of one SDK and their versions\n" +
-			"  svc pkg install|update <name>   install or update one of them\n" +
-			"  svc pkg registry [set <url>]    show or switch the npm registry\n" +
-			"  svc pkg global ...              the globally installed npm packages\n" +
-			"\n" +
-			"The name is `pkg` rather than `npm` for the last two: a subcommand may not\n" +
-			"share a name with a binary an SDK installs, and every Node.js ships npm.",
+		Short: r.T("cli.pkg.pkg.short", nil),
+		Long:  r.T("cli.pkg.pkg.long", nil),
 	}
 	pkg.AddCommand(
 		r.newPkgListCommand(),
@@ -123,19 +114,9 @@ func (r *runner) newPkgCommand() *cobra.Command {
 
 func (r *runner) newPkgListCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "list <sdk>",
-		Short: "List the package managers of an SDK",
-		Long: "List the package managers that belong to one SDK, with the version each\n" +
-			"reports and whether it is there at all.\n" +
-			"\n" +
-			"Node.js has six (npm, yarn, pnpm, cnpm, nrm, corepack), PHP has composer and\n" +
-			"Python has pip. Every other SDK has none, and says so rather than printing an\n" +
-			"empty table.\n" +
-			"\n" +
-			"This is a probe, not a look at svc's config: each manager's own --version\n" +
-			"command runs with the active version of its SDK scoped onto PATH, so a\n" +
-			"manager installed by something else still shows up. It follows that an SDK\n" +
-			"with no active version has nothing to probe, and the note says so.",
+		Use:               "list <sdk>",
+		Short:             r.T("cli.pkg.list.short", nil),
+		Long:              r.T("cli.pkg.list.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.sdkThenNothing,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -192,24 +173,9 @@ func (r *runner) printPackageManagers(kind sdk.SdkType, managers []sdk.PackageMa
 
 func (r *runner) newPkgInstallCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "install <name>",
-		Short: "Install a package manager",
-		Long: "Install one of the package managers svc knows: yarn, pnpm, cnpm, nrm or\n" +
-			"corepack for Node.js, and pip for Python.\n" +
-			"\n" +
-			"npm and composer are refused, and the reason is the service's rather than\n" +
-			"this command's: npm ships inside every Node.js, so there is nothing to\n" +
-			"install, and composer is a manual download whose URL the error carries. pip\n" +
-			"is refused the same way while the active Python has one, and bootstrapped\n" +
-			"with 'python -m ensurepip --upgrade' when it has none.\n" +
-			"\n" +
-			"yarn and pnpm go through corepack when the active Node.js has it, and fall\n" +
-			"back to 'npm install -g' when it does not or it fails. Nothing is asked\n" +
-			"before installing -- the GUI's card does not ask either -- and whether the\n" +
-			"manager is already there is not checked first: finding out means running up\n" +
-			"to six --version probes, and the answer would change nothing, because\n" +
-			"installing over a manager that exists replaces it. pip is the one\n" +
-			"exception: a single probe there decides between a refusal and a bootstrap.",
+		Use:               "install <name>",
+		Short:             r.T("cli.pkg.install.short", nil),
+		Long:              r.T("cli.pkg.install.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -234,20 +200,9 @@ func (r *runner) newPkgInstallCommand() *cobra.Command {
 
 func (r *runner) newPkgUpdateCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "update <name>",
-		Short: "Update a package manager to its latest version",
-		Long: "Update one package manager to the latest version: 'npm install -g\n" +
-			"<name>@latest' for the Node.js ones, 'composer self-update' for composer and\n" +
-			"'python -m pip install --upgrade pip' for pip.\n" +
-			"\n" +
-			"yarn and pnpm go through corepack first, exactly as install does. Unlike\n" +
-			"install, every name svc knows is updatable -- npm and pip included, which is\n" +
-			"the only way to move either of them.\n" +
-			"\n" +
-			"Whether the manager is installed is not checked first, for the reason\n" +
-			"'svc pkg install' gives. For the npm-installed ones the distinction is\n" +
-			"academic: an update of a manager that is missing installs it. composer and\n" +
-			"pip have no such fallback and report their command as missing instead.",
+		Use:               "update <name>",
+		Short:             r.T("cli.pkg.update.short", nil),
+		Long:              r.T("cli.pkg.update.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {

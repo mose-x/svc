@@ -392,7 +392,7 @@ func TestCleanTmpUsage(t *testing.T) {
 func TestCleanParentListsItsTargets(t *testing.T) {
 	for _, args := range [][]string{{"clean"}, {"clean", "nope"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			code, s := pipedRun(t, nil, args...)
+			code, s := runArgs(t, &Environment{EnvLang: "en"}, nil, args...)
 			if code != ExitOK {
 				t.Fatalf("svc %s = exit %d, want %d", strings.Join(args, " "), code, ExitOK)
 			}

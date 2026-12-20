@@ -77,27 +77,9 @@ const (
 
 func (r *runner) newDoctorCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "doctor",
-		Short: "Check svc's own installation and repair what it can",
-		Long: "Run every check svc can make about itself, repair what a startup can repair,\n" +
-			"and report the rest.\n" +
-			"\n" +
-			"The checks, in order:\n" +
-			"\n" +
-			"  shim-binary       the shim executable exists in the shims directory\n" +
-			"  shims-on-path     that directory is on PATH, so the shims can be found\n" +
-			"  active-versions   every active version still has its directory on disk\n" +
-			"  shims-config      every active SDK has an entry in shims.json\n" +
-			"  system-conflicts  no system-level PATH or environment entry shadows a shim\n" +
-			"\n" +
-			"A missing shim binary and a stale shims.json are repaired by the startup this\n" +
-			"command runs, and reported as repaired. A directory that is not on PATH, an\n" +
-			"active version whose files are gone, and a conflict with a copy of the same SDK\n" +
-			"installed outside svc are reported as broken: the first two need a terminal\n" +
-			"restart or a 'svc switch', and the last one needs the other installation\n" +
-			"removed by hand.\n" +
-			"\n" +
-			"Exit code is 0 when nothing is broken and 1 when something is.",
+		Use:               "doctor",
+		Short:             r.T("cli.doctor.doctor.short", nil),
+		Long:              r.T("cli.doctor.doctor.long", nil),
 		Args:              r.noArgs(),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {

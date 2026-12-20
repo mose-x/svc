@@ -759,7 +759,7 @@ func TestRefreshCommandIgnoresAnUnknownSdk(t *testing.T) {
 // not typed by users, so a wrong invocation is a bug in the spawner and must fail
 // loudly enough to be found in a log rather than silently refreshing nothing.
 func TestRefreshCommandNeedsAnSdk(t *testing.T) {
-	code, s := pipedRun(t, nil, "__refresh")
+	code, s := runArgs(t, &Environment{EnvLang: "en"}, nil, "__refresh")
 	if code != ExitUsage {
 		t.Errorf("exit code = %d, want %d", code, ExitUsage)
 	}

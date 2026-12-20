@@ -26,13 +26,9 @@ func (r *runner) newListCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
-		Short:   "List every SDK and its local state",
-		Long: "List every SDK svc knows about: the active version, how many versions are\n" +
-			"installed, and whether a copy exists on PATH.\n" +
-			"\n" +
-			"This is a purely local scan. Nothing is downloaded and no remote version\n" +
-			"list is fetched; use 'svc versions <sdk>' for that.",
-		Args: r.noArgs(),
+		Short:   r.T("cli.sdk.list.short", nil),
+		Long:    r.T("cli.sdk.list.long", nil),
+		Args:    r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			core, err := r.readCore()
 			if err != nil {
@@ -136,15 +132,9 @@ type StatusResult struct {
 
 func (r *runner) newStatusCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "status <sdk>",
-		Short: "Show one SDK's local state, PATH copy and system conflicts",
-		Long: "Show everything svc knows about one SDK locally: the active version, every\n" +
-			"installed version, the install directory, what the copy on PATH reports\n" +
-			"itself as, and any system-level environment configuration that competes\n" +
-			"with the shims.\n" +
-			"\n" +
-			"Accepts the SDK identifier in any case (nodejs, NodeJS) or its display\n" +
-			"name (Node.js, .NET).",
+		Use:               "status <sdk>",
+		Short:             r.T("cli.sdk.status.short", nil),
+		Long:              r.T("cli.sdk.status.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.sdkCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -258,19 +248,9 @@ func (r *runner) printConflicts(conflicts []string) {
 
 func (r *runner) newCurrentCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "current [sdk]",
-		Short: "Print the active version of one SDK, or of every SDK",
-		Long: "With an SDK argument, print only its active version and nothing else, so the\n" +
-			"command can be used inline:\n" +
-			"\n" +
-			"  export NODE_DIR=$(svc dir nodejs)/$(svc current nodejs)\n" +
-			"\n" +
-			"An SDK with no active version prints nothing and still exits 0: the honest\n" +
-			"answer to \"which version is active\" is \"none\", and failing would break\n" +
-			"every script that runs under 'set -e'. An unknown SDK name is still exit 3.\n" +
-			"\n" +
-			"With no argument, list the active version of every SDK. --json emits an\n" +
-			"array of status objects in both forms.",
+		Use:               "current [sdk]",
+		Short:             r.T("cli.sdk.current.short", nil),
+		Long:              r.T("cli.sdk.current.long", nil),
 		Args:              r.rangeArgs(0, 1),
 		ValidArgsFunction: r.sdkCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -309,7 +289,7 @@ func (r *runner) newCurrentCommand() *cobra.Command {
 func (r *runner) newDirCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:               "dir <sdk>",
-		Short:             "Print the install directory of an SDK",
+		Short:             r.T("cli.sdk.dir.short", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.sdkCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -334,14 +314,9 @@ func (r *runner) newDirCommand() *cobra.Command {
 func (r *runner) newURLCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "url <sdk> <version>",
-		Short: "Print the download URL of an SDK version",
-		Long: "Print the URL svc would download for this SDK and version, with the configured\n" +
-			"proxy and GitHub mirror already applied.\n" +
-			"\n" +
-			"This is a troubleshooting command: it exists so a failed or slow download can\n" +
-			"be reproduced with curl against the exact URL svc used. It may issue a\n" +
-			"network request when the version list is not cached.",
-		Args: r.exactArgs(2),
+		Short: r.T("cli.sdk.url.short", nil),
+		Long:  r.T("cli.sdk.url.long", nil),
+		Args:  r.exactArgs(2),
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
 			if len(args) == 0 {
 				return r.sdkCompletion(cmd, args, toComplete)
@@ -372,14 +347,9 @@ func (r *runner) newURLCommand() *cobra.Command {
 
 func (r *runner) newConflictsCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "conflicts <sdk>",
-		Short: "List system environment entries that compete with an SDK's shims",
-		Long: "List the system-level environment configuration that competes with the shims\n" +
-			"svc installs for this SDK: PATH entries ahead of the shim directory, and\n" +
-			"environment variables the SDK's own tooling reads.\n" +
-			"\n" +
-			"Exits 0 whether or not conflicts were found -- an empty list is a result, not\n" +
-			"a failure.",
+		Use:               "conflicts <sdk>",
+		Short:             r.T("cli.sdk.conflicts.short", nil),
+		Long:              r.T("cli.sdk.conflicts.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.sdkCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {

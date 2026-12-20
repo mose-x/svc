@@ -2,6 +2,7 @@ package main
 
 import (
 	"embed"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -60,12 +61,13 @@ func main() {
 		printVersion()
 	case cli.KindCommand:
 		os.Exit(cli.Execute(cli.ExecuteInput{
-			Args:      os.Args[1:],
-			Catalogs:  cliCatalogs(),
-			AboutJSON: aboutJSON,
-			Stdin:     os.Stdin,
-			Stdout:    os.Stdout,
-			Stderr:    os.Stderr,
+			Args:         os.Args[1:],
+			Catalogs:     cliCatalogs(),
+			AboutJSON:    aboutJSON,
+			Stdin:        os.Stdin,
+			Stdout:       os.Stdout,
+			Stderr:       os.Stderr,
+			SettingsLang: readSettingsLang,
 		}))
 	default:
 		runGUI()
@@ -145,6 +147,27 @@ func openViaLaunchServices() error {
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+// readSettingsLang reads the saved language for help text, which cobra answers
+// before any SVC home is opened. One fixed-path JSON read, no services: the
+// shim runtime's settings.json location is the same fixed <home>/.svc path.
+func readSettingsLang() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(home, ".svc", "settings.json"))
+	if err != nil {
+		return ""
+	}
+	var s struct {
+		Language string `json:"language"`
+	}
+	if json.Unmarshal(data, &s) != nil {
+		return ""
+	}
+	return s.Language
 }
 
 // runInitCLI performs one-time shim setup from the command line.
