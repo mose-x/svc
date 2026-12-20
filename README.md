@@ -421,7 +421,7 @@ xattr -dr com.apple.quarantine /Applications/svc.app
 
 Homebrew's cask download stamps the same attribute, so a cask install on Apple Silicon ends with that same command.
 
-`scripts/run-first-installed-local-mac.sh` picks the right combination for whichever architecture it runs on. A Mac under strict MDM management rejects ad-hoc signatures outright and kills the process at exec, so neither combination works there: that takes a Developer ID signed and notarized build, or an allowlist entry from whoever manages the machine.
+`scripts/run-first-installed-local-mac.sh` picks the right combination for whichever architecture it runs on. A Mac under strict MDM management rejects ad-hoc signatures outright and kills the process at exec, so neither combination works there: that takes a Developer ID signed and notarized build, or an allowlist entry from whoever manages the machine. Managed machines with sudo available use `scripts/run-first-installed-local-mac-mdm.sh` instead; the full decision matrix, allowlist details for IT and the local-packaging flow live in [docs/mdm-install.md](docs/mdm-install.md).
 
 ### Homebrew (macOS)
 
@@ -431,7 +431,7 @@ brew tap mose-x/tap
 brew install --cask mose-x/tap/svc
 ```
 
-Installs the `.dmg` of the latest release into `/Applications`, and links the command line onto your PATH: `/usr/local/bin/svc` points at `/Applications/svc.app/Contents/MacOS/svc`, the very binary the window runs. [Command Line](#command-line) therefore needs no setup of its own on macOS, and `brew uninstall` takes the link back off. The cask lives in [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap), where a daily workflow rewrites the version and recomputes every `sha256` from the published release assets. Homebrew is optional: the direct download in [Installation](#installation) needs none of this.
+Installs the `.dmg` of the latest release into `/Applications`, and links the command line onto your PATH through Homebrew's own prefix (`/usr/local/bin/svc` on Intel, `/opt/homebrew/bin/svc` on Apple Silicon), pointing at `/Applications/svc.app/Contents/MacOS/svc`, the very binary the window runs. Independently of Homebrew, the app self-heals a per-user CLI link at `~/.local/bin/svc` on every launch and adds `~/.local/bin` to PATH via `~/.svc.rc` — no root involved; that is the standard CLI location for every install method. [Command Line](#command-line) therefore needs no setup of its own on macOS, and `brew uninstall` takes the link back off. The cask lives in [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap), where a daily workflow rewrites the version and recomputes every `sha256` from the published release assets. Homebrew is optional: the direct download in [Installation](#installation) needs none of this.
 
 On Intel the app is not code signed and the download arrives quarantined, so Gatekeeper kills that same binary before it prints anything: `svc list` exits `137` with no output at all. Approve it once from Finder — right-click `svc` in `/Applications`, choose Open, then Open again in the dialog — and the window and the terminal command both work from then on. Apple Silicon never offers that approval, because the arm64 build has to carry a signature and a signed quarantined app reads as "damaged": clear the quarantine attribute instead, as in [Apple Silicon](#apple-silicon). `brew info --cask mose-x/tap/svc` prints this ordering as a caveat, plus the rest: uninstalling keeps `~/.svc` and the `source ~/.svc.rc` line in your shell rc.
 
