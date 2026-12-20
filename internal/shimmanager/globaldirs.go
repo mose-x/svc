@@ -23,7 +23,7 @@ type globalToolDir struct {
 // SDKs whose installers never write outside the version tree.
 func globalToolDirs(sdkType string) []globalToolDir {
 	switch sdkType {
-	case "golang":
+	case "go":
 		return []globalToolDir{{env: "GOPATH", fallback: "$HOME/go", suffix: "/bin", windows: `%USERPROFILE%\go\bin`}}
 	case "rust":
 		return []globalToolDir{{env: "CARGO_HOME", fallback: "$HOME/.cargo", suffix: "/bin", windows: `%USERPROFILE%\.cargo\bin`}}
@@ -40,7 +40,7 @@ func globalToolDirs(sdkType string) []globalToolDir {
 // globalDirSdkTypes enumerates every SDK with global tool directories, so
 // the Windows PATH reconcile can drop entries of SDKs that are no longer
 // active (or no longer known).
-var globalDirSdkTypes = []string{"dart", "dotnet", "flutter", "golang", "php", "rust"}
+var globalDirSdkTypes = []string{"dart", "dotnet", "flutter", "go", "php", "rust"}
 
 // unixPathLine renders the POSIX export line. The ${VAR:-default} form stays
 // inside double quotes so the shell expands it at source time, honouring a

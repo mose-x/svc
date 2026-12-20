@@ -64,13 +64,8 @@ func (s *Service) rescanAllShims() {
 		if _, err := os.Stat(versionDir); err != nil {
 			continue
 		}
-		added, removed, err := s.shimMgr.RescanSdk(sdkType, versionDir, entry.BinDirs)
-		if err != nil {
+		if _, _, err := s.shimMgr.RescanSdk(sdkType, versionDir, entry.BinDirs); err != nil {
 			logger.Warn("Shim rescan for %s failed: %v", sdkType, err)
-			continue
-		}
-		if len(added) > 0 || len(removed) > 0 {
-			logger.Info("Shim rescan for %s: +%d -%d", sdkType, len(added), len(removed))
 		}
 	}
 }

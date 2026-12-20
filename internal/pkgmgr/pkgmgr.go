@@ -75,13 +75,8 @@ func (s *Service) rescanShims(sdkType string) {
 	if _, err := os.Stat(versionDir); err != nil {
 		return
 	}
-	added, removed, err := s.shimMgr.RescanSdk(sdkType, versionDir, f.GetBinDirs())
-	if err != nil {
+	if _, _, err := s.shimMgr.RescanSdk(sdkType, versionDir, f.GetBinDirs()); err != nil {
 		logger.Warn("Post-install shim rescan for %s failed: %v", sdkType, err)
-		return
-	}
-	if len(added) > 0 || len(removed) > 0 {
-		logger.Info("Post-install shim rescan for %s: +%d -%d", sdkType, len(added), len(removed))
 	}
 }
 
