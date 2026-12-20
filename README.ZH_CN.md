@@ -118,7 +118,7 @@ svc self update                   # 更新 SVC 自己
 | `-y`、`--yes` | 对所有确认提示回答「是」 |
 | `--no-color` | 绝不输出 ANSI 颜色序列 |
 | `--no-wait` | 有其他 SVC 操作持锁时直接以退出码 7 失败，而不是等待 |
-| `--lang zh\|en` | 消息语言。默认取 `$SVC_LANG`，其次取 `settings.json` 里的 `language` |
+| `--lang zh\|en` | 消息语言——结果、错误、帮助与用法。默认取 `$SVC_LANG`，其次取 `settings.json` 里的 `language` |
 | `--install-path <dir>` | 仅本次运行使用另一个 SVC home；不会写盘 |
 
 ### 输出
