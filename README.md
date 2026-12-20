@@ -95,6 +95,8 @@ Two guarantees hold for every command:
 
 `svc <command> --help` prints the full description, arguments and exit codes of any command.
 
+Shims follow what the SDK's bin directories actually hold, not just the install-time snapshot: tools installed afterwards (`pip install ruff`, `npm install -g yarn`, `gem install ...`) gain shims on the next write-level startup, on `svc doctor`, on a same-version `svc switch`, and right after `svc pkg install/update/uninstall`. Stale entries (a tool uninstalled, a version dir reset) are cleaned the same way. Separately, the user-global tool directories of the active SDKs — `GOPATH/bin`, `CARGO_HOME/bin`, `~/.dotnet/tools`, `~/.pub-cache/bin`, `COMPOSER_HOME/vendor/bin` — are plain PATH entries in `~/.svc.rc` (and the registry PATH on Windows), never shims: they are cross-version by design. Android's `platform-tools` and `emulator` are part of the shim scan, so `sdkmanager` installs become reachable too.
+
 On Windows, `svc` in a terminal resolves to a console-subsystem shim in `~/.svc/shims` (the app adds that directory to PATH on first launch or `svc init`). The app binary itself is GUI-subsystem: cmd.exe does not wait for it and its interactive output is invisible, so the shim forwards the whole invocation to the app binary, relays stdio and exits with the app's exit code. Pipes, `svc ... && ...` and `%ERRORLEVEL%` behave exactly like a native CLI tool. The app records its own path in `settings.json` (`appPath`) so the shim keeps working after the install folder moves.
 
 ### Legacy Invocations
@@ -172,19 +174,19 @@ Aliases are in parentheses.
 |---|---|
 | `svc versions <sdk>` | The installable versions, marking the newest, the installed, the active and the LTS ones. `--lts`, `--limit N`, `--offline`, `--refresh` |
 | `svc install <sdk> <version>` | Download, verify and activate. Activation is not optional — installing also points the shims at the new version |
-| `svc switch <sdk> <version>` (`use`) | Point the shims and environment at an installed version. Reopen the terminal afterwards |
+| `svc switch <sdk> <version>` (`use`) | Point the shims and environment at an installed version. Reopen the terminal afterwards. The already-active version reconciles shims with the bin directories instead of being a no-op |
 | `svc reinstall <sdk> <version>` | Re-download an installed version over itself. The version must already be installed |
 | `svc uninstall <sdk> <version>` (`rm`) | Delete one version's directory. Uninstalling the active version is allowed, warns, and exits 0 |
 | `svc import <sdk> [<path>]` | Copy an archive or a directory into the SVC store, detect its version, activate it |
 | `svc import <sdk> --from-path` | Import the copy the SDK's command currently resolves to on the system PATH |
-| `svc doctor` | Run every self-check, repair what a startup can repair, report the rest. Exits 1 when something is broken |
+| `svc doctor` | Run every self-check, repair what a startup can repair, report the rest. Reconciles shims with the active bin directories (post-install tools added, stale entries removed) and reports the repair. Exits 1 when something is broken |
 
 **Package managers and npm**
 
 | Command | What it does |
 |---|---|
 | `svc pkg list <sdk>` | The package managers of one SDK and their versions |
-| `svc pkg install <name>` | Install a package manager |
+| `svc pkg install <name>` | Install a package manager; its commands gain shims immediately |
 | `svc pkg update <name>` | Update a package manager to its latest version |
 | `svc pkg registry` | The npm registry of the active Node.js |
 | `svc pkg registry set <url\|official\|china>` | Switch it |

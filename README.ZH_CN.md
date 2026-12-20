@@ -95,6 +95,8 @@ svc self update                   # 更新 SVC 自己
 
 `svc <命令> --help` 会打印该命令的完整说明、参数与退出码。
 
+shim 跟随 SDK bin 目录的实际内容，而不只是安装时的快照：之后装的工具（`pip install ruff`、`npm install -g yarn`、`gem install ……`）会在下一次写级启动、`svc doctor`、同版本 `svc switch`、以及 `svc pkg install/update/uninstall` 刚结束时获得 shim。stale 条目（工具被卸载、版本目录被重置）以同样方式清理。另外，激活 SDK 的用户全局工具目录——`GOPATH/bin`、`CARGO_HOME/bin`、`~/.dotnet/tools`、`~/.pub-cache/bin`、`COMPOSER_HOME/vendor/bin`——是 `~/.svc.rc`（Windows 上为注册表 PATH）里的普通 PATH 条目，绝不是 shim：它们天生跨版本。Android 的 `platform-tools` 与 `emulator` 也在 shim 扫描范围内，`sdkmanager` 后装 likewise 可达。
+
 在 Windows 上，终端里的 `svc` 命中的是 `~/.svc/shims` 里的控制台子系统 shim（应用首次启动或 `svc init` 时把该目录加入 PATH）。app 二进制本身是 GUI 子系统：cmd.exe 不会等待它，交互式输出也看不见，所以 shim 把整个调用转发给 app 二进制、中继标准输入输出、并以 app 的退出码退出。管道、`svc ... && ...`、`%ERRORLEVEL%` 的表现与原生 CLI 工具完全一致。app 会把自己的路径记录到 `settings.json`（`appPath`），安装目录搬走后 shim 依然找得到。
 
 ### 兼容的旧命令
@@ -172,19 +174,19 @@ svc self update                   # 更新 SVC 自己
 |---|---|
 | `svc versions <sdk>` | 可安装的版本，标注最新、已装、当前激活与 LTS。支持 `--lts`、`--limit N`、`--offline`、`--refresh` |
 | `svc install <sdk> <version>` | 下载、校验并激活。激活不是可选项——安装同时会把 shim 指向新版本 |
-| `svc switch <sdk> <version>`（`use`） | 把 shim 与环境变量指向已安装的版本。之后需要重开终端 |
+| `svc switch <sdk> <version>`（`use`） | 把 shim 与环境变量指向已安装的版本。之后需要重开终端。切到已激活的版本不再空操作，而是把 shim 与 bin 目录对齐 |
 | `svc reinstall <sdk> <version>` | 重新下载已安装的版本并覆盖其目录。该版本必须已经安装 |
 | `svc uninstall <sdk> <version>`（`rm`） | 删除某个版本的目录。允许卸载当前激活版本，会给出警告并退出 0 |
 | `svc import <sdk> [<path>]` | 把压缩包或目录拷进 SVC 存储，检测其版本并激活 |
 | `svc import <sdk> --from-path` | 导入该 SDK 命令当前在系统 PATH 上解析到的那一份 |
-| `svc doctor` | 跑完所有自检，修好一次启动能修的，其余如实报告。有异常时退出 1 |
+| `svc doctor` | 跑完所有自检，修好一次启动能修的，其余如实报告。会把 shim 与激活版本的 bin 目录对齐（补后装工具、清 stale 条目）并报告修了什么。有异常时退出 1 |
 
 **包管理器与 npm**
 
 | 命令 | 作用 |
 |---|---|
 | `svc pkg list <sdk>` | 某个 SDK 的包管理器及其版本 |
-| `svc pkg install <name>` | 安装一个包管理器 |
+| `svc pkg install <name>` | 安装一个包管理器；其命令立即获得 shim |
 | `svc pkg update <name>` | 把某个包管理器更新到最新版本 |
 | `svc pkg registry` | 当前激活 Node.js 的 npm 源 |
 | `svc pkg registry set <url\|official\|china>` | 切换 npm 源 |
