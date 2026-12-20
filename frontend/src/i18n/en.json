@@ -610,7 +610,8 @@
       "flagNeedsArg": "flag needs an argument: --{{flag}}",
       "flagNeedsArgShort": "flag needs an argument: '{{flag}}' in -{{in}}",
       "invalidFlagArg": "invalid argument \"{{value}}\" for \"{{flag}}\" flag: {{reason}}",
-      "unknownHelpTopic": "unknown help topic \"{{topic}}\""
+      "unknownHelpTopic": "unknown help topic \"{{topic}}\"",
+      "unknownShim": "unknown shim command \"{{command}}\"; run 'svc doctor' to repair shims"
     },
     "shimsRescanned": "shims rescanned: +{{added}} -{{removed}}",
     "doctorShimsRepaired": "shims reconciled with the active bin directories"
