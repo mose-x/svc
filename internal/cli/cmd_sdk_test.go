@@ -127,7 +127,7 @@ func TestListReportsEverySdk(t *testing.T) {
 	})
 
 	t.Run("an extra argument is a usage error", func(t *testing.T) {
-		code, s := pipedRun(t, nil, "list", "nodejs")
+		code, s := runArgs(t, &Environment{EnvLang: "en"}, nil, "list", "nodejs")
 		if code != ExitUsage {
 			t.Errorf("svc list nodejs = exit %d, want %d", code, ExitUsage)
 		}

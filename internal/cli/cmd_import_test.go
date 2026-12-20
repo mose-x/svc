@@ -123,7 +123,7 @@ func TestImportArgumentRules(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			code, s := pipedRun(t, nil, c.args...)
+			code, s := runArgs(t, &Environment{EnvLang: "en"}, nil, c.args...)
 			if code != ExitUsage {
 				t.Fatalf("svc %s = exit %d, want %d; stderr:\n%s",
 					strings.Join(c.args, " "), code, ExitUsage, s.stderr)

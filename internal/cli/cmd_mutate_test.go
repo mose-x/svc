@@ -1152,7 +1152,7 @@ func TestMutatingCommandsRejectTheWrongArity(t *testing.T) {
 		{"uninstall", goSdk, "1.22.0", "extra"},
 	}
 	for _, args := range cases {
-		code, s := pipedRun(t, nil, append(args, "--yes")...)
+		code, s := runArgs(t, &Environment{EnvLang: "en"}, nil, append(args, "--yes")...)
 		if code != ExitUsage {
 			t.Errorf("svc %s = exit %d, want %d; stderr:\n%s", strings.Join(args, " "), code, ExitUsage, s.stderr)
 		}

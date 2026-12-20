@@ -75,29 +75,19 @@ type versionsFlags struct {
 func (r *runner) newVersionsCommand() *cobra.Command {
 	var flags versionsFlags
 	command := &cobra.Command{
-		Use:   "versions <sdk>",
-		Short: "List the versions of an SDK that can be installed",
-		Long: "List the versions of an SDK that svc can install, newest first, marking the newest\n" +
-			"one, the ones already installed, the active one, and the LTS releases -- the same\n" +
-			"badges the version panel in the GUI draws.\n" +
-			"\n" +
-			"The list comes from the cache when there is one, and a detached background process\n" +
-			"refreshes it so the next run sees fresher data. Nothing is printed on stdout while\n" +
-			"that happens, and its outcome cannot change this command's exit code.\n" +
-			"\n" +
-			"--refresh fetches the list now instead of printing the cache. --offline never\n" +
-			"touches the network and exits 3 when nothing is cached; it also wins over\n" +
-			"--refresh, because \"no network\" is the stronger promise of the two.",
+		Use:               "versions <sdk>",
+		Short:             r.T("cli.versions.versions.short", nil),
+		Long:              r.T("cli.versions.versions.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.sdkCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return r.runVersions(cmd, flags, args[0])
 		},
 	}
-	command.Flags().BoolVar(&flags.lts, "lts", false, "list only long-term-support versions")
-	command.Flags().IntVar(&flags.limit, "limit", 0, "print at most N versions (0 prints all of them)")
-	command.Flags().BoolVar(&flags.offline, "offline", false, "never touch the network; print the cached list only")
-	command.Flags().BoolVar(&flags.refresh, "refresh", false, "fetch the list now instead of printing the cache")
+	command.Flags().BoolVar(&flags.lts, "lts", false, r.T("cli.versions.flag.lts", nil))
+	command.Flags().IntVar(&flags.limit, "limit", 0, r.T("cli.versions.flag.limit", nil))
+	command.Flags().BoolVar(&flags.offline, "offline", false, r.T("cli.versions.flag.offline", nil))
+	command.Flags().BoolVar(&flags.refresh, "refresh", false, r.T("cli.versions.flag.refresh", nil))
 	return command
 }
 

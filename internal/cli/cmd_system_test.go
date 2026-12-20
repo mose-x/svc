@@ -409,7 +409,7 @@ func TestLogsShowReportsAnEmptyFile(t *testing.T) {
 func TestLogsAloneIsHelpNotAnError(t *testing.T) {
 	for _, args := range [][]string{{"logs"}, {"settings"}, {"endpoints"}, {"clean"}, {"pkg"}, {"pkg", "global"}, {"self"}, {"completion"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			code, s := pipedRun(t, nil, args...)
+			code, s := runArgs(t, &Environment{EnvLang: "en"}, nil, args...)
 			if code != ExitOK {
 				t.Errorf("svc %s = exit %d, want %d", strings.Join(args, " "), code, ExitOK)
 			}

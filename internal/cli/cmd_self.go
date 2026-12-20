@@ -37,7 +37,7 @@ type SelfCheckResult struct {
 func (r *runner) newSelfCommand() *cobra.Command {
 	self := &cobra.Command{
 		Use:   "self",
-		Short: "Inspect the svc binary itself",
+		Short: r.T("cli.self.self.short", nil),
 	}
 	self.AddCommand(r.newSelfCheckCommand())
 	self.AddCommand(r.newSelfUpdateCommand())
@@ -47,25 +47,9 @@ func (r *runner) newSelfCommand() *cobra.Command {
 
 func (r *runner) newSelfCheckCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "check",
-		Short: "Check whether a newer svc release is published",
-		Long: "Ask the release feed whether a newer svc exists, and report what it found.\n" +
-			"\n" +
-			"The feed is the GitHub releases list recorded in about.json, filtered to pure\n" +
-			"X.Y.Z tags: an -rc1 or -beta release is never offered, whether or not GitHub\n" +
-			"calls it a pre-release. When a newer stable exists, the asset matching this\n" +
-			"platform is named and its download URL printed, along with the release notes.\n" +
-			"\n" +
-			"Checking only reads. It downloads nothing and replaces nothing, so it is safe\n" +
-			"to run from a cron job or a CI step that just wants to know.\n" +
-			"\n" +
-			"The saved proxy and GitHub mirror are honoured, and a stored GitHub token is\n" +
-			"sent -- which raises the release-API rate limit from 60 to 5000 requests an\n" +
-			"hour. Neither is printed.\n" +
-			"\n" +
-			"Exit code is 0 when the check itself succeeded, whatever it found; a feed that\n" +
-			"could not be reached exits 6, and a release with no asset for this platform\n" +
-			"exits 3.",
+		Use:               "check",
+		Short:             r.T("cli.self.check.short", nil),
+		Long:              r.T("cli.self.check.long", nil),
 		Args:              r.noArgs(),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -230,32 +214,9 @@ func (r *runner) reportSelfApply(result SelfApplyResult, summary string) error {
 
 func (r *runner) newSelfUpdateCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "update",
-		Short: "Download the newest svc release and swap it in",
-		Long: "Check the release feed, download the asset for this platform, verify its\n" +
-			"checksum, and hand the running binary to a swap script -- the same four steps\n" +
-			"the window's update modal runs, in the same order.\n" +
-			"\n" +
-			"The swap cannot happen inside this process, because a running binary cannot\n" +
-			"replace itself. So the script waits for svc to exit, moves the current binary\n" +
-			"aside as <binary>.bak, moves the download into place, re-verifies the bytes it\n" +
-			"just wrote, and deletes itself. `svc self rollback` undoes it from the .bak.\n" +
-			"\n" +
-			"One thing the command deliberately does not do is start the new version. The\n" +
-			"window relaunches itself after a swap, because a window that closed has to\n" +
-			"come back; from a terminal the same relaunch would open a window at the end of\n" +
-			"a command. svc exits 0 once the script is away -- run it again in a moment.\n" +
-			"\n" +
-			"Already being up to date is a success rather than a failure: the command says\n" +
-			"so, asks nothing, and exits 0.\n" +
-			"\n" +
-			"The saved proxy and GitHub mirror are honoured and a stored GitHub token is\n" +
-			"sent, exactly as for `svc self check`. Neither is printed.\n" +
-			"\n" +
-			"Exit code is 0 when the swap was handed over or there was nothing to do. A\n" +
-			"declined confirmation exits 5, a checksum that did not match exits 4, a feed\n" +
-			"or download that could not be reached exits 6, and a release with no asset for\n" +
-			"this platform exits 3.",
+		Use:               "update",
+		Short:             r.T("cli.self.update.short", nil),
+		Long:              r.T("cli.self.update.long", nil),
 		Args:              r.noArgs(),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -322,29 +283,9 @@ func (r *runner) runSelfUpdate() error {
 
 func (r *runner) newSelfRollbackCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "rollback",
-		Short: "Restore the svc binary the previous update replaced",
-		Long: "Put back the binary the last update moved aside as <binary>.bak, through the\n" +
-			"same swap script `svc self update` uses: svc exits, the script restores the\n" +
-			"backup over the current binary, and deletes itself.\n" +
-			"\n" +
-			"A backup exists only after an update this installation performed itself. A\n" +
-			"fresh install, a package-manager upgrade and a binary copied in by hand all\n" +
-			"leave nothing to roll back to; the command then exits 3 and names the path it\n" +
-			"looked at. The window disables its Rollback button in that state instead,\n" +
-			"because a button has to say something before it is clicked and a terminal\n" +
-			"does not -- which is also why the question comes first here: only the service\n" +
-			"knows which of the two backup names it looked for.\n" +
-			"\n" +
-			"The version that comes back is whatever the .bak holds, and is not reported\n" +
-			"beforehand: reading it would mean running the old binary, which is the thing\n" +
-			"being restored.\n" +
-			"\n" +
-			"As with `svc self update`, nothing is relaunched. svc exits 0 once the script\n" +
-			"is away -- run it again in a moment.\n" +
-			"\n" +
-			"Exit code is 0 once the rollback was handed over, 3 when there is no backup to\n" +
-			"restore, and 5 when the confirmation was declined.",
+		Use:               "rollback",
+		Short:             r.T("cli.self.rollback.short", nil),
+		Long:              r.T("cli.self.rollback.long", nil),
 		Args:              r.noArgs(),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {

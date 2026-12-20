@@ -114,17 +114,30 @@ func catalogGroupKeys(t *testing.T, lang, group string) []string {
 	if !ok {
 		t.Fatalf("the %s catalog has no %q group", lang, group)
 	}
-	var leaves map[string]string
-	if err := json.Unmarshal(body, &leaves); err != nil {
-		t.Fatalf("the %q group of the %s catalog is not a flat string map: %v", group, lang, err)
-	}
-	keys := make([]string, 0, len(leaves))
-	for key, value := range leaves {
-		if strings.TrimSpace(value) == "" {
-			t.Errorf("%s: %s.%s is empty", lang, group, key)
+	// The group may nest (cli.clean.tmp.short): walk objects, collect string
+	// leaves as dotted keys. A leaf that is neither string nor object is a
+	// catalog shape error.
+	var keys []string
+	var walk func(prefix string, node json.RawMessage)
+	walk = func(prefix string, node json.RawMessage) {
+		var members map[string]json.RawMessage
+		if err := json.Unmarshal(node, &members); err != nil {
+			t.Fatalf("the %q group of the %s catalog is not a string/object map: %v", group, lang, err)
 		}
-		keys = append(keys, group+"."+key)
+		for key, value := range members {
+			full := prefix + "." + key
+			var text string
+			if err := json.Unmarshal(value, &text); err == nil {
+				if strings.TrimSpace(text) == "" {
+					t.Errorf("%s: %s is empty", lang, full)
+				}
+				keys = append(keys, full)
+				continue
+			}
+			walk(full, value)
+		}
 	}
+	walk(group, body)
 	sort.Strings(keys)
 	return keys
 }

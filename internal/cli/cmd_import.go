@@ -43,26 +43,9 @@ var (
 func (r *runner) newImportCommand() *cobra.Command {
 	var fromPath bool
 	cmd := &cobra.Command{
-		Use:   "import <sdk> [<path>]",
-		Short: "Copy an SDK that is already on this machine into the SVC store",
-		Long: "Copy an SDK that already exists on this machine into the SVC managed\n" +
-			"directory, detect its version, make that version the active one and point\n" +
-			"the shims at it -- the same steps the GUI's import button runs.\n" +
-			"\n" +
-			"<path> is either an archive (.zip, .tar.gz, .tgz, .tar.xz, .7z) or an\n" +
-			"already-extracted directory. A directory may be the SDK root or its bin\n" +
-			"directory; the layout is detected either way. The GUI reaches this through a\n" +
-			"file picker, which a terminal does not have, so the path is an argument.\n" +
-			"\n" +
-			"--from-path imports the copy the SDK's command currently resolves to on the\n" +
-			"system PATH instead. SVC's own shims are skipped while looking for it, and a\n" +
-			"copy owned by another version manager (nvm, nvm-rust) or living in a\n" +
-			"protected OS directory is refused.\n" +
-			"\n" +
-			"The version is detected by running the SDK's own verify command, so a\n" +
-			"directory that holds only a stub binary is rejected rather than imported.\n" +
-			"Importing over an already-installed version replaces it atomically: the old\n" +
-			"directory survives until the new one has been verified in place.",
+		Use:               "import <sdk> [<path>]",
+		Short:             r.T("cli.import.import.short", nil),
+		Long:              r.T("cli.import.import.long", nil),
 		Args:              r.rangeArgs(1, 2),
 		ValidArgsFunction: r.sdkThenFile,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -79,7 +62,7 @@ func (r *runner) newImportCommand() *cobra.Command {
 			return r.runImport(args[0], path, fromPath)
 		},
 	}
-	cmd.Flags().BoolVar(&fromPath, "from-path", false, "import the copy the SDK's command resolves to on the system PATH")
+	cmd.Flags().BoolVar(&fromPath, "from-path", false, r.T("cli.import.flag.from-path", nil))
 	return cmd
 }
 

@@ -14,18 +14,9 @@ import (
 func (r *runner) newPathCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "path",
-		Short: "List the SDK-related entries on the system PATH",
-		Long: "List every PATH entry that looks like an SDK, with what svc identified it as and\n" +
-			"whether svc already manages it.\n" +
-			"\n" +
-			"The GUI's PATH page narrows this list to the entries that can be imported; the\n" +
-			"command shows all of them and marks the managed ones instead, because on a\n" +
-			"terminal the interesting question is usually \"why does `node` resolve to\n" +
-			"something that is not the version I switched to\".\n" +
-			"\n" +
-			"Entries owned by another version manager or by a protected OS path are marked\n" +
-			"as such: svc will not import those.",
-		Args: r.noArgs(),
+		Short: r.T("cli.system.path.short", nil),
+		Long:  r.T("cli.system.path.long", nil),
+		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			core, err := r.readCore()
 			if err != nil {
@@ -101,12 +92,9 @@ type StorageResult struct {
 func (r *runner) newStorageCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "storage",
-		Short: "Show how much disk space each SDK takes",
-		Long: "Show the disk usage of every SDK directory, how many versions each holds, which\n" +
-			"one is active, and the size of the leftover download cache.\n" +
-			"\n" +
-			"Nothing is removed; 'svc clean tmp' and 'svc clean inactive <sdk>' do that.",
-		Args: r.noArgs(),
+		Short: r.T("cli.system.storage.short", nil),
+		Long:  r.T("cli.system.storage.long", nil),
+		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			core, err := r.readCore()
 			if err != nil {
@@ -173,7 +161,7 @@ func (r *runner) printStorage(result StorageResult) {
 func (r *runner) newLogsCommand() *cobra.Command {
 	logs := &cobra.Command{
 		Use:   "logs",
-		Short: "Inspect svc's own log files",
+		Short: r.T("cli.system.logs.short", nil),
 	}
 	logs.AddCommand(
 		r.newLogsListCommand(),
@@ -187,7 +175,7 @@ func (r *runner) newLogsCommand() *cobra.Command {
 func (r *runner) newLogsListCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
-		Short: "List the log files",
+		Short: r.T("cli.system.list.short", nil),
 		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			files, err := logmgr.GetLogFiles()
@@ -220,12 +208,9 @@ func (r *runner) newLogsListCommand() *cobra.Command {
 func (r *runner) newLogsShowCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "show <file>",
-		Short: "Print one log file",
-		Long: "Print a log file verbatim, so it can be piped into grep or tail.\n" +
-			"\n" +
-			"The name is a bare file name from 'svc logs list', not a path: logmgr validates\n" +
-			"it as a single path segment, so neither ../ nor an absolute path is accepted.",
-		Args: r.exactArgs(1),
+		Short: r.T("cli.system.show.short", nil),
+		Long:  r.T("cli.system.show.long", nil),
+		Args:  r.exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			content, err := logmgr.GetLogContent(args[0])
 			if err != nil {
@@ -250,7 +235,7 @@ func (r *runner) newLogsShowCommand() *cobra.Command {
 func (r *runner) newLogsDirCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "dir",
-		Short: "Print the log directory",
+		Short: r.T("cli.system.dir.short", nil),
 		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := logmgr.GetLogDir()

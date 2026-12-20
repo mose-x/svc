@@ -118,7 +118,7 @@ These predate the CLI and keep the behaviour they have always had. `svc version`
 | `-y`, `--yes` | Answer yes to every confirmation prompt |
 | `--no-color` | Never emit ANSI colour sequences |
 | `--no-wait` | Fail with exit 7 instead of waiting when another SVC operation holds the lock |
-| `--lang zh\|en` | Message language. Default: `$SVC_LANG`, then `language` in `settings.json` |
+| `--lang zh\|en` | Message language — results, errors, help and usage. Default: `$SVC_LANG`, then `language` in `settings.json` |
 | `--install-path <dir>` | Operate on another SVC home for this run only; never saved |
 
 ### Output

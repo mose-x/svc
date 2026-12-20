@@ -212,12 +212,13 @@ func TestTheCommandTreeGetsTheRealCatalogs(t *testing.T) {
 	}
 
 	for field, want := range map[string]string{
-		"Args":      "os.Args[1:]",
-		"Catalogs":  "cliCatalogs()",
-		"AboutJSON": "aboutJSON",
-		"Stdin":     "os.Stdin",
-		"Stdout":    "os.Stdout",
-		"Stderr":    "os.Stderr",
+		"Args":         "os.Args[1:]",
+		"Catalogs":     "cliCatalogs()",
+		"AboutJSON":    "aboutJSON",
+		"Stdin":        "os.Stdin",
+		"Stdout":       "os.Stdout",
+		"Stderr":       "os.Stderr",
+		"SettingsLang": "readSettingsLang",
 	} {
 		if got := fields[field]; got != want {
 			t.Errorf("ExecuteInput.%s = %q, want %q", field, got, want)

@@ -194,31 +194,9 @@ func applySetting(current config.AppSettings, key, value string) (config.AppSett
 
 func (r *runner) newSettingsSetCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "set <key> <value>",
-		Short: "Change one setting",
-		Long: "Change one setting in <home>/.svc/settings.json, the same file the GUI edits.\n" +
-			"\n" +
-			"Keys and their accepted values:\n" +
-			"\n" +
-			"  theme             system | dark | light\n" +
-			"  language          zh | en\n" +
-			"  downloadThreads   1 | 2 | 4 | 8\n" +
-			"  githubMirror      any URL, empty to clear\n" +
-			"  proxy.enabled     true | false\n" +
-			"  proxy.mode        system | custom\n" +
-			"  proxy.url         any URL\n" +
-			"  proxy.protocol    http | socks5\n" +
-			"  installPath       an absolute path, or 'default' to move it back\n" +
-			"\n" +
-			"Two keys are refused here because another command owns them: the GitHub token\n" +
-			"belongs to 'svc settings token', which reads it from stdin rather than from an\n" +
-			"argument so it never reaches the shell's history, and the download endpoints\n" +
-			"belong to 'svc endpoints set'.\n" +
-			"\n" +
-			"'installPath' does not edit a field: it copies the whole SDK tree to the new\n" +
-			"directory, backs the old one up to the desktop, re-runs the shim setup there\n" +
-			"and deletes the original. It asks before doing any of that, and it is refused\n" +
-			"while --install-path is in effect.",
+		Use:               "set <key> <value>",
+		Short:             r.T("cli.settings.set.short", nil),
+		Long:              r.T("cli.settings.set.long", nil),
 		Args:              r.exactArgs(2),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -338,30 +316,16 @@ func (r *runner) installPathWording(target string, reset bool) (question, explan
 func (r *runner) newSettingsTokenCommand() *cobra.Command {
 	var clear bool
 	cmd := &cobra.Command{
-		Use:   "token",
-		Short: "Store or clear the GitHub token",
-		Long: "Read a GitHub personal access token from stdin and store it, or clear the stored\n" +
-			"one with --clear.\n" +
-			"\n" +
-			"The token is never an argument. An argument lands in the shell's history file,\n" +
-			"in the process listing for as long as the command runs, and in any script that\n" +
-			"logged its own command line. At a terminal the read is also unechoed, which is\n" +
-			"the terminal's version of the GUI's password field; piped input is read as one\n" +
-			"line, so `svc settings token < token.txt` works.\n" +
-			"\n" +
-			"A token raises the GitHub API rate limit from 60 to 5000 requests an hour,\n" +
-			"which is what makes 'svc versions' usable on a shared network. It is stored\n" +
-			"base64-encoded -- obfuscated, not encrypted -- so use one with minimal scopes.\n" +
-			"\n" +
-			"Neither the raw token nor the stored form is ever printed. The result reports\n" +
-			"the masked value 'svc settings show' shows.",
+		Use:               "token",
+		Short:             r.T("cli.settings.token.short", nil),
+		Long:              r.T("cli.settings.token.long", nil),
 		Args:              r.noArgs(),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return r.runSettingsToken(cmd, clear)
 		},
 	}
-	cmd.Flags().BoolVar(&clear, "clear", false, "remove the stored token instead of setting one")
+	cmd.Flags().BoolVar(&clear, "clear", false, r.T("cli.settings.flag.clear", nil))
 	return cmd
 }
 

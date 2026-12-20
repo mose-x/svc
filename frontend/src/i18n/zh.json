@@ -319,7 +319,299 @@
     "doctorIssues": "{{broken}} 项异常，{{repaired}} 项已自动修复",
     "selfRollbackDesc": "将从上次升级时备份的 .bak 文件恢复上一个版本，当前版本会被覆盖；回滚由后台脚本在 svc 退出后完成，不会自动重新启动 svc，完成后请重新运行",
     "selfUpdateApplied": "替换脚本已接管，svc 即将退出；新版本不会自动启动，替换完成后请重新运行 svc",
-    "selfRollbackApplied": "回滚脚本已接管，svc 即将退出；恢复后的版本不会自动启动，完成后请重新运行 svc"
+    "selfRollbackApplied": "回滚脚本已接管，svc 即将退出；恢复后的版本不会自动启动，完成后请重新运行 svc",
+    "about": {
+      "about": {
+        "short": "打印 svc 自身的版本、许可证与仓库",
+        "long": "打印这个 svc 构建自述的信息：版本、构建所用的 Go 版本、许可证和仓库。\n\n这正是窗口「关于」页的四行内容，读自二进制内嵌的 about.json——不是磁盘上的文件，因此不会与正在回答的可执行文件不一致。\n\n'svc version' 继续打印它一贯的那行传统输出；本命令报告其余信息，'svc self check' 则负责查询是否有更新的构建。"
+      }
+    },
+    "clean": {
+      "clean": {
+        "short": "删除 svc 不再需要的东西",
+        "long": "删除残留的下载、svc 自己的日志文件，或某个 SDK 除激活版本外的全部版本。\n\n单独运行 'svc clean' 只列出这些目标，不删除任何东西；必须指定目标。'svc storage' 报告每个目标能回收多少空间，同样不删除。"
+      },
+      "tmp": {
+        "short": "清空下载与解压缓存",
+        "long": "删除 SVC 临时目录下的一切：下载残留的压缩包，以及中断的解压没清理的目录树。\n\n已安装的版本不在这个目录里，绝不会被触碰。GUI 做这件事前不询问，svc 也不问；写级启动本来就会清空同一个目录。\n\n本命令刻意以只读方式装配服务：写级启动会先清空缓存，命令再测量就只会报「释放 0 B」。这里不编辑 shell rc 或注册表 PATH，只读也是诚实的级别——真正防止并发安装丢失下载的操作锁，两种级别都会取。"
+      },
+      "logs": {
+        "short": "删除 svc 的全部日志文件",
+        "long": "删除 svc 自己的所有日志文件，并把今天的日志重新开成空文件，让下一次运行从干净状态开始。\n\n只想删其中几个，用 'svc logs rm <file>...'。\n\n两个命令都不取操作锁、都不装配服务：它们只碰日志目录，每个 svc 进程独立往里写，运行中进程被删掉的文件会直接重建。"
+      },
+      "inactive": {
+        "short": "删除某 SDK 除激活版本外的全部版本",
+        "long": "删除某个 SDK 除激活版本外的每个已安装版本，并报告删了多少个。\n\n删掉一个 SDK 的最后一个版本会连它的 shim 一起删掉，原本经 svc 解析的 'go' 会彻底无法解析——所以激活版本永远保留，确认问题里也会写明数量。\n\n'svc storage' 列出每个 SDK 存了多少版本，'svc versions <sdk>' 标记其中哪些已安装。"
+      },
+      "rm": {
+        "short": "删除日志文件",
+        "long": "按名字删除 svc 自己的一个或多个日志文件。\n\n名字是 'svc logs list' 里的裸文件名，不是路径：每个名字都按单段路径校验，../ 和绝对路径都不接受。允许删除今天的活动日志，删后会重开成空文件。已经不存在的名字算作已删除，所以命令可以安全重复。\n\n多个名字作为一组只询问一次。若其中一些失败，命令报告失败的名字并以非零码退出——因为它被要求做的比完成的多；已成功的删除不会回滚。"
+      }
+    },
+    "config": {
+      "settings": {
+        "short": "查看和修改 svc 的设置"
+      },
+      "show": {
+        "short": "打印当前生效的设置",
+        "long": "打印 svc 正在使用的设置：主题、语言、代理、GitHub 镜像与令牌（掩码）、下载线程数，以及安装路径和默认值的对照。\n\n这些值来自 <home>/.svc/settings.json——无论自定义安装路径如何，shim 运行时都从这个固定位置读取。--install-path 只为一次运行重定向 SDK 树，不改这个文件。"
+      },
+      "checkproxy": {
+        "short": "测试配置的代理能否访问站点",
+        "long": "用 settings.json 当前配置的代理探测一个或多个 URL，并逐个报告。\n\n不带参数时检查窗口代理按钮探测的两个站点：https://www.baidu.com 和 https://www.google.com。两个都查才能告诉中国用户代理是否真的起作用——一个无论如何都可达，另一个没有代理就不可达。\n\n自定义代理模式地址为空时，发送任何请求前就会拒绝，措辞与窗口自己的警告一致：否则探测会静默退回直连，再报出一个误导性的失败。退出码 2。\n\nCheckProxy 带 SSRF 防护，回环或内网地址会被拒绝而不是请求——退出码 6——所以本命令不能指向本地测试服务器。\n\n每个目标无论成败都报告在 stdout。有失败时整次运行也以非零码退出，码由第一个失败决定：代理策略或 HTTP 状态拒绝为 6，服务未自带码的传输失败为 1。'svc doctor' 是同样的形状——完整报告在 stdout，错误在 stderr，因为报告里有需要调用者处理的内容。"
+      },
+      "endpoints": {
+        "short": "查看和覆盖 SDK 下载端点"
+      },
+      "list": {
+        "short": "列出每个 SDK 的默认与实际生效端点",
+        "long": "把每个 SDK 的内置下载端点与实际生效的端点并排列出。\n\n两者只在保存过覆盖时不同；'svc endpoints set' 写入覆盖，'svc endpoints unset' 移除。"
+      }
+    },
+    "doctor": {
+      "doctor": {
+        "short": "检查 svc 自身的安装并修复能修的",
+        "long": "运行 svc 能做的全部自检，修复启动能修复的，报告其余。\n\n检查项依次为：\n\n  shim-binary       shim 可执行文件存在于 shims 目录\n  shims-on-path     该目录在 PATH 上，shim 能被找到\n  active-versions   每个激活版本的目录仍在磁盘上\n  shims-config      每个激活 SDK 在 shims.json 里有条目\n  system-conflicts  没有系统级 PATH 或环境变量遮蔽 shim\n\n缺失的 shim 二进制和过期的 shims.json 由本命令运行的启动修复，并报告为已修复。目录不在 PATH、激活版本文件丢失、与 svc 之外安装的同 SDK 副本冲突，都报告为损坏：前两者需要重启终端或 'svc switch'，最后一个需要手动移除另一份安装。\n\n没有损坏退出码 0，有则 1。"
+      }
+    },
+    "endpoints": {
+      "set": {
+        "short": "覆盖一个 SDK 的下载端点",
+        "long": "把一个 SDK 指向不同的下载端点——公司镜像、国内镜像、本地缓存——并保存到 <home>/.svc/settings.json。\n\n覆盖是下载时 fetcher 实际解析的值，因此同时影响版本列表和文件本身。'svc endpoints list' 把每个 SDK 的默认值与生效值并排展示。\n\n只改这里指定的 SDK；已保存的其他覆盖全部保留。"
+      },
+      "unset": {
+        "short": "恢复一个 SDK 的默认下载端点",
+        "long": "移除一个 SDK 的端点覆盖，让它重新从内置默认下载。已保存的其他覆盖全部保留。\n\n移除一个不存在的覆盖不算错误：命令被要求达到的状态，就是它留下的状态。"
+      }
+    },
+    "import": {
+      "import": {
+        "short": "把本机已有的 SDK 复制进 SVC 仓库",
+        "long": "把本机已存在的 SDK 复制进 SVC 管理目录，检测版本，设为激活版本并把 shim 指向它——与 GUI 导入按钮的步骤一致。\n\n<path> 可以是压缩包（.zip、.tar.gz、.tgz、.tar.xz、.7z）或已解压的目录。目录可以是 SDK 根或其 bin 目录，两种布局都能识别。GUI 通过文件选择器到达这里，终端没有选择器，所以路径是参数。\n\n--from-path 改为导入该 SDK 命令当前在系统 PATH 上解析到的副本。查找时跳过 SVC 自己的 shim；属于其他版本管理器（nvm、nvm-rust）或位于受保护系统目录的副本会被拒绝。\n\n版本通过运行 SDK 自己的验证命令检测，只有桩二进制的目录会被拒绝而不是导入。覆盖已安装版本时原子替换：旧目录存活到新目录就地验证通过为止。"
+      },
+      "flag": {
+        "from-path": "导入该 SDK 命令在系统 PATH 上解析到的副本"
+      }
+    },
+    "mutate": {
+      "install": {
+        "short": "下载、安装并激活一个 SDK 版本",
+        "long": "把一个 SDK 版本下载进 SVC 目录、验证、设为激活版本——与 GUI 安装按钮相同的三步、相同的顺序。\n\n激活不是可选项：安装一个版本同时把 shim 指向它，所以成功安装后没有可撤销的东西。已运行的 shell 保持启动时的环境，如果 shim 从未上过 PATH 就重开终端；'svc init' 负责初始化。\n\n可用版本来自 'svc versions <sdk>'。下载遵循 ~/.svc/mirrors.json 的镜像和 settings.json 保存的代理。"
+      },
+      "reinstall": {
+        "short": "重新下载已安装的 SDK 版本并替换其文件",
+        "long": "重新下载一个已安装的版本并覆盖其目录。这就是 GUI 的重新安装按钮：与安装按钮相同的调用，只是确认措辞不同。\n\n该版本必须已安装；未安装的请用 'svc install'。"
+      },
+      "switch": {
+        "short": "把一个已安装的 SDK 版本设为激活",
+        "long": "把 SDK 的 shim 和环境变量指向一个已安装的版本。不下载任何东西。\n\n之后重开终端：已运行的 shell 保持启动时的环境。\n\n切换到已经激活的版本不改变任何东西，会如实说明，仍退出 0。"
+      },
+      "uninstall": {
+        "short": "从磁盘删除一个已安装的 SDK 版本",
+        "long": "删除一个版本的目录。同 SDK 的其他版本不受影响，shim 也不动——它们按 SDK 类型路由，运行时解析激活版本。\n\n允许卸载激活版本：激活状态被清除，命令退出 0 并警告另选版本。GUI 也是这个行为。删掉一个 SDK 的最后一个版本会连它的 shim 一起删掉。"
+      }
+    },
+    "npm": {
+      "registry": {
+        "short": "显示激活 Node.js 的 npm 注册表",
+        "long": "显示激活 Node.js 安装时使用的注册表，以及它是 GUI 三个选项中的哪一个。\n\n值实时读自 'npm config get registry'，不是 svc 自己的配置：svc 不留副本，所以别的工具设置的注册表会如实报告。用 'svc pkg registry set' 修改。"
+      },
+      "set": {
+        "short": "切换激活 Node.js 的 npm 注册表",
+        "long": "切换激活 Node.js 安装时使用的注册表。\n\n参数是 URL，或 GUI 一键选项对应的两个别名：`official` 指 registry.npmjs.org，`china` 指 registry.npmmirror.com。只接受 http 和 https URL。\n\nnpm 把选择持久化在用户级 ~/.npmrc，因此对 svc 管理的每个 Node.js 版本生效，切换版本也不丢。写入前不询问，GUI 的单选按钮也是如此。"
+      },
+      "global": {
+        "short": "管理激活 Node.js 全局安装的 npm 包",
+        "long": "列出、安装、更新、移除全局安装进激活 Node.js 的包——'npm install -g' 放的那些。\n\n这就是 GUI 的 Node.js 设置弹窗，所以这里每个命令都需要一个激活的 Node.js 版本，没有时会说明。"
+      },
+      "list": {
+        "short": "列出全局安装的 npm 包",
+        "long": "按名字和版本列出全局安装进激活 Node.js 的包。\n\n列表就是 'npm ls -g --depth=0'，所以包含 npm 自己和 corepack：它们和其他全局包一样，其中一个是受保护的——'svc pkg global uninstall npm' 会被拒绝。"
+      },
+      "install": {
+        "short": "把一个包全局安装进激活 Node.js",
+        "long": "把一个包全局安装进激活 Node.js：'npm install -g <package>'。\n\n名字在运行任何东西之前先按 npm 文法校验：作用域包（@scope/name）可以，带路径分隔符、空格或版本后缀的名字会被拒绝。要钉版本请自己 'npm install -g'；本命令安装 npm 解析到的版本。"
+      },
+      "update": {
+        "short": "把一个全局包更新到最新版",
+        "long": "把一个全局安装的包更新到最新发布版本：'npm install -g <package>@latest'。\n\n包未安装不算错误——npm 会装上，GUI 的更新标签对被告知存在的包也是如此。成功句沿用 GUI 更新的说法，所以读作「更新成功」而不是「安装成功」。"
+      },
+      "uninstall": {
+        "short": "移除一个全局安装的 npm 包",
+        "long": "从激活 Node.js 移除一个全局安装的包：'npm uninstall -g <package>'。\n\n这是组里唯一先问再做的操作，因为 GUI 把它放在弹窗后面。npm 在提问之前就被拒绝：组里每个命令都 shell 出去调它，删掉它会弄坏刚执行完的面板，而一个唯一可能结局是失败的提问只会训练用户不读提示。\n\n包未安装算作已移除，这是 npm 自己的行为，也是 'svc logs rm' 遵循的同一规则：移除可以安全重复。"
+      }
+    },
+    "pkg": {
+      "pkg": {
+        "short": "管理包管理器、npm 注册表和全局 npm 包",
+        "long": "管理属于 SDK 的包管理器，以及激活 Node.js 的 npm 相关设置。\n\n  svc pkg list <sdk>              一个 SDK 的管理器及其版本\n  svc pkg install|update <name>   安装或更新其中之一\n  svc pkg registry [set <url>]    显示或切换 npm 注册表\n  svc pkg global ...              全局安装的 npm 包\n\n后两组叫 `pkg` 而不是 `npm`：子命令不能与 SDK 安装的二进制同名，而每个 Node.js 都带 npm。"
+      },
+      "list": {
+        "short": "列出一个 SDK 的包管理器",
+        "long": "列出属于一个 SDK 的包管理器、各自报告的版本、以及是否存在。\n\nNode.js 有六个（npm、yarn、pnpm、cnpm、nrm、corepack），PHP 有 composer，Python 有 pip。其他 SDK 没有，会如实说明而不是打印空表。\n\n这是探测，不是看 svc 的配置：每个管理器自己的 --version 命令在其 SDK 激活版本注入 PATH 后运行，所以别的工具装的管理器也会出现。由此，没有激活版本的 SDK 无可探测，提示会说明。"
+      },
+      "install": {
+        "short": "安装一个包管理器",
+        "long": "安装 svc 认识的包管理器之一：Node.js 的 yarn、pnpm、cnpm、nrm、corepack，Python 的 pip。\n\nnpm 和 composer 会被拒绝，理由来自服务而非本命令：npm 随每个 Node.js 自带，无可安装；composer 是手动下载，错误里带着 URL。激活 Python 已有 pip 时同样拒绝，没有则用 'python -m ensurepip --upgrade' 引导。\n\n激活 Node.js 有 corepack 时 yarn 和 pnpm 走 corepack，没有或失败则退回 'npm install -g'。安装前不询问——GUI 的卡片也不问——也不先检查管理器是否已存在：查清要跑至多六个 --version 探测，而答案不改变任何事，覆盖安装会替换已存在的管理器。pip 是唯一例外：一次探测决定拒绝还是引导。"
+      },
+      "update": {
+        "short": "把一个包管理器更新到最新版",
+        "long": "把一个包管理器更新到最新版：Node.js 系用 'npm install -g <name>@latest'，composer 用 'composer self-update'，pip 用 'python -m pip install --upgrade pip'。\n\nyarn 和 pnpm 先走 corepack，与安装完全一致。与安装不同，svc 认识的每个名字都可更新——包括 npm 和 pip，这是移动它们的唯一途径。\n\n不先检查管理器是否安装，理由同 'svc pkg install'。对 npm 安装的那些这个区别是学究式的：更新缺失的管理器会装上它。composer 和 pip 没有这种兜底，会报告命令缺失。"
+      }
+    },
+    "sdk": {
+      "list": {
+        "short": "列出每个 SDK 及其本地状态",
+        "long": "列出 svc 认识的每个 SDK：激活版本、已安装版本数、PATH 上是否有副本。\n\n这是纯本地扫描。不下载、不取远程版本列表；要后者用 'svc versions <sdk>'。"
+      },
+      "status": {
+        "short": "显示一个 SDK 的本地状态、PATH 副本与系统冲突",
+        "long": "显示 svc 本地知道的关于一个 SDK 的一切：激活版本、每个已安装版本、安装目录、PATH 上副本自报的版本，以及与 shim 竞争的系统级环境配置。\n\nSDK 标识符大小写不限（nodejs、NodeJS），显示名（Node.js、.NET）也接受。"
+      },
+      "current": {
+        "short": "打印一个或全部 SDK 的激活版本",
+        "long": "带 SDK 参数时只打印它的激活版本，别的都不打印，方便内联使用：\n\n  export NODE_DIR=$(svc dir nodejs)/$(svc current nodejs)\n\n没有激活版本的 SDK 什么都不打印仍退出 0：「哪个版本激活」的诚实答案是「没有」，报错会弄坏每个 'set -e' 下运行的脚本。未知 SDK 名仍退出 3。\n\n不带参数时列出每个 SDK 的激活版本。--json 两种形式都输出状态对象数组。"
+      },
+      "dir": {
+        "short": "打印一个 SDK 的安装目录"
+      },
+      "url": {
+        "short": "打印一个 SDK 版本的下载 URL",
+        "long": "打印 svc 会为这个 SDK 和版本下载的 URL，已应用配置的代理和 GitHub 镜像。\n\n这是排障命令：它的存在是为了用 curl 对 svc 用过的确切 URL 复现失败或缓慢的下载。版本列表未缓存时可能发起网络请求。"
+      },
+      "conflicts": {
+        "short": "列出与某 SDK shim 竞争的系统环境条目",
+        "long": "列出与 svc 为该 SDK 安装的 shim 竞争的系统级环境配置：排在 shim 目录之前的 PATH 条目，以及 SDK 自己的工具会读的环境变量。\n\n无论是否发现冲突都退出 0——空列表是结果，不是失败。"
+      }
+    },
+    "self": {
+      "self": {
+        "short": "检查 svc 二进制自身"
+      },
+      "check": {
+        "short": "检查是否有更新的 svc 发布",
+        "long": "向发布源查询是否有更新的 svc，并报告结果。\n\n发布源是 about.json 记录的 GitHub releases 列表，过滤为纯 X.Y.Z tag：-rc1 或 -beta 永不被提供，无论 GitHub 是否称其为预发布。存在更新稳定版时，点名匹配本平台的资源并打印下载 URL 和发布说明。\n\n检查只读。不下载、不替换，cron 任务或只想知道结果的 CI 步骤可以安全运行。\n\n遵循保存的代理和 GitHub 镜像，发送存储的 GitHub 令牌——把发布 API 限额从每小时 60 提到 5000 次。两者都不打印。\n\n检查本身成功即退出 0，无论查到什么；发布源不可达退出 6，release 没有本平台资源退出 3。"
+      },
+      "update": {
+        "short": "下载最新 svc 发布并替换",
+        "long": "查发布源、下载本平台资源、校验和、把运行中的二进制交给替换脚本——与窗口更新弹窗相同的四步、相同的顺序。\n\n替换不能在本进程内发生，运行中的二进制不能替换自己。所以脚本等 svc 退出，把当前二进制挪成 <binary>.bak，把下载放到位，重新校验刚写的字节，然后删除自己。'svc self rollback' 从 .bak 撤销。\n\n命令刻意不做的一件事是启动新版本。窗口替换后重启自己，因为关掉的窗口必须回来；终端里同样的重启会在命令末尾开窗。脚本接管后 svc 退出 0——稍后再运行一次即可。\n\n已是最新是成功不是失败：命令如实说明，不询问，退出 0。\n\n遵循保存的代理和 GitHub 镜像、发送存储的 GitHub 令牌，与 'svc self check' 完全一致。两者都不打印。\n\n替换已接管或无事可做退出 0；拒绝确认退出 5，校验和不匹配退出 4，发布源或下载不可达退出 6，release 没有本平台资源退出 3。"
+      },
+      "rollback": {
+        "short": "恢复上次更新替换掉的 svc 二进制",
+        "long": "通过 'svc self update' 使用的同一个替换脚本，放回上次更新挪成 <binary>.bak 的二进制：svc 退出，脚本把备份恢复到当前二进制上，然后删除自己。\n\n备份只在本安装自己执行过更新后存在。全新安装、包管理器升级、手工拷入的二进制都没有可回滚的东西；命令退出 3 并点名它查过的路径。窗口在那种状态下禁用回滚按钮，因为按钮点击前必须说点什么而终端不用——这也是这里先提问的原因：只有服务知道它找过两个备份名中的哪一个。\n\n回来的版本就是 .bak 里的版本，不事先报告：读它意味着运行旧二进制，而那正是正在被恢复的东西。\n\n与 'svc self update' 一样，不重启任何东西。脚本接管后 svc 退出 0——稍后再运行一次。\n\n回滚已接管退出 0，没有备份可恢复退出 3，拒绝确认退出 5。"
+      }
+    },
+    "settings": {
+      "set": {
+        "short": "修改一项设置",
+        "long": "修改 <home>/.svc/settings.json 里的一项设置，与 GUI 编辑的是同一个文件。\n\n键及可接受的值：\n\n  theme             system | dark | light\n  language          zh | en\n  downloadThreads   1 | 2 | 4 | 8\n  githubMirror      任意 URL，留空清除\n  proxy.enabled     true | false\n  proxy.mode        system | custom\n  proxy.url         任意 URL\n  proxy.protocol    http | socks5\n  installPath       绝对路径，或 'default' 移回默认\n\n两个键在这里被拒绝，因为另有命令负责：GitHub 令牌归 'svc settings token'，它从 stdin 读取而不是参数，因此不会进 shell 历史；下载端点归 'svc endpoints set'。\n\n'installPath' 不是改一个字段：它把整棵 SDK 树拷到新目录，把旧的备份到桌面，在那里重跑 shim 初始化，再删除原目录。做这些之前会询问，--install-path 生效期间拒绝执行。"
+      },
+      "token": {
+        "short": "存储或清除 GitHub 令牌",
+        "long": "从 stdin 读取 GitHub 个人访问令牌并存储，或用 --clear 清除已存的。\n\n令牌绝不做参数。参数会进 shell 历史文件、命令运行期间的进程列表、以及任何记录了自己命令行的脚本。终端里读取还不回显，这是终端版的 GUI 密码框；管道输入按一行读取，所以 'svc settings token < token.txt' 可用。\n\n令牌把 GitHub API 限额从每小时 60 提到 5000 次，这正是共享网络下 'svc versions' 可用的原因。它以 base64 存储——是混淆不是加密——请用最小权限的令牌。\n\n原始令牌和存储形式都不打印。结果报告 'svc settings show' 展示的掩码值。"
+      },
+      "flag": {
+        "clear": "清除已存储的令牌而不是设置新令牌"
+      }
+    },
+    "system": {
+      "path": {
+        "short": "列出系统 PATH 上与 SDK 相关的条目",
+        "long": "列出每个看起来像 SDK 的 PATH 条目、svc 把它识别成什么、以及 svc 是否已管理它。\n\nGUI 的 PATH 页把列表收窄到可导入的条目；命令展示全部并标记已管理的，因为终端里有趣的问题通常是「为什么 node 解析到的不是我切换的版本」。\n\n属于其他版本管理器或受保护系统路径的条目会被标记：svc 不会导入它们。"
+      },
+      "storage": {
+        "short": "显示每个 SDK 占用的磁盘空间",
+        "long": "显示每个 SDK 目录的磁盘占用、各存了多少版本、哪个激活，以及残留下载缓存的大小。\n\n不删除任何东西；'svc clean tmp' 和 'svc clean inactive <sdk>' 负责删。"
+      },
+      "logs": {
+        "short": "查看 svc 自己的日志文件"
+      },
+      "list": {
+        "short": "列出日志文件"
+      },
+      "show": {
+        "short": "打印一个日志文件",
+        "long": "原样打印一个日志文件，方便管道给 grep 或 tail。\n\n名字是 'svc logs list' 里的裸文件名，不是路径：logmgr 按单段路径校验，../ 和绝对路径都不接受。"
+      },
+      "dir": {
+        "short": "打印日志目录"
+      }
+    },
+    "versions": {
+      "versions": {
+        "short": "列出一个 SDK 可安装的版本",
+        "long": "列出 svc 能安装的某 SDK 版本，最新在前，标记最新版、已安装的、激活的和 LTS 发布——与 GUI 版本面板画的徽章一致。\n\n有缓存时列表来自缓存，一个分离的后台进程会刷新它，让下次运行看到更新的数据。期间 stdout 不打印任何东西，其结果也不改变本命令的退出码。\n\n--refresh 立即取列表而不是打印缓存。--offline 绝不碰网络，无缓存时退出 3；它也优先于 --refresh，因为「不联网」是两者中更强的承诺。"
+      },
+      "flag": {
+        "lts": "只列出长期支持版本",
+        "limit": "最多打印 N 个版本（0 打印全部）",
+        "offline": "绝不联网；只打印缓存列表",
+        "refresh": "立即获取列表而不是打印缓存"
+      }
+    },
+    "root": {
+      "root": {
+        "short": "SDK 版本管理",
+        "long": "svc 安装、切换和管理 14 种 SDK 的多个版本。\n不带参数运行 svc 打印本帮助；图形应用从桌面入口启动\n（开始菜单、Applications 或应用启动器）。\n\n早于 CLI 的命令保持原有行为和输出，因此不列在下面：\n\n  svc init       一次性 shim 初始化（创建 ~/.svc/shims 和 .svc.rc）\n  svc version    打印版本行\n\n安装 SDK 后，它的命令（node、go、java……）通过 ~/.svc/shims\n里的 shim 在每个新 shell 中可用。"
+      }
+    },
+    "flag": {
+      "json": "在 stdout 打印机器可读的 JSON",
+      "quiet": "只打印结果和错误",
+      "no-color": "绝不打印 ANSI 颜色序列",
+      "yes": "对每个确认提示回答是",
+      "no-wait": "其他 svc 操作持锁时直接失败而不是等待",
+      "lang": "消息语言，zh 或 en（默认：$SVC_LANG，其次 settings.json）",
+      "install-path": "本次运行操作这个 SVC 主目录而非配置的那个；不保存"
+    },
+    "usage": {
+      "usage": "用法",
+      "aliases": "别名",
+      "examples": "示例",
+      "availableCommands": "可用命令",
+      "flags": "标志",
+      "globalFlags": "全局标志",
+      "additionalHelpTopics": "其他帮助主题",
+      "moreInfo": "使用 \"%s [command] --help\" 查看某命令的更多信息。",
+      "default": "默认"
+    },
+    "help": {
+      "short": "查看任意命令的帮助",
+      "long": "help 提供应用中任意命令的帮助。\n输入 svc help [命令路径] 查看完整说明。"
+    },
+    "completion": {
+      "short": "生成指定 shell 的自动补全脚本",
+      "long": "为指定 shell 生成 svc 的自动补全脚本。\n生成的脚本如何使用，见各子命令的帮助。",
+      "bash": {
+        "short": "生成 bash 的自动补全脚本",
+        "long": "生成 bash shell 的自动补全脚本。\n\n本脚本依赖 'bash-completion' 包。\n如果尚未安装，可通过操作系统的包管理器安装。\n\n在当前 shell 会话加载补全：\n\n\tsource <(svc completion bash)\n\n要让每个新会话都加载，把上面这条命令加入 ~/.bashrc（一次即可）。\n\n需要启动新 shell 设置才生效。"
+      },
+      "zsh": {
+        "short": "生成 zsh 的自动补全脚本",
+        "long": "生成 zsh shell 的自动补全脚本。\n\n在当前 shell 会话加载补全：\n\n\tsource <(svc completion zsh)\n\n要让每个新会话都加载，把上面这条命令加入 ~/.zshrc（一次即可）。\n\n需要启动新 shell 设置才生效。"
+      },
+      "fish": {
+        "short": "生成 fish 的自动补全脚本",
+        "long": "生成 fish shell 的自动补全脚本。\n\n在当前 shell 会话加载补全：\n\n\tsvc completion fish | source\n\n要让每个新会话都加载，运行一次：\n\n\tsvc completion fish > ~/.config/fish/completions/svc.fish\n\n需要启动新 shell 设置才生效。"
+      },
+      "powershell": {
+        "short": "生成 powershell 的自动补全脚本",
+        "long": "生成 powershell 的自动补全脚本。\n\n在当前 shell 会话加载补全：\n\n\tsvc completion powershell | Out-String | Invoke-Expression\n\n要让每个新会话都加载，把上面这条命令加入 PowerShell 配置文件。"
+      }
+    },
+    "err": {
+      "noCommand": "未指定命令；运行 'svc --help' 查看命令列表",
+      "unknownCommand": "未知命令 \"{{command}}\"（属于 \"{{parent}}\"）",
+      "acceptsArgs": "需要 {{count}} 个参数，收到 {{received}} 个",
+      "rangeArgs": "需要 {{min}} 到 {{max}} 个参数，收到 {{received}} 个",
+      "atLeastArgs": "至少需要 {{min}} 个参数，只收到 {{received}} 个",
+      "unknownFlag": "未知标志: --{{flag}}",
+      "unknownShorthandFlag": "未知短标志: -{{in}} 中的 '{{flag}}'",
+      "flagNeedsArg": "标志需要参数: --{{flag}}",
+      "flagNeedsArgShort": "标志需要参数: -{{in}} 中的 '{{flag}}'",
+      "invalidFlagArg": "标志 \"{{flag}}\" 的参数 \"{{value}}\" 无效: {{reason}}",
+      "unknownHelpTopic": "未知帮助主题 \"{{topic}}\""
+    }
   },
   "errors": {
     "app-not-initialized": "应用尚未完全初始化，请重启应用后重试",

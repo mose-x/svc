@@ -115,14 +115,9 @@ func resolveRegistryTarget(input string) string {
 func (r *runner) newRegistryCommand() *cobra.Command {
 	registry := &cobra.Command{
 		Use:   "registry",
-		Short: "Show the npm registry of the active Node.js",
-		Long: "Show the registry the active Node.js installs from, and which of the three\n" +
-			"choices the GUI offers it is.\n" +
-			"\n" +
-			"The value is read live from 'npm config get registry', not from svc's own\n" +
-			"config: svc keeps no copy, so a registry set by anything else is reported\n" +
-			"as it is. Use 'svc pkg registry set' to change it.",
-		Args: r.noArgs(),
+		Short: r.T("cli.npm.registry.short", nil),
+		Long:  r.T("cli.npm.registry.long", nil),
+		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			core, err := r.readCore()
 			if err != nil {
@@ -158,17 +153,9 @@ func (r *runner) newRegistryCommand() *cobra.Command {
 
 func (r *runner) newRegistrySetCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "set <url|official|china>",
-		Short: "Switch the npm registry of the active Node.js",
-		Long: "Switch the registry the active Node.js installs from.\n" +
-			"\n" +
-			"The argument is a URL, or one of two aliases for the registries the GUI\n" +
-			"offers as one-click choices: `official` for registry.npmjs.org and `china`\n" +
-			"for registry.npmmirror.com. Only http and https URLs are accepted.\n" +
-			"\n" +
-			"npm persists the choice in the user-level ~/.npmrc, so it applies to every\n" +
-			"Node.js version svc manages and survives switching between them. Nothing is\n" +
-			"asked before the write, which is what the GUI's radio buttons do.",
+		Use:               "set <url|official|china>",
+		Short:             r.T("cli.npm.set.short", nil),
+		Long:              r.T("cli.npm.set.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.registryCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -223,12 +210,8 @@ func (r *runner) registryCompletion(cmd *cobra.Command, args []string, toComplet
 func (r *runner) newGlobalCommand() *cobra.Command {
 	global := &cobra.Command{
 		Use:   "global",
-		Short: "Manage the globally installed npm packages of the active Node.js",
-		Long: "List, install, update and remove the packages installed globally into the\n" +
-			"active Node.js -- the ones 'npm install -g' puts there.\n" +
-			"\n" +
-			"These are the GUI's Node.js settings modal, so every command here needs an\n" +
-			"active Node.js version and says so when there is none.",
+		Short: r.T("cli.npm.global.short", nil),
+		Long:  r.T("cli.npm.global.long", nil),
 	}
 	global.AddCommand(
 		r.newGlobalListCommand(),
@@ -242,14 +225,9 @@ func (r *runner) newGlobalCommand() *cobra.Command {
 func (r *runner) newGlobalListCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
-		Short: "List the globally installed npm packages",
-		Long: "List the packages installed globally into the active Node.js, by name and\n" +
-			"version.\n" +
-			"\n" +
-			"The list is 'npm ls -g --depth=0', so it includes npm itself and corepack:\n" +
-			"they are global packages like any other, and one of them is protected --\n" +
-			"'svc pkg global uninstall npm' is refused.",
-		Args: r.noArgs(),
+		Short: r.T("cli.npm.list.short", nil),
+		Long:  r.T("cli.npm.list.long", nil),
+		Args:  r.noArgs(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			core, err := r.readCore()
 			if err != nil {
@@ -299,15 +277,9 @@ func (r *runner) printGlobalPackages(packages []sdk.GlobalPackage) {
 
 func (r *runner) newGlobalInstallCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "install <package>",
-		Short: "Install a package globally into the active Node.js",
-		Long: "Install one package globally into the active Node.js: 'npm install -g\n" +
-			"<package>'.\n" +
-			"\n" +
-			"The name is validated against npm's grammar before anything runs, so a\n" +
-			"scoped package (@scope/name) is fine and a name carrying a path separator,\n" +
-			"a space or a version suffix is refused. Pin a version with\n" +
-			"'npm install -g' yourself; this command installs what npm resolves.",
+		Use:               "install <package>",
+		Short:             r.T("cli.npm.install.short", nil),
+		Long:              r.T("cli.npm.install.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -332,15 +304,9 @@ func (r *runner) newGlobalInstallCommand() *cobra.Command {
 
 func (r *runner) newGlobalUpdateCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "update <package>",
-		Short: "Update a global package to its latest version",
-		Long: "Update one globally installed package to its latest published version:\n" +
-			"'npm install -g <package>@latest'.\n" +
-			"\n" +
-			"A package that is not installed is not an error -- npm installs it, which is\n" +
-			"what the GUI's update tag does to a package it was told is there. The\n" +
-			"success sentence is the GUI's own for an update, which is why it reads\n" +
-			"'updated successfully' rather than 'installed'.",
+		Use:               "update <package>",
+		Short:             r.T("cli.npm.update.short", nil),
+		Long:              r.T("cli.npm.update.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -369,20 +335,9 @@ func (r *runner) newGlobalUpdateCommand() *cobra.Command {
 // call. The question and its explanation are the modal's own two sentences.
 func (r *runner) newGlobalUninstallCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "uninstall <package>",
-		Short: "Remove a globally installed npm package",
-		Long: "Remove one globally installed package from the active Node.js:\n" +
-			"'npm uninstall -g <package>'.\n" +
-			"\n" +
-			"This is the one operation in the group that asks before it acts, because it\n" +
-			"is the one the GUI puts behind a modal. npm is refused before the question\n" +
-			"is asked: every command in this group shells out to it, so removing it\n" +
-			"would break the panel that just did, and a prompt whose only possible\n" +
-			"outcome is a failure is a prompt that trains users not to read.\n" +
-			"\n" +
-			"A package that is not installed counts as removed, which is npm's own\n" +
-			"behaviour and the same rule 'svc logs rm' follows: a removal is safe to\n" +
-			"repeat.",
+		Use:               "uninstall <package>",
+		Short:             r.T("cli.npm.uninstall.short", nil),
+		Long:              r.T("cli.npm.uninstall.long", nil),
 		Args:              r.exactArgs(1),
 		ValidArgsFunction: r.noFileCompletion,
 		RunE: func(cmd *cobra.Command, args []string) error {

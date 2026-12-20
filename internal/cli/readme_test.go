@@ -288,7 +288,9 @@ func sectionBetween(t *testing.T, file, from, to string) string {
 func cliHelp(t *testing.T, path ...string) string {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	args := append(append([]string{}, path...), "--help")
+	// The tree walkers compare command names and headings, which are English
+	// in the READMEs; pin the language so the walk is catalog-independent.
+	args := append(append([]string{}, path...), "--lang", "en", "--help")
 	code := Execute(ExecuteInput{
 		Args: args,
 		Catalogs: map[string][]byte{

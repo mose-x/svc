@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"svc/internal/appcore"
 	"svc/internal/cli/clirt"
@@ -26,7 +28,7 @@ func (e *UsageError) Unwrap() error { return e.Err }
 
 // errNoCommand is reported when the tree is entered with flags but no command.
 // `svc` with no arguments at all never gets here: main routes that to the GUI.
-var errNoCommand = errors.New("no command given; run 'svc' with no arguments to launch the GUI, or 'svc --help' to list the commands")
+var errNoCommand = errors.New("no command given; run 'svc --help' to list the commands")
 
 // ExecuteInput is everything the command tree needs from the process. The
 // streams are injected rather than reached for so the whole tree is testable
@@ -58,6 +60,11 @@ type ExecuteInput struct {
 	// command decided to spawn, with which arguments, without starting a process
 	// that would outlive the test and touch a real cache.
 	Spawn func(exe string, argv []string, logFile string) error
+	// SettingsLang reads the language saved in settings.json for help text,
+	// which cobra answers before any SVC home is opened. Nil means "no saved
+	// language" (tests); main wires the real fixed-path reader. It must agree
+	// with what OpenHome's SettingsManager loads -- both read the same file.
+	SettingsLang func() string
 	// Swap hands the running binary over to the platform swap script. Nil means
 	// swapBinary, which calls the Updater's own ApplyUpdate / RollbackUpdate
 	// with the relaunch left off.
@@ -87,12 +94,71 @@ func Execute(in ExecuteInput) int {
 		return ExitError
 	}
 	r.applyDefaults()
+	// The catalog is resolved before the tree is built: Short/Long/flag text
+	// and the usage template are catalog-driven, and cobra answers --help
+	// without running PersistentPreRunE. Precedence is the documented one:
+	// --lang beats SVC_LANG beats settings.json.
+	if err := r.resolveEarlyCatalog(); err != nil {
+		fmt.Fprintf(r.in.Stderr, "svc: %v\n", err)
+		return ExitError
+	}
 	defer r.shutdown()
 
 	r.root = r.newRootCommand()
 	r.usageTarget = r.root
 	r.root.SetArgs(in.Args)
 	return r.finish(r.root.Execute())
+}
+
+// resolveEarlyCatalog picks the language and builds the catalog before the
+// command tree exists. resolveOptions repeats the resolution with the home's
+// settings after OpenHome; in production both read the same settings.json, so
+// the two agree and help text matches result text.
+func (r *runner) resolveEarlyCatalog() error {
+	envLang := os.Getenv(EnvLang)
+	if r.in.Env != nil {
+		envLang = r.in.Env.EnvLang
+	}
+	settingsLang := ""
+	if r.in.SettingsLang != nil {
+		settingsLang = r.in.SettingsLang()
+	}
+	lang := i18n.ResolveLang(scanLangFlag(r.in.Args), envLang, settingsLang)
+	catalog, err := i18n.New(r.in.Catalogs, lang)
+	if err != nil {
+		return err
+	}
+	r.catalog = catalog
+	return nil
+}
+
+// scanLangFlag finds --lang's value in raw argv, before cobra parses it. Help
+// needs the language that early; everything after -- is positional and does
+// not count.
+func scanLangFlag(args []string) string {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			return ""
+		}
+		if a == "--lang" && i+1 < len(args) {
+			return args[i+1]
+		}
+		if strings.HasPrefix(a, "--lang=") {
+			return strings.TrimPrefix(a, "--lang=")
+		}
+	}
+	return ""
+}
+
+// T renders a catalog key while the command tree is being built (Short, Long,
+// flag descriptions). A runner constructed without a catalog -- structural
+// tests that call newRootCommand directly -- gets the key back, not a panic.
+func (r *runner) T(key string, params map[string]string) string {
+	if r.catalog == nil {
+		return key
+	}
+	return r.catalog.T(key, params)
 }
 
 // runner carries the resolved state of one invocation. Fields are filled in
@@ -172,27 +238,21 @@ func (r *runner) newRootCommand() *cobra.Command {
 	// a variable that is still being initialised.
 	var root *cobra.Command
 	root = &cobra.Command{
-		Use:   "svc",
-		Short: "SDK version control",
-		Long: "svc installs, switches and manages multiple versions of 14 SDKs.\n" +
-			"Running svc with no arguments prints this help; the graphical\n" +
-			"application starts from its desktop entry (Start menu, Applications\n" +
-			"or the app launcher).\n" +
-			"\n" +
-			"The commands that predate the CLI keep their original behaviour and\n" +
-			"output, and are therefore not listed below:\n" +
-			"\n" +
-			"  svc init       One-time shim setup (creates ~/.svc/shims and .svc.rc)\n" +
-			"  svc version    Print the version line\n" +
-			"\n" +
-			"After installing an SDK, its commands (node, go, java, ...) are\n" +
-			"available in every new shell via the shims in ~/.svc/shims.",
+		Use:           "svc",
+		Short:         r.T("cli.root.root.short", nil),
+		Long:          r.T("cli.root.root.long", nil),
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			if cmd == root {
 				// Flags but no command: RunE reports the usage error, and
 				// there is nothing to resolve options for yet.
+				return nil
+			}
+			if cmd.Name() == "help" && cmd.Parent() == root {
+				// The help command answers questions about the tree, not
+				// about the installation: it must work with a broken or
+				// absent SVC home, exactly like the --help flag.
 				return nil
 			}
 			return r.resolveOptions()
@@ -212,6 +272,15 @@ func (r *runner) newRootCommand() *cobra.Command {
 	root.SetOut(r.in.Stdout)
 	root.SetErr(r.in.Stderr)
 	root.SetIn(r.in.Stdin)
+	// Localized tree surface: usage labels, the "(default ...)" flag suffix,
+	// and the help/completion commands cobra would otherwise ship in English.
+	root.SetUsageTemplate(r.usageTemplate())
+	cobra.AddTemplateFunc("flagUsages", func(fl *pflag.FlagSet) string {
+		return r.localizeFlagDefaults(fl.FlagUsages())
+	})
+	root.SetHelpCommand(r.newHelpCommand(root))
+	root.CompletionOptions.DisableDefaultCmd = true
+	root.AddCommand(r.newCompletionCommand(root))
 	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error {
 		r.usageTarget = cmd
 		return &UsageError{err}
@@ -228,13 +297,13 @@ func (r *runner) newRootCommand() *cobra.Command {
 	}
 
 	flags := root.PersistentFlags()
-	flags.BoolVar(&r.flags.json, "json", false, "print machine-readable JSON on stdout")
-	flags.BoolVarP(&r.flags.quiet, "quiet", "q", false, "print only results and errors")
-	flags.BoolVar(&r.flags.noColor, "no-color", false, "never print ANSI colour sequences")
-	flags.BoolVarP(&r.flags.yes, "yes", "y", false, "answer yes to every confirmation prompt")
-	flags.BoolVar(&r.flags.noWait, "no-wait", false, "fail instead of waiting when another svc operation holds the lock")
-	flags.StringVar(&r.flags.lang, "lang", "", "message language, zh or en (default: $SVC_LANG, then settings.json)")
-	flags.StringVar(&r.flags.installPath, "install-path", "", "operate on this SVC home instead of the configured one; not saved")
+	flags.BoolVar(&r.flags.json, "json", false, r.T("cli.flag.json", nil))
+	flags.BoolVarP(&r.flags.quiet, "quiet", "q", false, r.T("cli.flag.quiet", nil))
+	flags.BoolVar(&r.flags.noColor, "no-color", false, r.T("cli.flag.no-color", nil))
+	flags.BoolVarP(&r.flags.yes, "yes", "y", false, r.T("cli.flag.yes", nil))
+	flags.BoolVar(&r.flags.noWait, "no-wait", false, r.T("cli.flag.no-wait", nil))
+	flags.StringVar(&r.flags.lang, "lang", "", r.T("cli.flag.lang", nil))
+	flags.StringVar(&r.flags.installPath, "install-path", "", r.T("cli.flag.install-path", nil))
 	// --gui is the desktop-entry carrier (Linux .desktop Exec, Windows
 	// shortcuts). Dispatch intercepts a lone --gui before cobra sees it; the
 	// flag is registered hidden so `svc --gui <command>` parses instead of
@@ -417,6 +486,10 @@ func (r *runner) reportError(err error) {
 	text := err.Error()
 	if r.catalog != nil {
 		text = translateWrapped(r.catalog, err)
+		var usage *UsageError
+		if errors.As(err, &usage) {
+			text = r.translateUsageError(usage.Err)
+		}
 	}
 	fmt.Fprintf(r.in.Stderr, "svc: %s\n", text)
 
