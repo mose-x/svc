@@ -25,11 +25,12 @@ type AppSettings struct {
 	Theme           string            `json:"theme"`    // "system", "dark", "light"
 	Language        string            `json:"language"` // "zh", "en"
 	Proxy           ProxySettings     `json:"proxy"`
-	Endpoints       map[string]string `json:"endpoints"`       // sdkType -> custom endpoint URL
-	InstallPath     string            `json:"installPath"`     // custom install directory, empty = default ~/.svc
-	GithubMirror    string            `json:"githubMirror"`    // GitHub mirror URL, empty = no replacement
-	GitHubToken     string            `json:"githubToken"`     // base64-encoded GitHub PAT, raises API rate limit 60->5000/h
-	DownloadThreads int               `json:"downloadThreads"` // download thread count, 0 = default 4
+	Endpoints       map[string]string `json:"endpoints"`         // sdkType -> custom endpoint URL
+	InstallPath     string            `json:"installPath"`       // custom install directory, empty = default ~/.svc
+	GithubMirror    string            `json:"githubMirror"`      // GitHub mirror URL, empty = no replacement
+	GitHubToken     string            `json:"githubToken"`       // base64-encoded GitHub PAT, raises API rate limit 60->5000/h
+	DownloadThreads int               `json:"downloadThreads"`   // download thread count, 0 = default 4
+	AppPath         string            `json:"appPath,omitempty"` // running app binary path; the Windows console shim forwards `svc` to it
 }
 
 // SettingsManager manages application settings.
@@ -107,6 +108,28 @@ func (s *SettingsManager) save() error {
 		return err
 	}
 	return os.Rename(tmpPath, path)
+}
+
+// RecordAppPath stores the running executable's path in settings.json so the
+// Windows console shim (~/.svc/shims/svc.exe) can forward `svc` invocations
+// to the app binary. Self-healing: every GUI launch and `svc init` refreshes
+// it, so an install that moved re-records its location on the next launch.
+// Symlinks are resolved so a CLI invoked through ~/.local/bin/svc records the
+// real binary, not the link.
+func (s *SettingsManager) RecordAppPath() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	cur := s.Get()
+	if cur.AppPath == exe {
+		return nil
+	}
+	cur.AppPath = exe
+	return s.Update(cur)
 }
 
 // Get returns current settings

@@ -201,6 +201,12 @@ func (h *Home) Bootstrap(ctx context.Context, rt wailsrt.Runtime, lvl Level) (*C
 		if err := h.ShimMgr.EnsureSetup(); err != nil {
 			logger.Warn("Shim setup failed (run 'svc init' to retry): %v", err)
 		}
+		// Record where the app binary lives so the Windows console shim can
+		// forward `svc` to it. Non-fatal: the shim falls back to the default
+		// install dir, and the next launch retries.
+		if err := h.Settings.RecordAppPath(); err != nil {
+			logger.Warn("Failed to record app path: %v", err)
+		}
 	}
 
 	// Self-heal the extracted layout of every active SDK version. A version
