@@ -103,6 +103,7 @@ Exec=/usr/bin/svc --gui
 Icon=sdkversioncontrol
 Terminal=false
 Categories=Development;
+StartupWMClass=SVC
 DESKTOP
 SRC_ICON="build/desktop-icons/icon-white-bg.png"
 for sz in 16 32 48 64 128 256 512; do
