@@ -95,6 +95,8 @@ svc self update                   # 更新 SVC 自己
 
 `svc <命令> --help` 会打印该命令的完整说明、参数与退出码。
 
+在 Windows 上，终端里的 `svc` 命中的是 `~/.svc/shims` 里的控制台子系统 shim（应用首次启动或 `svc init` 时把该目录加入 PATH）。app 二进制本身是 GUI 子系统：cmd.exe 不会等待它，交互式输出也看不见，所以 shim 把整个调用转发给 app 二进制、中继标准输入输出、并以 app 的退出码退出。管道、`svc ... && ...`、`%ERRORLEVEL%` 的表现与原生 CLI 工具完全一致。app 会把自己的路径记录到 `settings.json`（`appPath`），安装目录搬走后 shim 依然找得到。
+
 ### 兼容的旧命令
 
 下面这些早于 CLI 存在，行为一直保持原样。其中 `svc version` 尤其如此：有脚本在解析它，所以那一行输出是冻结的。变过的只有 `svc help`——现在由命令树接管，打印的是真实命令树，而不是过去那份写死的四行列表。

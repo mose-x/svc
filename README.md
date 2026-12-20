@@ -95,6 +95,8 @@ Two guarantees hold for every command:
 
 `svc <command> --help` prints the full description, arguments and exit codes of any command.
 
+On Windows, `svc` in a terminal resolves to a console-subsystem shim in `~/.svc/shims` (the app adds that directory to PATH on first launch or `svc init`). The app binary itself is GUI-subsystem: cmd.exe does not wait for it and its interactive output is invisible, so the shim forwards the whole invocation to the app binary, relays stdio and exits with the app's exit code. Pipes, `svc ... && ...` and `%ERRORLEVEL%` behave exactly like a native CLI tool. The app records its own path in `settings.json` (`appPath`) so the shim keeps working after the install folder moves.
+
 ### Legacy Invocations
 
 These predate the CLI and keep the behaviour they have always had. `svc version` in particular is parsed by scripts, so its single output line is frozen. `svc help` is the one that changed: the command tree answers it now, and it prints the real tree rather than the static four-line list it used to.
