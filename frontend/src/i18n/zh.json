@@ -23,7 +23,8 @@
     "importSuccess": "{{sdk}} 导入成功！",
     "importFail": "导入失败: {{error}}",
     "needsSwitch": "激活版本已不存在，请切换到其他版本",
-    "externalManagerTooltip": "该 SDK 由 {{manager}} 程序安装管理，请继续使用 {{manager}} 维护，SVC 不提供导入"
+    "externalManagerTooltip": "该 SDK 由 {{manager}} 程序安装管理，请继续使用 {{manager}} 维护，SVC 不提供导入",
+    "refresh": "刷新"
   },
   "categories": {
     "runtime": "运行时 & 语言",

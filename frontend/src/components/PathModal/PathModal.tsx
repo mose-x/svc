@@ -23,9 +23,15 @@ interface PathModalProps {
   open: boolean
   onClose: () => void
   onRefresh: () => void
+  refreshKey: number
 }
 
-const PathModal: React.FC<PathModalProps> = ({ open, onClose, onRefresh }) => {
+const PathModal: React.FC<PathModalProps> = ({
+  open,
+  onClose,
+  onRefresh,
+  refreshKey,
+}) => {
   const [entries, setEntries] = useState<PathEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [importing, setImporting] = useState<string | null>(null)
@@ -55,7 +61,7 @@ const PathModal: React.FC<PathModalProps> = ({ open, onClose, onRefresh }) => {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchEntries()
     }
-  }, [open, fetchEntries])
+  }, [open, refreshKey, fetchEntries])
 
   const handleImport = (entry: PathEntry) => {
     if (!entry.sdkType) return

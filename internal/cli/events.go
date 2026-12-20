@@ -22,6 +22,10 @@ const (
 	EventVersionsRefreshed = "install:versions-refreshed"
 	// EventUpdateProgress carries update.UpdateProgress: svc's own self-update.
 	EventUpdateProgress = "update:progress"
+	// EventStateChanged tells the GUI the shared on-disk state changed in
+	// another process (a CLI command); every open view refetches. Emitted by
+	// internal/gui's state watcher, not by the service pipeline.
+	EventStateChanged = "svc:state-changed"
 )
 
 // EventHandlers receives the service events, typed. A nil field means "this
@@ -65,6 +69,9 @@ func RouteEvent(handlers EventHandlers, eventName string, payload any) bool {
 			handlers.UpdateProgress(progress)
 		}
 	case EventVersionsRefreshed:
+	case EventStateChanged:
+		// GUI-only: the window subscribes directly; the terminal has no
+		// window to refresh. Known, so RouteEvent does not log it as unknown.
 	default:
 		logger.Info("CLI ignored an unknown service event %q", eventName)
 		return false

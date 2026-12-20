@@ -2,6 +2,7 @@ import { SdkStatus, SdkType } from '../../types/sdk'
 import {
   SettingOutlined,
   HomeOutlined,
+  ReloadOutlined,
   ImportOutlined,
   SyncOutlined,
   WarningOutlined,
@@ -24,6 +25,7 @@ interface SidebarProps {
   onSelect: (sdkType: SdkType) => void
   onGoHome: () => void
   onOpenSettings: () => void
+  onRefresh: () => void
 }
 
 // SVG icons
@@ -395,6 +397,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSelect,
   onGoHome,
   onOpenSettings,
+  onRefresh,
 }) => {
   const { t } = useTranslation()
   const configuredCount = statuses.filter(
@@ -420,6 +423,11 @@ const Sidebar: React.FC<SidebarProps> = ({
             <h1>{t('app.title')}</h1>
           </div>
           <div style={{ display: 'flex', gap: 4 }}>
+            <Tooltip title={t('sidebar.refresh')}>
+              <button className="sidebar-icon-btn" onClick={onRefresh}>
+                <ReloadOutlined />
+              </button>
+            </Tooltip>
             <Tooltip title={t('sidebar.home')}>
               <button className="sidebar-icon-btn" onClick={onGoHome}>
                 <HomeOutlined />

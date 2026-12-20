@@ -68,6 +68,7 @@ interface DetailPanelProps {
   isDownloading: boolean
   installProgress: InstallProgress | null
   onRefresh: () => void
+  refreshKey: number
 }
 
 const DetailPanel: React.FC<DetailPanelProps> = ({
@@ -75,6 +76,7 @@ const DetailPanel: React.FC<DetailPanelProps> = ({
   isDownloading,
   installProgress,
   onRefresh,
+  refreshKey,
 }) => {
   const [versions, setVersions] = useState<VersionInfo[]>([])
   const [loading, setLoading] = useState(false)
@@ -188,6 +190,18 @@ const DetailPanel: React.FC<DetailPanelProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [status?.sdkType],
   )
+
+  // Cross-process refresh: a CLI mutation bumped the App-level revision.
+  useEffect(() => {
+    if (refreshKey > 0 && status) {
+      // Same synchronous loading reset as the switch effect below: the fetch
+      // is the whole point of this effect.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      fetchVersions()
+      fetchPackageManagers()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey])
 
   useEffect(() => {
     let stale = false

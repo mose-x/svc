@@ -107,11 +107,13 @@ interface SettingsPageProps {
   onBack: () => void
   onThemeChange: (theme: string) => void
   onLanguageChange: (lang: string) => void
+  refreshKey: number
 }
 
 const SettingsPage: React.FC<SettingsPageProps> = ({
   onThemeChange,
   onLanguageChange,
+  refreshKey,
 }) => {
   const { t, i18n } = useTranslation()
   const { message: msgApi } = App.useApp()
@@ -217,6 +219,17 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
         setLoadingLogs(false)
       })
   }
+
+  // Cross-process refresh: CLI settings edits land in the same file.
+  useEffect(() => {
+    if (refreshKey > 0) {
+      GetSettings()
+        .then((s) => {
+          if (s) setSettings(s)
+        })
+        .catch((e) => console.error('Failed to reload settings:', e))
+    }
+  }, [refreshKey])
 
   useEffect(() => {
     GetSettings()

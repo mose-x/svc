@@ -111,6 +111,25 @@ function App() {
     refreshStatuses().finally(() => setInitialLoading(false))
   }, [refreshStatuses])
 
+  // Cross-process invalidation: a CLI command writes the same on-disk state;
+  // the backend watcher emits svc:state-changed once it settles. Refetch the
+  // sidebar and bump refreshKey so every open panel reloads its own data.
+  // Returning focus to the window refreshes too (system PATH changes are not
+  // file-visible).
+  const [stateRev, setStateRev] = useState(0)
+  const bumpRefresh = useCallback(() => {
+    refreshStatuses()
+    setStateRev((r) => r + 1)
+  }, [refreshStatuses])
+  useEffect(() => {
+    const off = EventsOn('svc:state-changed', bumpRefresh)
+    window.addEventListener('focus', bumpRefresh)
+    return () => {
+      off()
+      window.removeEventListener('focus', bumpRefresh)
+    }
+  }, [bumpRefresh])
+
   useEffect(() => {
     // M3: Track timers per-sdkType so multiple done events don't overwrite
     // each other's timer ref, causing a leaked setTimeout.
@@ -244,14 +263,17 @@ function App() {
               onGoHome={() => {
                 setSelectedSdk(null)
                 setShowSettings(false)
+                bumpRefresh()
               }}
               onOpenSettings={() => setShowSettings(true)}
+              onRefresh={bumpRefresh}
             />
             {showSettings ? (
               <SettingsPage
                 onBack={() => setShowSettings(false)}
                 onThemeChange={setThemeMode}
                 onLanguageChange={setLanguage}
+                refreshKey={stateRev}
               />
             ) : selectedSdk ? (
               <DetailPanel
@@ -268,6 +290,7 @@ function App() {
                     : null
                 }
                 onRefresh={refreshStatuses}
+                refreshKey={stateRev}
               />
             ) : (
               <HomePage
@@ -278,6 +301,7 @@ function App() {
               />
             )}
             <PathModal
+              refreshKey={stateRev}
               open={showPathModal}
               onClose={() => setShowPathModal(false)}
               onRefresh={refreshStatuses}
