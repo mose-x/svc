@@ -611,7 +611,9 @@
       "flagNeedsArgShort": "标志需要参数: -{{in}} 中的 '{{flag}}'",
       "invalidFlagArg": "标志 \"{{flag}}\" 的参数 \"{{value}}\" 无效: {{reason}}",
       "unknownHelpTopic": "未知帮助主题 \"{{topic}}\""
-    }
+    },
+    "shimsRescanned": "shim 已重扫：+{{added}} -{{removed}}",
+    "doctorShimsRepaired": "shim 已与激活版本的 bin 目录对齐"
   },
   "errors": {
     "app-not-initialized": "应用尚未完全初始化，请重启应用后重试",
