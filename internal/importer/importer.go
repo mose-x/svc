@@ -34,13 +34,23 @@ func New(cfg *config.Config, registry *sdk.Registry, pathMgr pathmgr.PathManager
 	return &Service{cfg: cfg, registry: registry, pathMgr: pathMgr, shimMgr: shimMgr, rt: rt}
 }
 
+// archiveDialogPattern lists the extractable archive extensions as
+// single-extension globs ONLY. macOS converts each "*.<ext>" segment into a
+// UTType; a compound extension like "tar.gz" resolves to nil, and Wails then
+// raises NSInvalidArgumentException (addObject:nil) the moment the dialog
+// opens -- the app quits instantly. "*.gz" still matches foo.tar.gz and
+// "*.xz" matches foo.tar.xz, so every format the extractor supports stays
+// selectable. There is deliberately no "All Files" entry: "*.*" degrades to
+// a dynamic UTType on macOS (an unusable filter), and the importer cannot
+// extract arbitrary files anyway. dialog_filter_test.go pins both rules.
+const archiveDialogPattern = "*.zip;*.gz;*.tgz;*.xz;*.7z"
+
 func (s *Service) SelectLocalFile() (string, error) {
 	if s.rt == nil {
 		return "", apperr.New(apperr.AppNotInitialized, nil)
 	}
 	return s.rt.OpenFileDialog("Select Archive File", []wailsrt.FileFilter{
-		{DisplayName: "Archive", Pattern: "*.zip;*.tar.gz;*.tgz;*.tar.xz;*.7z"},
-		{DisplayName: "All Files", Pattern: "*.*"},
+		{DisplayName: "Archive", Pattern: archiveDialogPattern},
 	})
 }
 
