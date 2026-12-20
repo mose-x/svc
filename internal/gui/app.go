@@ -72,6 +72,7 @@ type App struct {
 	importerSvc  *importer.Service
 	appInfo      update.AppInfo
 	watchCancel  context.CancelFunc
+	screenCancel context.CancelFunc
 }
 
 // runtimeAdapter implements wailsrt.Runtime on top of the Wails runtime so
@@ -164,6 +165,11 @@ func (a *App) Startup(ctx context.Context) {
 	// Needs a dialog, so it never moves into appcore.
 	migrate.MaybeShowLegacyMigrationPrompt(ctx, rt)
 
+	// Fit the window to the real screen now that it is queryable, and keep it
+	// inside a shrinking desktop (windowsize.go).
+	ApplyScreenFit(ctx)
+	a.screenCancel = startScreenWatcher(ctx)
+
 	// Cross-process invalidation: refetch the open views when a CLI command
 	// changes the shared on-disk state (see watch.go).
 	a.watchCancel = startStateWatcher(context.Background(), rt, a.home.Cfg.HomeDir(), a.home.Cfg.SvcDir(), func() {
@@ -177,6 +183,9 @@ func (a *App) Shutdown(ctx context.Context) {
 	logger.Info("Application shutting down...")
 	if a.watchCancel != nil {
 		a.watchCancel()
+	}
+	if a.screenCancel != nil {
+		a.screenCancel()
 	}
 	if a.installerSvc != nil {
 		a.installerSvc.CancelAll()

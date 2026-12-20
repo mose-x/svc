@@ -29,6 +29,7 @@ A cross-platform desktop application for unified management of multiple SDK vers
 - **Shell RC Editing**: Auto-edits `.bashrc`/`.zshrc`/`.profile`/PowerShell profile to make shims take effect
 
 ### System Settings
+- **Window**: opens at a size that fits the desktop (1000x700 default, clamped to 80% of the screen, never below 900x600), stays resizable, and pulls itself back inside a shrinking desktop.
 - **Theme**: Dark / Light / Follow System, with synchronized window title bar on Windows and macOS. On Linux the title bar is drawn by the window manager from the system theme (server-side decorations); the app interior and dialogs follow the app theme
 - **i18n**: Chinese / English
 - **Proxy**: System proxy or custom proxy support, with connection testing (Baidu / Google)
