@@ -50,6 +50,14 @@ func main() {
 		return
 	}
 
+	// An argv0 that names no registered shim command must never fall through
+	// to the svc CLI: `ruff --version` printing svc's version with exit 0 is a
+	// silent fake success (shim gap report P4). Refuse before dispatch.
+	if name, ok := shim.UnregisteredShimCommand(); ok {
+		fmt.Fprintln(os.Stderr, cli.ShimUnknownCommandMessage(cliCatalogs(), name, readSettingsLang()))
+		os.Exit(1)
+	}
+
 	// 2. Everything else is decided by cli.Dispatch: the four commands that
 	//    predate the CLI keep their original code path and their original
 	//    output, the command tree gets the rest, and no arguments at all still

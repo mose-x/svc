@@ -259,3 +259,26 @@ func TestRunInitCLIReadsSettingsFromTheHomeDir(t *testing.T) {
 		t.Errorf("config.NewSettingsManager(%s); settings.json is read from the home dir, not the install path", got)
 	}
 }
+
+// TestMainRefusesUnregisteredShimNames pins the P4 red line at the source:
+// main must consult shim.UnregisteredShimCommand BEFORE cli.Dispatch and
+// render the refusal through the catalog, so an unregistered argv0 can never
+// fall through to the svc CLI and fake a --version success.
+func TestMainRefusesUnregisteredShimNames(t *testing.T) {
+	fset, file := parseMain(t)
+	main := funcDecl(t, file, "main")
+	refuse := callNamed(main, "shim.UnregisteredShimCommand")
+	if refuse == nil {
+		t.Fatal("main no longer checks shim.UnregisteredShimCommand; unregistered argv0 falls through to the CLI")
+	}
+	dispatch := callNamed(main, "cli.Dispatch")
+	if dispatch == nil {
+		t.Fatal("main no longer calls cli.Dispatch")
+	}
+	if fset.Position(refuse.Pos()).Line >= fset.Position(dispatch.Pos()).Line {
+		t.Error("the unregistered-shim refusal must run before cli.Dispatch")
+	}
+	if callNamed(main, "cli.ShimUnknownCommandMessage") == nil {
+		t.Error("the refusal message is not rendered through the catalog")
+	}
+}
