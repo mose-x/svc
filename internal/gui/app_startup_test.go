@@ -1,4 +1,4 @@
-package main
+package gui
 
 import (
 	"os"
@@ -12,7 +12,7 @@ import (
 // moment assembly code creeps back into app.go, which is exactly how the two
 // shells would start to drift (risk R1 in note/cli-design.md).
 
-// readAppGo returns app.go as text. The guards below are deliberately textual:
+// readAppGo returns app.go (this package's facade) as text. The guards below are deliberately textual:
 // they check what the source says, not what a run happens to do.
 func readAppGo(t *testing.T) string {
 	t.Helper()
@@ -103,7 +103,7 @@ func TestNewAppBuildsItsHomeThroughAppcore(t *testing.T) {
 }
 
 func TestStartupDelegatesAssemblyToAppcore(t *testing.T) {
-	body := stripLineComments(funcBody(t, readAppGo(t), "func (a *App) startup("))
+	body := stripLineComments(funcBody(t, readAppGo(t), "func (a *App) Startup("))
 
 	if !strings.Contains(body, "a.home.Bootstrap(") {
 		t.Error("startup no longer calls a.home.Bootstrap")

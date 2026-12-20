@@ -994,16 +994,16 @@ func TestBootstrapRoutesUpdateEventsToStderr(t *testing.T) {
 }
 
 // TestApplyOptionsIsTheOnlyDifferenceBetweenTheShells is the source-level half of
-// the red line: app.go must keep asking for a relaunch, because the window Quit
+// the red line: internal/gui/app.go must keep asking for a relaunch, because the window Quit
 // closed has to come back.
 func TestApplyOptionsIsTheOnlyDifferenceBetweenTheShells(t *testing.T) {
-	source := string(repoFile(t, "app.go"))
+	source := string(repoFile(t, "internal/gui/app.go"))
 	for _, call := range []string{
 		"a.updater.ApplyUpdate(update.ApplyOptions{Relaunch: true})",
 		"a.updater.RollbackUpdate(update.ApplyOptions{Relaunch: true})",
 	} {
 		if !strings.Contains(source, call) {
-			t.Errorf("app.go no longer calls %s; the window would close and never come back after a swap", call)
+			t.Errorf("internal/gui/app.go no longer calls %s; the window would close and never come back after a swap", call)
 		}
 	}
 	// And the two error codes the CLI promises in its help stay mapped.

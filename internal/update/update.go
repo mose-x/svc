@@ -171,7 +171,7 @@ func removeString(list []string, s string) []string {
 
 // ParseAppInfo decodes about.json content into AppInfo, falling back to safe
 // defaults when the payload is missing or corrupt (dev builds without the
-// embed, hand-edited files). Pure so main.go and app.go can share it.
+// embed, hand-edited files). Pure so main.go and internal/gui can share it.
 func ParseAppInfo(data []byte) AppInfo {
 	var info AppInfo
 	if err := json.Unmarshal(data, &info); err != nil {

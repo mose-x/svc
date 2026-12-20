@@ -1,8 +1,9 @@
-package main
+package gui
 
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -31,7 +32,8 @@ import (
 
 func readRepoFile(t *testing.T, path string) string {
 	t.Helper()
-	raw, err := os.ReadFile(path)
+	// Paths in this guard are repo-root relative; the test runs from internal/gui.
+	raw, err := os.ReadFile(filepath.Join("..", "..", path))
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}
