@@ -81,6 +81,14 @@ func (c *Config) init() error {
 	return c.load()
 }
 
+// Reload re-reads config.json from disk. The GUI process caches config in
+// memory; when another process (the CLI) changes it, the state watcher calls
+// Reload before telling the frontend to refetch, so bindings answer from the
+// current on-disk state instead of a stale snapshot.
+func (c *Config) Reload() error {
+	return c.load()
+}
+
 func (c *Config) load() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
