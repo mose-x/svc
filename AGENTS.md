@@ -63,6 +63,7 @@ The root package holds **only** `main.go` (entry wiring), `i18n_embed.go` (go:em
 - `internal/cli/i18n` — reads the GUI's own catalogs. The root package embeds `frontend/src/i18n/{zh,en}.json` (`i18n_embed.go`) and passes the bytes in, because only the root package can see `frontend/`.
 - `internal/appcore` — the service bootstrap both shells share. A CLI command never constructs a service itself.
 - `internal/gui` — the Wails binding facade (`App`). Thin delegates only; assembly stays in `appcore`. Exported methods are part of the frontend binding surface (`frontend/wailsjs/go/gui/App.*`).
+- Windows CLI entry: the app binary is GUI-subsystem (`-H windowsgui`), so cmd.exe neither waits for it nor shows its interactive output. `shimmanager.EnsureSetup` installs `~/.svc/shims/svc.exe` — a hardlink to the console-subsystem base shim — which forwards argv to the app binary (`shim.Run`'s svc-forward branch), relays stdio and exits with the child's code. Discovery key: `appPath` in settings.json, recorded by `SettingsManager.RecordAppPath` at `LevelWrite` and `svc init`. Desktop shortcuts keep pointing at the GUI-subsystem exe — a console exe must never be the desktop entry point (it would flash a console window).
 
 ### Contracts a new command must keep
 

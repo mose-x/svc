@@ -332,6 +332,19 @@ func TestBootstrapWriteLevelRunsSetup(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(cfg.SvcDir(), "env.sh.fish")); err != nil && !os.IsNotExist(err) {
 		t.Errorf("unexpected stat error for env.sh.fish: %v", err)
 	}
+	// LevelWrite records the app binary path for the Windows console shim's
+	// forwarding (settings.json appPath).
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantExe, err := filepath.EvalSymlinks(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := h.Settings.Get().AppPath; got != wantExe {
+		t.Errorf("LevelWrite AppPath = %q, want the running executable %q", got, wantExe)
+	}
 	if _, err := os.Stat(leftover); !os.IsNotExist(err) {
 		t.Errorf("LevelWrite left %s behind (stat err=%v); the tmp cleanup must empty it", leftover, err)
 	}

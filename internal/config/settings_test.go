@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -63,5 +64,60 @@ func TestSettingsLoad_MissingFile(t *testing.T) {
 	got := sm.Get()
 	if got.Theme != "system" || got.Language != "zh" || got.DownloadThreads != 4 {
 		t.Errorf("expected defaults, got %+v", got)
+	}
+}
+
+// TestRecordAppPathWritesTheExecutablePath pins the Windows console shim's
+// discovery contract: settings.json records the real (symlink-resolved) path
+// of the running binary, and a second call is a no-op.
+func TestRecordAppPathWritesTheExecutablePath(t *testing.T) {
+	home := t.TempDir()
+	sm := NewSettingsManager(home)
+	if err := sm.RecordAppPath(); err != nil {
+		t.Fatalf("RecordAppPath: %v", err)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := filepath.EvalSymlinks(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sm.Get().AppPath; got != want {
+		t.Errorf("AppPath = %q, want the running executable %q", got, want)
+	}
+	data, err := os.ReadFile(filepath.Join(home, ".svc", "settings.json"))
+	if err != nil {
+		t.Fatalf("settings.json not written: %v", err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["appPath"] != want {
+		t.Errorf("persisted appPath = %v, want %q", doc["appPath"], want)
+	}
+	if err := sm.RecordAppPath(); err != nil {
+		t.Errorf("second RecordAppPath: %v", err)
+	}
+}
+
+// TestRecordAppPathPreservesOtherSettings guards the read-modify-write: the
+// shim's discovery path must not clobber theme/language/proxy etc.
+func TestRecordAppPathPreservesOtherSettings(t *testing.T) {
+	sm := NewSettingsManager(t.TempDir())
+	if err := sm.Update(AppSettings{Theme: "dark", Language: "en", AppPath: "/old/location"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := sm.RecordAppPath(); err != nil {
+		t.Fatal(err)
+	}
+	s := sm.Get()
+	if s.Theme != "dark" || s.Language != "en" {
+		t.Errorf("RecordAppPath clobbered settings: theme=%q language=%q", s.Theme, s.Language)
+	}
+	if s.AppPath == "/old/location" || s.AppPath == "" {
+		t.Errorf("AppPath = %q, want the running executable", s.AppPath)
 	}
 }

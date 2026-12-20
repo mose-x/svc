@@ -29,6 +29,7 @@ type svcConfig struct {
 // settings is the settings.json structure (partial)
 type settings struct {
 	InstallPath string `json:"installPath"`
+	AppPath     string `json:"appPath"`
 }
 
 // envVarDenylist lists env-var keys that MUST NOT be set from shims.json
@@ -108,6 +109,20 @@ func Run() {
 		os.Exit(1)
 	}
 
+	// `svc` itself: the console shim hardlink shimmanager installs on Windows.
+	// Forward the whole invocation to the app binary (same argv, relayed
+	// stdio, child's exit code) instead of looking it up in shims.json -- svc
+	// is not an SDK command. execBinary never returns.
+	if isSvcForward(inv.Command, runtime.GOOS) {
+		appPath, err := resolveAppBinary()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "shim: %v\n", err)
+			os.Exit(1)
+		}
+		execBinary(appPath, inv.Args)
+		return
+	}
+
 	shimCfg, err := loadShimConfig(svcHome)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "shim: cannot load shim config: %v\n", err)
@@ -170,6 +185,56 @@ func Run() {
 	}
 
 	execBinary(realBinary, inv.Args)
+}
+
+// isSvcForward reports whether the shim was invoked as the svc CLI itself
+// (the svc.exe hardlink, or the legacy app name) rather than an SDK command.
+// Windows names are case-insensitive. Pure for testability.
+func isSvcForward(command, goos string) bool {
+	if goos == "windows" {
+		command = strings.ToLower(command)
+	}
+	return command == "svc" || command == "sdkversioncontrol"
+}
+
+// resolveAppBinary locates the app binary the svc console shim forwards to.
+// settings.json (fixed <home>/.svc location, like resolveSvcHome) records it
+// on every GUI launch and `svc init`; the NSIS default install dir is the
+// fallback for installs where neither has run yet.
+func resolveAppBinary() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	var s settings
+	if data, err := os.ReadFile(filepath.Join(home, ".svc", "settings.json")); err == nil {
+		if err := json.Unmarshal(data, &s); err != nil {
+			fmt.Fprintf(os.Stderr, "svc shim: settings.json parse error: %v\n", err)
+		}
+	}
+	for _, c := range appBinaryCandidates(s.AppPath, runtime.GOOS, os.Getenv) {
+		if info, err := os.Stat(c); err == nil && !info.IsDir() {
+			return c, nil
+		}
+	}
+	return "", fmt.Errorf("cannot locate the SVC app binary; launch the app once or run 'svc init' so it records its path")
+}
+
+// appBinaryCandidates lists where the app binary may live, in trust order:
+// the recorded path first, then the NSIS default ($ProgramFiles\SVC\svc.exe).
+// Backslashes are built literally (not filepath.Join) so the list is identical
+// on every host OS. Pure for testability.
+func appBinaryCandidates(appPath, goos string, getenv func(string) string) []string {
+	var out []string
+	if appPath != "" {
+		out = append(out, appPath)
+	}
+	if goos == "windows" {
+		if pf := getenv("ProgramFiles"); pf != "" {
+			out = append(out, pf+`\SVC\svc.exe`)
+		}
+	}
+	return out
 }
 
 // lookupCommand looks up name in m. On Windows command names are

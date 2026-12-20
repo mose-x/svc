@@ -47,7 +47,30 @@ func (m *Manager) EnsureSetup() error {
 	// inside rebuildCommandShims, which is skipped when needUpdate=false).
 	m.ensurePython3Shim()
 
+	// `svc` itself gets a console-subsystem shim on Windows so typing svc in
+	// a terminal works like any real CLI tool (see ensureSvcShimLink).
+	m.ensureSvcShimLink()
+
 	return m.ensurePathEntry()
+}
+
+// ensureSvcShimLink installs ~/.svc/shims/svc.exe on Windows as a hardlink to
+// the console-subsystem base shim. The app binary is GUI-subsystem (-H
+// windowsgui): launched interactively it prints nothing and cmd.exe does not
+// wait for it, so `svc` in a terminal looked broken (no output, stale
+// %ERRORLEVEL%). The console shim forwards argv to the app binary, relays
+// stdio and exits with the child's code -- cmd.exe waits for the shim, so the
+// prompt and exit code behave like node.exe/go.exe. Rebuilt on every
+// EnsureSetup so the link always targets the current svc-shim.exe inode.
+// No-op on Unix: there the terminal execs the app binary directly (macOS via
+// the ~/.local/bin symlink, Linux via the package's /usr/bin/svc).
+func (m *Manager) ensureSvcShimLink() {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	if err := m.createShimFor("svc", ".exe"); err != nil {
+		logger.Warn("Failed to create svc CLI shim: %v", err)
+	}
 }
 
 // ensurePython3Shim registers the python3 -> python command alias in

@@ -123,6 +123,9 @@ func runInitCLI() {
 		fmt.Fprintf(os.Stderr, "Setup failed: %v\n", err)
 		os.Exit(1)
 	}
+	if err := sm.RecordAppPath(); err != nil {
+		fmt.Fprintf(os.Stderr, "Warning: could not record app path: %v\n", err)
+	}
 
 	fmt.Println("SVC shims setup complete.")
 	fmt.Printf("  SVC home:  %s\n", cfg.SvcDir())
