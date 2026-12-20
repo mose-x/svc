@@ -421,7 +421,7 @@ xattr -dr com.apple.quarantine /Applications/svc.app
 
 Homebrew 的 cask 下载同样会打上这个属性，所以 Apple Silicon 上的 cask 安装也以同一条命令收尾。
 
-`scripts/run-first-installed-local-mac.sh` 会按自己运行的架构选对组合。严格 MDM 纳管的 Mac 会直接拒绝 ad-hoc 签名并在 exec 时杀掉进程，两种组合都不成立：那种机器只能用 Developer ID 签名 + 公证的构建，或让管理者在 MDM 里加白名单。
+`scripts/run-first-installed-local-mac.sh` 会按自己运行的架构选对组合。严格 MDM 纳管的 Mac 会直接拒绝 ad-hoc 签名并在 exec 时杀掉进程，两种组合都不成立：那种机器只能用 Developer ID 签名 + 公证的构建，或让管理者在 MDM 里加白名单。有 sudo 权限的纳管机器改用 `scripts/run-first-installed-local-mac-mdm.sh`；完整决策矩阵、给 IT 的白名单信息和本地打包流程见 [docs/mdm-install.md](docs/mdm-install.md)。
 
 ### Homebrew（macOS）
 
@@ -431,7 +431,7 @@ brew tap mose-x/tap
 brew install --cask mose-x/tap/svc
 ```
 
-安装的是最新 release 的 `.dmg`，会放进 `/Applications`，同时把命令行挂到 PATH 上：`/usr/local/bin/svc` 指向 `/Applications/svc.app/Contents/MacOS/svc`，和窗口启动的是同一个二进制。因此在 macOS 上[命令行](#命令行)一节不需要任何额外配置，`brew uninstall` 也会把这个链接一并撤掉。cask 位于 [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap)，那边的定时任务每天按已发布的 release 资源重写版本号并重算全部 `sha256`。Homebrew 只是可选路径：直接用[安装](#安装)一节的下载链接即可，不需要下面这些。
+安装的是最新 release 的 `.dmg`，会放进 `/Applications`，同时通过 Homebrew 自己的前缀（Intel 是 `/usr/local/bin/svc`，Apple Silicon 是 `/opt/homebrew/bin/svc`）把命令行挂到 PATH 上，指向 `/Applications/svc.app/Contents/MacOS/svc`，和窗口启动的是同一个二进制。与 Homebrew 无关，应用每次启动还会自愈一个用户级 CLI 链接 `~/.local/bin/svc`，并通过 `~/.svc.rc` 把 `~/.local/bin` 加进 PATH——全程不需要 root；这是所有安装方式的标准 CLI 位置。因此在 macOS 上[命令行](#命令行)一节不需要任何额外配置，`brew uninstall` 也会把这个链接一并撤掉。cask 位于 [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap)，那边的定时任务每天按已发布的 release 资源重写版本号并重算全部 `sha256`。Homebrew 只是可选路径：直接用[安装](#安装)一节的下载链接即可，不需要下面这些。
 
 Intel 上应用没有签名，下载来的文件还带着隔离属性，所以 Gatekeeper 会在它输出任何内容之前就把这个二进制杀掉：`svc list` 以 `137` 退出且毫无提示。在访达里放行一次（`/Applications` 中右键 `svc` → 打开 → 在弹窗里再点打开），此后窗口和终端命令都能正常用。Apple Silicon 上根本不会出现这个放行入口 —— arm64 产物必须带签名，而「已签名 + 带隔离」会被判成「已损坏」，所以要改成清隔离属性，见 [Apple Silicon](#apple-silicon)。这个先后顺序写在 `brew info --cask mose-x/tap/svc` 的注意事项里，其余几条也一样：卸载后会保留 `~/.svc` 以及 shell 配置里的 `source ~/.svc.rc` 这一行。
 
