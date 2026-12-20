@@ -46,7 +46,7 @@ A cross-platform desktop application for unified management of multiple SDK vers
 - **Asset Naming**: `svc-{version}-{os}-{arch}.{ext}` (amd64 → x64), with a standalone `sha256sums.txt` shipped per release
 
 ### Command-Line Interface (since v3.0.0)
-- **One Binary, Two Shells**: `svc` with no arguments opens the window, `svc <command>` runs a command — both call the same services over the same files
+- **One Binary, Two Shells**: the desktop entry opens the window, `svc <command>` runs a command (bare `svc` prints help) — both call the same services over the same files
 - **Full Coverage**: every operation the window offers has a command, from `svc install` to `svc self update`
 - **Scriptable**: `--json` puts one machine-readable document on stdout and moves progress to stderr, so `| jq` and `$( )` both work
 - **No Surprises**: no command opens a window or a file dialog, and none of them relaunches the app
@@ -76,7 +76,7 @@ See [Command Line](#command-line) for the full reference.
 
 ## Command Line
 
-`svc` is one binary with two shells. Run it with no arguments and it launches the graphical application; run it with a command and it behaves like a CLI and exits. Both shells call the same services over the same files, so a version installed from a terminal shows up in the window, and the version the window activated is what `svc current` reports. The command tree arrived in v3.0.0: an older build knows only `init`, `setup`, `version` and `help`, and opens the window for anything else.
+`svc` is one binary with two shells. The graphical application starts from its desktop entry (Start menu, Applications or the app launcher); in a terminal, bare `svc` prints help and `svc <command>` behaves like a CLI and exits. Both shells call the same services over the same files, so a version installed from a terminal shows up in the window, and the version the window activated is what `svc current` reports. The command tree arrived in v3.0.0: an older build knows only `init`, `setup`, `version` and `help`, and opens the window for anything else.
 
 ```bash
 svc list                          # every SDK and its local state
@@ -103,7 +103,7 @@ These predate the CLI and keep the behaviour they have always had. `svc version`
 
 | Invocation | Behaviour |
 |---|---|
-| `svc` | Launch the GUI |
+| `svc` | Print help, exit 0 (the GUI starts from its desktop entry) |
 | `svc init`, `svc setup` | One-time shim setup: creates `~/.svc/shims` and adds the `.svc.rc` source line |
 | `svc version`, `svc -v`, `svc --version` | Print the single version line |
 | `svc help`, `svc -h`, `svc --help` | Print the command tree |
