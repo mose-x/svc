@@ -81,6 +81,9 @@ trap '[ -n "$VERSION" ] && git checkout about.json wails.json 2>/dev/null' EXIT
 WAILS_FLAGS=""
 [ "${SVC_SKIP_BINDINGS:-0}" = "1" ] && WAILS_FLAGS="-skipbindings"
 wails build $WAILS_FLAGS -platform "darwin/$ARCH" -o svc
+# wails writes the binary 0700; a bundle binary must be executable by
+# every user on the machine, not just the one who installed it.
+chmod 0755 "$APP/Contents/MacOS/svc"
 
 # amd64 only: strip the ad-hoc signature Wails/Go applies to the .app, so a
 # quarantined install still offers the right-click -> Open bypass instead of

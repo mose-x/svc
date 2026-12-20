@@ -233,3 +233,25 @@ func TestDesktopEntryMatchesTheRunningWindow(t *testing.T) {
 		t.Error("main.go no longer sets Linux ProgramName to SVC; it must agree with StartupWMClass")
 	}
 }
+
+// TestLinuxBinaryIsWorldExecutable pins the packaging mode fix: wails writes
+// its output 0700 and fpm preserves source modes, so the script must chmod
+// the asset 0755 or /usr/bin/svc ends up root-only and the CLI (and desktop
+// entry) is dead for every ordinary user.
+func TestLinuxBinaryIsWorldExecutable(t *testing.T) {
+	root := findRepoRoot(t)
+	data, err := os.ReadFile(filepath.Join(root, "scripts", "build-linux.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `chmod 0755 "build/bin/${ASSET_NAME}"`) {
+		t.Error("build-linux.sh does not chmod the asset 0755; fpm would package a root-only /usr/bin/svc")
+	}
+	mac, err := os.ReadFile(filepath.Join(root, "scripts", "build-macos.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(mac), `chmod 0755 "$APP/Contents/MacOS/svc"`) {
+		t.Error("build-macos.sh does not chmod the bundle binary 0755")
+	}
+}
