@@ -89,7 +89,9 @@ func (m *Manager) ensureCliLink() {
 	os.Remove(link)
 	if err := os.Symlink(exe, link); err != nil {
 		logger.Warn("Cannot create the svc CLI link %s: %v", link, err)
+		return
 	}
+	logger.Info("svc CLI link ready: %s -> %s", link, exe)
 }
 
 // ensureSvcShimLink installs ~/.svc/shims/svc.exe on Windows as a hardlink to

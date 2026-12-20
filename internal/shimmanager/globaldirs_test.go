@@ -11,7 +11,7 @@ import (
 )
 
 func TestGlobalToolDirsPerSdk(t *testing.T) {
-	for _, sdkType := range []string{"golang", "rust", "dotnet", "dart", "flutter", "php"} {
+	for _, sdkType := range []string{"go", "rust", "dotnet", "dart", "flutter", "php"} {
 		dirs := globalToolDirs(sdkType)
 		if len(dirs) == 0 {
 			t.Errorf("%s has no global tool dirs", sdkType)
@@ -59,10 +59,10 @@ func TestRcCarriesGlobalToolDirsOfActiveSdks(t *testing.T) {
 	m := New(cfg)
 	versionDir := t.TempDir()
 	writeExec(t, filepath.Join(versionDir, "go", "bin"), "go")
-	if err := m.ConfigureSdk("golang", versionDir, []string{"go/bin"}, nil); err != nil {
+	if err := m.ConfigureSdk("go", versionDir, []string{"go/bin"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.cfg.SetActiveVersion("golang", "1.22.0"); err != nil {
+	if err := m.cfg.SetActiveVersion("go", "1.22.0"); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.updateRcFile(); err != nil {
@@ -85,7 +85,7 @@ func TestRcCarriesGlobalToolDirsOfActiveSdks(t *testing.T) {
 	}
 
 	// Deactivate: regeneration drops the line again.
-	if err := m.cfg.ClearActiveVersion("golang"); err != nil {
+	if err := m.cfg.ClearActiveVersion("go"); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.updateRcFile(); err != nil {

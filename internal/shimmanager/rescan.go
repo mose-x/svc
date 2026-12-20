@@ -176,6 +176,10 @@ func (m *Manager) RescanSdk(sdkType, versionDir string, binDirs []string) ([]str
 		lastRescan.Lock()
 		lastRescan.bySdk[sdkType] = shimDiff{add: added, remove: removed}
 		lastRescan.Unlock()
+		// One detailed trail for every rescue path (startup, doctor, switch,
+		// pkg): names, not just counts, so an operator can see exactly which
+		// commands appeared or went stale.
+		logger.Info("Shim rescan for %s: added %v, removed %v", sdkType, added, removed)
 		return nil
 	})
 	return added, removed, err
