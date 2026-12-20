@@ -346,3 +346,22 @@ func TestAndroidFetcher_SkipsPrereleaseCmdlineTools(t *testing.T) {
 		t.Errorf("expected the stable archive, got %q", versions[0].FileName)
 	}
 }
+
+// TestAndroidBinDirsCoverPostSdkManagerInstalls pins the binDirs completion:
+// sdkmanager installs platform-tools and emulator after the install-time
+// snapshot, and the shim rescan can only see directories listed here.
+func TestAndroidBinDirsCoverPostSdkManagerInstalls(t *testing.T) {
+	f := &AndroidFetcher{}
+	dirs := f.GetBinDirs()
+	for _, want := range []string{"cmdline-tools/bin", "platform-tools", "emulator"} {
+		found := false
+		for _, d := range dirs {
+			if d == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("GetBinDirs() = %v, missing %q", dirs, want)
+		}
+	}
+}

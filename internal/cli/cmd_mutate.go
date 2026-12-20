@@ -2,6 +2,7 @@ package cli
 
 import (
 	"slices"
+	"strconv"
 
 	"github.com/spf13/cobra"
 
@@ -332,10 +333,28 @@ func (r *runner) newSwitchCommand() *cobra.Command {
 			}
 			if version == status.CurrentVersion {
 				result.Warning = warningAlreadyActive
-				return r.reportMutation(MutationReport{
+				// Same-version switch is the intuitive rescue after pip/npm
+				// installed tools into the active version: reconcile the shims
+				// instead of being a pure no-op (shim gap report P2).
+				var added, removed []string
+				if err := r.withOpLock(core, func() error {
+					var err error
+					added, removed, err = core.Installer.RescanShims(string(kind))
+					return err
+				}); err != nil {
+					return err
+				}
+				report := MutationReport{
 					Result:  result,
 					Warning: r.printer.T("cli.alreadyActive", map[string]string{"version": version}),
-				})
+				}
+				if len(added) > 0 || len(removed) > 0 {
+					report.Hint = r.printer.T("cli.shimsRescanned", map[string]string{
+						"added":   strconv.Itoa(len(added)),
+						"removed": strconv.Itoa(len(removed)),
+					})
+				}
+				return r.reportMutation(report)
 			}
 
 			if err := r.confirmMutation(

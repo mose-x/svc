@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"runtime"
 	"strconv"
@@ -212,19 +213,49 @@ func (r *runner) checkActiveVersions(core *appcore.Core) DoctorCheck {
 func (r *runner) checkShimsConfig(core *appcore.Core) DoctorCheck {
 	check := DoctorCheck{Name: checkShimsConfig, Status: doctorOK}
 	configured := core.Home.ShimMgr.GetShimConfig().SdkTypes
-	var missing []string
+	var missing, repaired, failed []string
 	for _, fetcher := range core.Registry.All() {
 		sdkType := string(fetcher.Type())
-		if core.Home.Cfg.GetActiveVersion(sdkType) == "" {
+		version := core.Home.Cfg.GetActiveVersion(sdkType)
+		if version == "" {
 			continue
 		}
-		if _, ok := configured[sdkType]; !ok {
+		entry, ok := configured[sdkType]
+		if !ok {
 			missing = append(missing, sdkType)
+			continue
+		}
+		versionDir := core.Home.Cfg.SdkVersionDir(sdkType, version)
+		if _, err := os.Stat(versionDir); err != nil {
+			continue // the active-versions check owns a missing directory
+		}
+		// Three-way reconcile (bin dirs vs mapping vs shim files), repairing
+		// what it finds: post-install tools gain shims, stale entries lose
+		// theirs. This is the remedy the shim gap report asked doctor for.
+		added, removed, err := core.Home.ShimMgr.RescanSdk(sdkType, versionDir, entry.BinDirs)
+		if err != nil {
+			failed = append(failed, sdkType)
+			continue
+		}
+		// The write-level startup heal usually ran first; fold its recorded
+		// changes in so doctor reports what was repaired, not just leftovers.
+		startAdded, startRemoved := core.Home.ShimMgr.LastRescanChanges(sdkType)
+		totalAdd := len(added) + len(startAdded)
+		totalRemove := len(removed) + len(startRemoved)
+		if totalAdd > 0 || totalRemove > 0 {
+			repaired = append(repaired, fmt.Sprintf("%s +%d -%d", sdkType, totalAdd, totalRemove))
 		}
 	}
-	if len(missing) > 0 {
+	switch {
+	case len(missing) > 0:
 		check.Status = doctorBroken
 		check.Detail = strings.Join(missing, ", ") + ": " + r.printer.T("cli.doctorRunSwitch", nil)
+	case len(failed) > 0:
+		check.Status = doctorBroken
+		check.Detail = strings.Join(failed, ", ")
+	case len(repaired) > 0:
+		check.Status = doctorRepaired
+		check.Detail = r.printer.T("cli.doctorShimsRepaired", nil) + ": " + strings.Join(repaired, ", ")
 	}
 	return check
 }

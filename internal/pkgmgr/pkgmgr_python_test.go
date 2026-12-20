@@ -52,7 +52,7 @@ func newPythonTestService(t *testing.T, pythonVersion string) (*Service, string)
 		t.Fatalf("MkdirAll binDir: %v", err)
 	}
 	t.Setenv("PATH", binDir)
-	return New(cfg, registry), binDir
+	return New(cfg, registry, nil), binDir
 }
 
 // fakePythonRecording writes a python that answers every call and records the
