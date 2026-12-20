@@ -133,6 +133,7 @@ try {
             }
             $s = $ws.CreateShortcut($lnk.FullName)
             $s.TargetPath = $newExe
+            $s.Arguments = '--gui'
             $s.IconLocation = "$icon, 0"
             $s.Save()
             Rename-Item -LiteralPath $lnk.FullName -NewName 'svc.lnk' -Force -ErrorAction SilentlyContinue

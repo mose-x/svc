@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -471,5 +472,20 @@ func TestUpgradeLegacySourceLine(t *testing.T) {
 	upgradeLegacySourceLine(filepath.Join(dir, "missing"), legacy, quoted)
 	if _, err := os.Stat(filepath.Join(dir, "missing")); !os.IsNotExist(err) {
 		t.Errorf("missing file was created")
+	}
+}
+
+// TestGenerateRcContent_PathByOS pins the PATH line: macOS adds ~/.local/bin
+// (the svc CLI symlink lives there, ensureCliLink), other Unixes keep the
+// shims-only line (Linux packages install /usr/bin/svc themselves).
+func TestGenerateRcContent_PathByOS(t *testing.T) {
+	m := newTestManager(t)
+	content := m.generateRcContent(nil)
+	if runtime.GOOS == "darwin" {
+		if !strings.Contains(content, `export PATH="$SVC_HOME/shims:$HOME/.local/bin:$PATH"`) {
+			t.Errorf("darwin rc must add ~/.local/bin to PATH:\n%s", content)
+		}
+	} else if !strings.Contains(content, `export PATH="$SVC_HOME/shims:$PATH"`) {
+		t.Errorf("%s rc must keep the shims-only PATH line:\n%s", runtime.GOOS, content)
 	}
 }

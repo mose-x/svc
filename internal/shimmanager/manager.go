@@ -51,7 +51,45 @@ func (m *Manager) EnsureSetup() error {
 	// a terminal works like any real CLI tool (see ensureSvcShimLink).
 	m.ensureSvcShimLink()
 
+	// macOS: the DMG installs only the .app; the CLI comes from a
+	// ~/.local/bin/svc symlink to the running binary (no root needed).
+	m.ensureCliLink()
+
 	return m.ensurePathEntry()
+}
+
+// ensureCliLink installs ~/.local/bin/svc on macOS as a symlink to the running
+// app binary, so `svc` works in a terminal without root and without waiting
+// for a Homebrew cask. The link is refreshed whenever it is missing, dangling
+// or points elsewhere, so a moved or self-updated app self-heals on the next
+// launch. ~/.local/bin is added to PATH by the .svc.rc line (rcfile_unix.go).
+// No-op elsewhere: Windows uses the console shim, Linux packages install
+// /usr/bin/svc.
+func (m *Manager) ensureCliLink() {
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		logger.Warn("Cannot resolve app binary for the CLI link: %v", err)
+		return
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	dir := filepath.Join(m.cfg.HomeDir(), ".local", "bin")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		logger.Warn("Cannot create %s: %v", dir, err)
+		return
+	}
+	link := filepath.Join(dir, "svc")
+	if target, err := os.Readlink(link); err == nil && target == exe {
+		return
+	}
+	os.Remove(link)
+	if err := os.Symlink(exe, link); err != nil {
+		logger.Warn("Cannot create the svc CLI link %s: %v", link, err)
+	}
 }
 
 // ensureSvcShimLink installs ~/.svc/shims/svc.exe on Windows as a hardlink to

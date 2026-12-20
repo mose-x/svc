@@ -52,6 +52,55 @@ func TestExecuteWithoutCatalogsFailsLoudly(t *testing.T) {
 // unknown or truncated flag. All three are exit 2 with usage on stderr and
 // nothing at all on stdout -- a half-written result stream is what the output
 // contract forbids.
+// TestBareRootPrintsHelpAndExitsZero pins the new bare-`svc` contract: no
+// arguments is a help request answered on stdout with exit 0, and it must not
+// open the SVC home (help needs no configuration). Flags without a command
+// stay a usage error -- see TestExecuteUsageFailuresNeverOpenTheHome.
+func TestBareRootPrintsHelpAndExitsZero(t *testing.T) {
+	for _, args := range [][]string{nil, {}} {
+		s := newStreams()
+		code := Execute(ExecuteInput{
+			Args:     args,
+			Catalogs: shippedCatalogs(t),
+			Stdin:    s.stdin,
+			Stdout:   s.stdout,
+			Stderr:   s.stderr,
+			OpenHome: closedHome(t),
+			Env:      &Environment{},
+		})
+		if code != ExitOK {
+			t.Fatalf("bare svc exited %d, want %d; stderr:\n%s", code, ExitOK, s.stderr)
+		}
+		if !strings.Contains(s.stdout.String(), "Usage:") {
+			t.Errorf("bare svc stdout has no help usage block:\n%s", s.stdout)
+		}
+		if s.stderr.Len() != 0 {
+			t.Errorf("bare svc wrote to stderr: %q", s.stderr)
+		}
+	}
+}
+
+// TestGuiFlagIsHiddenFromHelp keeps the desktop-entry carrier out of the
+// documented surface: it exists for shortcuts, not for users to type.
+func TestGuiFlagIsHiddenFromHelp(t *testing.T) {
+	s := newStreams()
+	code := Execute(ExecuteInput{
+		Args:     []string{"--help"},
+		Catalogs: shippedCatalogs(t),
+		Stdin:    s.stdin,
+		Stdout:   s.stdout,
+		Stderr:   s.stderr,
+		OpenHome: closedHome(t),
+		Env:      &Environment{},
+	})
+	if code != ExitOK {
+		t.Fatalf("--help exited %d: %s", code, s.stderr)
+	}
+	if strings.Contains(s.stdout.String(), "--gui") {
+		t.Error("--gui is listed in help; it must stay hidden")
+	}
+}
+
 func TestExecuteUsageFailuresNeverOpenTheHome(t *testing.T) {
 	cases := []struct {
 		name string

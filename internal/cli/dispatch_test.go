@@ -7,44 +7,76 @@ import (
 )
 
 func TestDispatch(t *testing.T) {
+	const bundle = "/Applications/svc.app/Contents/MacOS/svc"
 	cases := []struct {
-		name string
-		args []string
-		want Kind
+		name  string
+		args  []string
+		argv0 string
+		goos  string
+		want  Kind
 	}{
-		// The one behaviour of the original dispatcher that must not change.
-		{"no arguments launches the GUI", nil, KindGUI},
-		{"an empty slice launches the GUI", []string{}, KindGUI},
+		// The GUI is a desktop entry point. A macOS bundle launch (Finder,
+		// Dock, open -a) with no arguments opens the window; the same binary
+		// from a terminal prints help. Other OSes have no bundle shape.
+		{"mac bundle launch opens the GUI", nil, bundle, "darwin", KindGUI},
+		{"mac terminal launch prints help", nil, "/Users/x/.local/bin/svc", "darwin", KindCommand},
+		{"empty slice behaves like nil", []string{}, "/usr/bin/svc", "linux", KindCommand},
+		{"windows bare svc prints help", nil, `C:\Program Files\SVC\svc.exe`, "windows", KindCommand},
+		{"linux bare svc prints help", nil, "/usr/bin/svc", "linux", KindCommand},
 
-		{"init stays on the legacy path", []string{"init"}, KindLegacyInit},
-		{"setup is an alias of init", []string{"setup"}, KindLegacyInit},
-		{"init with extra arguments is still init", []string{"init", "--force"}, KindLegacyInit},
+		// --gui is the desktop-entry carrier on every OS.
+		{"--gui opens the GUI on windows", []string{"--gui"}, "svc.exe", "windows", KindGUI},
+		{"--gui opens the GUI on linux", []string{"--gui"}, "/usr/bin/svc", "linux", KindGUI},
+		{"--gui opens the GUI on mac", []string{"--gui"}, "/Users/x/.local/bin/svc", "darwin", KindGUI},
+		{"--gui with a command is an ordinary flag", []string{"--gui", "list"}, "/usr/bin/svc", "linux", KindCommand},
 
-		{"version", []string{"version"}, KindLegacyVersion},
-		{"-v", []string{"-v"}, KindLegacyVersion},
-		{"--version", []string{"--version"}, KindLegacyVersion},
-		{"version with a flag", []string{"version", "--verbose"}, KindLegacyVersion},
+		{"init stays on the legacy path", []string{"init"}, "svc", "linux", KindLegacyInit},
+		{"setup is an alias of init", []string{"setup"}, "svc", "linux", KindLegacyInit},
+		{"init with extra arguments is still init", []string{"init", "--force"}, "svc", "linux", KindLegacyInit},
+
+		{"version", []string{"version"}, "svc", "linux", KindLegacyVersion},
+		{"-v", []string{"-v"}, "svc", "linux", KindLegacyVersion},
+		{"--version", []string{"--version"}, "svc", "linux", KindLegacyVersion},
+		{"version with a flag", []string{"version", "--verbose"}, "svc", "linux", KindLegacyVersion},
 
 		// Everything else belongs to the command tree, including the three help
 		// spellings (cobra owns them now that the tree has commands to list), a
 		// global flag in first position, and a misspelling: opening a window
 		// because someone typo'd `instal` is the failure this table prevents.
-		{"help", []string{"help"}, KindCommand},
-		{"-h", []string{"-h"}, KindCommand},
-		{"--help", []string{"--help"}, KindCommand},
-		{"help for one command", []string{"help", "list"}, KindCommand},
-		{"list", []string{"list"}, KindCommand},
-		{"install with arguments", []string{"install", "nodejs", "20.11.0"}, KindCommand},
-		{"a global flag first", []string{"--json", "list"}, KindCommand},
-		{"a misspelled command", []string{"instal"}, KindCommand},
-		{"the hidden refresh carrier", []string{"__refresh", "go"}, KindCommand},
+		{"help", []string{"help"}, "svc", "linux", KindCommand},
+		{"-h", []string{"-h"}, "svc", "linux", KindCommand},
+		{"--help", []string{"--help"}, "svc", "linux", KindCommand},
+		{"help for one command", []string{"help", "list"}, "svc", "linux", KindCommand},
+		{"list", []string{"list"}, "svc", "linux", KindCommand},
+		{"install with arguments", []string{"install", "nodejs", "20.11.0"}, "svc", "linux", KindCommand},
+		{"a global flag first", []string{"--json", "list"}, "svc", "linux", KindCommand},
+		{"a misspelled command", []string{"instal"}, "svc", "linux", KindCommand},
+		{"the hidden refresh carrier", []string{"__refresh", "go"}, "svc", "linux", KindCommand},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := Dispatch(c.args); got != c.want {
-				t.Errorf("Dispatch(%q) = %v, want %v", c.args, got, c.want)
+			if got := dispatchFor(c.args, c.argv0, c.goos); got != c.want {
+				t.Errorf("dispatchFor(%q, %q, %q) = %v, want %v", c.args, c.argv0, c.goos, got, c.want)
 			}
 		})
+	}
+}
+
+func TestMacBundleHelpers(t *testing.T) {
+	bundle := "/Applications/svc.app/Contents/MacOS/svc"
+	if !IsMacBundlePath(bundle) {
+		t.Errorf("IsMacBundlePath(%q) = false", bundle)
+	}
+	for _, plain := range []string{"/usr/bin/svc", "/Users/x/.local/bin/svc", `C:\Program Files\SVC\svc.exe`, ""} {
+		if IsMacBundlePath(plain) {
+			t.Errorf("IsMacBundlePath(%q) = true, want false", plain)
+		}
+	}
+	if got := AppBundleRoot(bundle); got != "/Applications/svc.app" {
+		t.Errorf("AppBundleRoot = %q, want /Applications/svc.app", got)
+	}
+	if got := AppBundleRoot("/usr/bin/svc"); got != "" {
+		t.Errorf("AppBundleRoot(non-bundle) = %q, want empty", got)
 	}
 }
 

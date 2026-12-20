@@ -4,6 +4,9 @@ import (
 	"embed"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 
 	"svc/internal/cli"
 	"svc/internal/config"
@@ -41,7 +44,7 @@ func main() {
 	//    predate the CLI keep their original code path and their original
 	//    output, the command tree gets the rest, and no arguments at all still
 	//    launches the GUI.
-	switch cli.Dispatch(os.Args[1:]) {
+	switch cli.Dispatch(os.Args[1:], os.Args[0]) {
 	case cli.KindLegacyInit:
 		runInitCLI()
 	case cli.KindLegacyVersion:
@@ -64,6 +67,16 @@ func main() {
 // arguments, which is the one behaviour of the original dispatcher that the CLI
 // must not change.
 func runGUI() {
+	// macOS: a GUI request from outside an .app bundle (terminal `svc --gui`
+	// through the ~/.local/bin symlink) goes through LaunchServices, so the
+	// window gets the registered app name and icon instead of argv[0]'s
+	// lowercase basename. Falls through to an in-process launch if `open`
+	// fails (e.g. the bundle is not registered).
+	if runtime.GOOS == "darwin" && !cli.IsMacBundlePath(os.Args[0]) {
+		if openViaLaunchServices() == nil {
+			return
+		}
+	}
 	app := gui.NewApp(aboutJSON)
 
 	err := wails.Run(&options.App{
@@ -93,6 +106,25 @@ func runGUI() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+// openViaLaunchServices asks `open` to launch the app bundle. When the
+// running binary lives inside a bundle, that exact bundle is opened;
+// otherwise LaunchServices resolves the registered "svc" application.
+func openViaLaunchServices() error {
+	target := "svc"
+	if exe, err := os.Executable(); err == nil {
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = resolved
+		}
+		if bundle := cli.AppBundleRoot(exe); bundle != "" {
+			target = bundle
+		}
+	}
+	cmd := exec.Command("open", "-a", target)
+	cmd.Stdout = os.Stderr
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
 }
 
 // runInitCLI performs one-time shim setup from the command line.

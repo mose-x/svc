@@ -562,7 +562,7 @@ func TestReadmesDocumentTheLegacyInvocations(t *testing.T) {
 		args []string
 		want Kind
 	}{
-		{nil, KindGUI},
+		{nil, KindCommand},
 		{[]string{"init"}, KindLegacyInit},
 		{[]string{"setup"}, KindLegacyInit},
 		{[]string{"version"}, KindLegacyVersion},
@@ -572,7 +572,7 @@ func TestReadmesDocumentTheLegacyInvocations(t *testing.T) {
 	for _, readme := range cliReadmes {
 		section := sectionBetween(t, readme.file, readme.section, readme.sectionEnd)
 		for _, entry := range legacy {
-			if got := Dispatch(entry.args); got != entry.want {
+			if got := Dispatch(entry.args, ""); got != entry.want {
 				t.Fatalf("Dispatch(%q) = %s, want %s; the READMEs document a dispatch table that no longer exists",
 					strings.Join(entry.args, " "), got, entry.want)
 			}
@@ -580,7 +580,7 @@ func TestReadmesDocumentTheLegacyInvocations(t *testing.T) {
 				// `svc` on its own is documented as a table row of its own, and
 				// a bare "svc" is far too common a substring to search for.
 				if !strings.Contains(section, "| `svc` |") {
-					t.Errorf("%s: the %q chapter has no row for bare `svc` launching the GUI", readme.file, readme.section)
+					t.Errorf("%s: the %q chapter has no row for bare `svc` printing help", readme.file, readme.section)
 				}
 				continue
 			}
