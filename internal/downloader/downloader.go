@@ -2,6 +2,7 @@ package downloader
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -177,42 +178,102 @@ func (d *Downloader) Download(ctx context.Context, downloadURL, destPath string,
 	}
 
 	logger.Info("Using single-thread download")
-	return d.downloadSingle(ctx, client, downloadURL, destPath, callback)
+	return d.downloadSingleWithResume(ctx, client, downloadURL, destPath, callback)
 }
 
-// downloadSingle single-threaded download (original logic)
-func (d *Downloader) downloadSingle(ctx context.Context, client *http.Client, downloadURL, destPath string, callback ProgressCallback) (err error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", downloadURL, nil)
+// downloadSingleWithResume retries a stalled single-thread download from the
+// bytes already on disk. A stall is the one failure where retrying from zero
+// would punish the user for the network's mistake: the .part file is exactly
+// the resume point the server's Range support expects.
+func (d *Downloader) downloadSingleWithResume(ctx context.Context, client *http.Client, downloadURL, destPath string, callback ProgressCallback) error {
+	const maxAttempts = 3
+	var resumeFrom int64
+	for attempt := 1; ; attempt++ {
+		err := d.downloadSingle(ctx, client, downloadURL, destPath, callback, resumeFrom)
+		if err == nil || !errors.Is(err, errStalled) || attempt >= maxAttempts {
+			return err
+		}
+		if info, statErr := os.Stat(destPath + ".part"); statErr == nil {
+			resumeFrom = info.Size()
+		} else {
+			resumeFrom = 0
+		}
+		logger.Warn("Download stalled (attempt %d/%d), resuming from byte %d", attempt, maxAttempts, resumeFrom)
+	}
+}
+
+// tripped reports whether the watch cancelled the run.
+func (w *stallWatch) tripped() bool {
+	select {
+	case <-w.stalled:
+		return true
+	default:
+		return false
+	}
+}
+
+// downloadSingle single-threaded download. resumeFrom>0 asks the server for
+// the remaining bytes (a stall retry keeps the .part file); a server that
+// answers 200 instead of 206 restarts from zero.
+func (d *Downloader) downloadSingle(ctx context.Context, client *http.Client, downloadURL, destPath string, callback ProgressCallback, resumeFrom int64) (err error) {
+	var progress atomic.Int64
+	wctx, watch := newStallWatch(ctx, progress.Load, stallTimeout)
+	defer watch.stop()
+
+	req, err := http.NewRequestWithContext(wctx, "GET", downloadURL, nil)
 	if err != nil {
 		return fmt.Errorf("failed to create request: %w", err)
+	}
+	if resumeFrom > 0 {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", resumeFrom))
 	}
 
 	resp, err := client.Do(req)
 	if err != nil {
+		select {
+		case <-watch.stalled:
+			return fmt.Errorf("%w (no response headers): %s", errStalled, downloadURL)
+		default:
+		}
 		return fmt.Errorf("download failed: %w", err)
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
+	resuming := resumeFrom > 0 && resp.StatusCode == http.StatusPartialContent
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
 		return fmt.Errorf("download failed, HTTP status code: %d", resp.StatusCode)
 	}
 
 	// H4: Write to a .part temp file, rename on success, delete on error.
 	// Prevents partial downloads from being mistaken for complete files.
+	// A stall keeps the .part so the retry can resume from it.
 	partPath := destPath + ".part"
-	out, err := os.Create(partPath)
+	flags := os.O_CREATE | os.O_WRONLY
+	if resuming {
+		flags |= os.O_APPEND
+	} else {
+		flags |= os.O_TRUNC
+		resumeFrom = 0
+	}
+	out, err := os.OpenFile(partPath, flags, 0644)
 	if err != nil {
 		return fmt.Errorf("failed to create file: %w", err)
 	}
-	// C1+H1 fix: always close out and try to remove .part on exit.
-	// On success, rename consumes .part so Remove is a no-op.
+	// C1+H1 fix: always close out and try to remove .part on exit, except
+	// after a stall, where the partial bytes are the resume point.
 	defer func() {
 		out.Close()
-		os.Remove(partPath)
+		if !errors.Is(err, errStalled) {
+			os.Remove(partPath)
+		}
 	}()
 
 	totalBytes := resp.ContentLength
-	var downloaded int64
+	if resuming {
+		totalBytes += resumeFrom
+	}
+	var downloaded int64 = resumeFrom
+	progress.Store(downloaded)
 	buf := make([]byte, 32*1024)
 
 	startTime := time.Now()
@@ -220,12 +281,15 @@ func (d *Downloader) downloadSingle(ctx context.Context, client *http.Client, do
 
 	for {
 		select {
+		case <-watch.stalled:
+			return fmt.Errorf("%w after %d bytes: %s", errStalled, downloaded, downloadURL)
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
 		}
 		n, readErr := resp.Body.Read(buf)
 		if n > 0 {
+			progress.Add(int64(n))
 			_, writeErr := out.Write(buf[:n])
 			if writeErr != nil {
 				return fmt.Errorf("failed to write file: %w", writeErr)
@@ -244,6 +308,9 @@ func (d *Downloader) downloadSingle(ctx context.Context, client *http.Client, do
 			}
 		}
 		if readErr != nil {
+			if watch.tripped() {
+				return fmt.Errorf("%w after %d bytes: %s", errStalled, downloaded, downloadURL)
+			}
 			if readErr == io.EOF {
 				if callback != nil {
 					elapsed := time.Since(startTime).Seconds()
@@ -344,6 +411,8 @@ func (d *Downloader) downloadMultiThread(ctx context.Context, client *http.Clien
 
 	// Concurrent download
 	var totalDownloaded atomic.Int64
+	ctx, watch := newStallWatch(ctx, totalDownloaded.Load, stallTimeout)
+	defer watch.stop()
 	var wg sync.WaitGroup
 	errCh := make(chan error, threads)
 	startTime := time.Now()
@@ -450,6 +519,9 @@ func (d *Downloader) downloadMultiThread(ctx context.Context, client *http.Clien
 	// Check errors
 	select {
 	case err := <-errCh:
+		if watch.tripped() {
+			return fmt.Errorf("%w after %d bytes: %s", errStalled, totalDownloaded.Load(), downloadURL)
+		}
 		return err
 	default:
 	}
