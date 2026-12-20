@@ -88,10 +88,10 @@ func TestDoctorRepairsPostInstallAndStaleShims(t *testing.T) {
 	}
 
 	code, s := run("--json", "doctor")
-	if code != ExitOK {
-		t.Fatalf("doctor exited %d (repaired is not broken): %s", code, s.stderr)
-	}
 	result := doctorResult(t, s)
+	if code != ExitOK {
+		t.Fatalf("doctor exited %d (repaired is not broken): %s; checks=%+v", code, s.stderr, result.Checks)
+	}
 	check := checkNamed(t, result, checkShimsConfig)
 	if check.Status != doctorRepaired {
 		t.Fatalf("shims-config = %+v, want repaired", check)
