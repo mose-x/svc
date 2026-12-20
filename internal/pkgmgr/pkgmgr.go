@@ -17,6 +17,7 @@ import (
 	"svc/internal/helpers"
 	"svc/internal/logger"
 	"svc/internal/sdk"
+	"svc/internal/shimmanager"
 )
 
 // Service detects and manages SDK package managers (npm/yarn/pnpm,
@@ -27,15 +28,61 @@ import (
 type Service struct {
 	cfg      *config.Config
 	registry *sdk.Registry
+	shimMgr  *shimmanager.Manager
 	// newCommandContext overrides runScopedCommand's context factory in
 	// tests (e.g. a 100ms bound); nil uses newScopedCommandContext (180s).
 	newCommandContext func() (context.Context, context.CancelFunc)
 }
 
 // New wires a Service. registry may be nil in tests that only exercise the
-// pure helpers (parsePipVersion, nodeSupportsCorepack, scoped contexts).
-func New(cfg *config.Config, registry *sdk.Registry) *Service {
-	return &Service{cfg: cfg, registry: registry}
+// pure helpers (parsePipVersion, nodeSupportsCorepack, scoped contexts);
+// shimMgr may be nil there too -- the post-mutation shim rescan is skipped.
+func New(cfg *config.Config, registry *sdk.Registry, shimMgr *shimmanager.Manager) *Service {
+	return &Service{cfg: cfg, registry: registry, shimMgr: shimMgr}
+}
+
+// managerParentSdk maps a package manager to the SDK whose bin directories
+// its install writes into, for the post-mutation shim rescan.
+func managerParentSdk(name string) string {
+	switch name {
+	case "npm", "yarn", "pnpm", "cnpm", "nrm", "corepack":
+		return "nodejs"
+	case "composer":
+		return "php"
+	case "pip":
+		return "python"
+	}
+	return ""
+}
+
+// rescanShims reconciles the parent SDK's shims after a package-manager
+// mutation: npm install -g / pip install land binaries in the version's bin
+// dirs after the install-time shim snapshot, and without this they stay off
+// PATH (shim gap report P1, node side).
+func (s *Service) rescanShims(sdkType string) {
+	if sdkType == "" || s.shimMgr == nil || s.registry == nil || s.cfg == nil {
+		return
+	}
+	f := s.registry.Get(sdk.SdkType(sdkType))
+	if f == nil {
+		return
+	}
+	version := s.cfg.GetActiveVersion(sdkType)
+	if version == "" {
+		return
+	}
+	versionDir := s.cfg.SdkVersionDir(sdkType, version)
+	if _, err := os.Stat(versionDir); err != nil {
+		return
+	}
+	added, removed, err := s.shimMgr.RescanSdk(sdkType, versionDir, f.GetBinDirs())
+	if err != nil {
+		logger.Warn("Post-install shim rescan for %s failed: %v", sdkType, err)
+		return
+	}
+	if len(added) > 0 || len(removed) > 0 {
+		logger.Info("Post-install shim rescan for %s: +%d -%d", sdkType, len(added), len(removed))
+	}
 }
 
 func (s *Service) GetPackageManagers(sdkType string) []sdk.PackageManagerInfo {
@@ -248,6 +295,14 @@ func pnpmSpecForNode(nodeVersion string) string {
 }
 
 func (s *Service) InstallPackageManager(name string) error {
+	err := s.installPackageManager(name)
+	if err == nil {
+		s.rescanShims(managerParentSdk(name))
+	}
+	return err
+}
+
+func (s *Service) installPackageManager(name string) error {
 	switch name {
 	case "npm":
 		if s.cfg.GetActiveVersion("nodejs") == "" {
@@ -311,6 +366,14 @@ func (s *Service) InstallPackageManager(name string) error {
 }
 
 func (s *Service) UpdatePackageManager(name string) error {
+	err := s.updatePackageManager(name)
+	if err == nil {
+		s.rescanShims(managerParentSdk(name))
+	}
+	return err
+}
+
+func (s *Service) updatePackageManager(name string) error {
 	switch name {
 	case "npm":
 		return s.runScopedCommand("npm", sdk.NodeJS, "install", "-g", "npm@latest")

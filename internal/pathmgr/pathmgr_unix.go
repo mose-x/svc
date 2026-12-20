@@ -523,7 +523,7 @@ func (m *UnixPathManager) DetectSystemConflicts(sdkType string, envKeys []string
 				}
 			}
 			for _, key := range envKeys {
-				if strings.Contains(line, key) {
+				if envAssignsKey(line, key) {
 					conflicts = append(conflicts, fmt.Sprintf("%s: %s", filepath.Base(file), line))
 				}
 			}
@@ -531,6 +531,21 @@ func (m *UnixPathManager) DetectSystemConflicts(sdkType string, envKeys []string
 	}
 
 	return conflicts
+}
+
+// envAssignsKey reports whether an rc line assigns exactly key. A substring
+// match would flag GOROOT_1_25_X64 (GitHub runners put those in
+// /etc/environment) as a GOROOT conflict, and would flag PATH="$GOROOT/bin:..."
+// merely mentioning the key inside another value.
+func envAssignsKey(line, key string) bool {
+	line = strings.TrimSpace(line)
+	line = strings.TrimPrefix(line, "export ")
+	line = strings.TrimSpace(line)
+	i := strings.Index(line, "=")
+	if i < 0 {
+		return false
+	}
+	return strings.TrimSpace(line[:i]) == key
 }
 
 func (m *UnixPathManager) getSystemConfigFiles() []string {

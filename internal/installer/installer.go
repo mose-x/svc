@@ -805,6 +805,7 @@ func (s *Service) RefreshStaleShims() {
 			logger.Warn("Failed to refresh %s shims: %v", sdkType, err)
 		}
 	}
+	s.rescanAllShims()
 }
 
 func (s *Service) GetSdkDownloadURL(sdkType string, version string) (string, error) {

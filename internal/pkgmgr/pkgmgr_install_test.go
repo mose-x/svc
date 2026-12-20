@@ -80,7 +80,7 @@ func newInstallTestService(t *testing.T, nodeVersion string) (*Service, string) 
 		t.Fatalf("MkdirAll binDir: %v", err)
 	}
 	t.Setenv("PATH", binDir)
-	return New(cfg, sdk.NewRegistry(cfg, nil)), binDir
+	return New(cfg, sdk.NewRegistry(cfg, nil), nil), binDir
 }
 
 // writeFakeTool writes a fake executable named name into dir: a .cmd batch

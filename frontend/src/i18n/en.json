@@ -611,7 +611,9 @@
       "flagNeedsArgShort": "flag needs an argument: '{{flag}}' in -{{in}}",
       "invalidFlagArg": "invalid argument \"{{value}}\" for \"{{flag}}\" flag: {{reason}}",
       "unknownHelpTopic": "unknown help topic \"{{topic}}\""
-    }
+    },
+    "shimsRescanned": "shims rescanned: +{{added}} -{{removed}}",
+    "doctorShimsRepaired": "shims reconciled with the active bin directories"
   },
   "errors": {
     "app-not-initialized": "The application is not fully initialized. Please restart the app and try again.",

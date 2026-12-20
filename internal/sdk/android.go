@@ -41,7 +41,7 @@ func (f *AndroidFetcher) GetBinDirs() []string {
 	// The cmdline-tools zip extracts to cmdline-tools/bin/ directly — there is
 	// no "latest/" layer inside the archive. StripArchiveTopDir()=false keeps
 	// the cmdline-tools/ top dir so this path resolves.
-	return []string{"cmdline-tools/bin"}
+	return []string{"cmdline-tools/bin", "platform-tools", "emulator"}
 }
 func (f *AndroidFetcher) GetExtraEnvVars() map[string]string {
 	return map[string]string{"ANDROID_HOME": "", "ANDROID_SDK_ROOT": ""}

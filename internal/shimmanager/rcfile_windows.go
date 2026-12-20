@@ -123,6 +123,42 @@ func writeUserPathValue(k registry.Key, val string, origType uint32, existed boo
 	return k.SetStringValue("Path", val)
 }
 
+// applyGlobalToolDirsToSystem reconciles the user-global tool directories in
+// the registry PATH: drop every known candidate (so an uninstalled or
+// deactivated SDK's directory goes away), then merge the active ones. The
+// value type is preserved exactly like ensurePathEntry does.
+func (m *Manager) applyGlobalToolDirsToSystem() {
+	k, err := registry.OpenKey(registry.CURRENT_USER, userEnvKey, registry.ALL_ACCESS)
+	if err != nil {
+		logger.Warn("Cannot open user environment key for global tool dirs: %v", err)
+		return
+	}
+	defer k.Close()
+	current, valType, existed, err := readUserPathValue(k)
+	if err != nil {
+		logger.Warn("Cannot read user PATH for global tool dirs: %v", err)
+		return
+	}
+	desired := current
+	for _, sdkType := range globalDirSdkTypes {
+		for _, d := range globalToolDirs(sdkType) {
+			desired = filterPathEntry(desired, d.windows)
+		}
+	}
+	for _, d := range m.activeGlobalToolDirs() {
+		desired = mergePathEntry(desired, d.windows)
+	}
+	if desired == current {
+		return
+	}
+	if err := writeUserPathValue(k, desired, valType, existed); err != nil {
+		logger.Warn("Cannot write user PATH for global tool dirs: %v", err)
+		return
+	}
+	broadcastEnvChange()
+	logger.Info("Reconciled global tool directories in user PATH")
+}
+
 // SetEnvVars writes environment variables (JAVA_HOME, GOROOT, etc.) to the registry.
 // This is called on version switch to keep IDE-compatible env vars up to date.
 func (m *Manager) SetEnvVars(envVars []envVarEntry) error {

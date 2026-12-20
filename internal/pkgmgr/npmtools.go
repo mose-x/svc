@@ -154,7 +154,11 @@ func (s *Service) InstallGlobalPackage(name string) error {
 	if err := s.requireActiveNode(name); err != nil {
 		return err
 	}
-	return s.runScopedCommand("npm", sdk.NodeJS, "install", "-g", name)
+	if err := s.runScopedCommand("npm", sdk.NodeJS, "install", "-g", name); err != nil {
+		return err
+	}
+	s.rescanShims("nodejs")
+	return nil
 }
 
 // UninstallGlobalPackage removes name from the active Node.js global prefix.
@@ -166,7 +170,11 @@ func (s *Service) UninstallGlobalPackage(name string) error {
 	if ProtectedGlobalPackage(name) {
 		return apperr.New(apperr.ProtectedPackage, map[string]string{"name": name})
 	}
-	return s.runScopedCommand("npm", sdk.NodeJS, "uninstall", "-g", name)
+	if err := s.runScopedCommand("npm", sdk.NodeJS, "uninstall", "-g", name); err != nil {
+		return err
+	}
+	s.rescanShims("nodejs")
+	return nil
 }
 
 // UpdateGlobalPackage updates name to its latest published version.
@@ -174,7 +182,11 @@ func (s *Service) UpdateGlobalPackage(name string) error {
 	if err := s.requireActiveNode(name); err != nil {
 		return err
 	}
-	return s.runScopedCommand("npm", sdk.NodeJS, "install", "-g", name+"@latest")
+	if err := s.runScopedCommand("npm", sdk.NodeJS, "install", "-g", name+"@latest"); err != nil {
+		return err
+	}
+	s.rescanShims("nodejs")
+	return nil
 }
 
 // requireActiveNode validates the package name and requires an active

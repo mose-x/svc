@@ -182,7 +182,7 @@ func (h *Home) Bootstrap(ctx context.Context, rt wailsrt.Runtime, lvl Level) (*C
 
 	core.Storage = storage.NewManager(h.Cfg, core.Registry, h.PathMgr, h.ShimMgr, h.Settings)
 	core.Updater = update.NewUpdater(h.AppInfo, h.Settings, h.Downloader, h.Proxy, rt)
-	core.PkgMgr = pkgmgr.New(h.Cfg, core.Registry)
+	core.PkgMgr = pkgmgr.New(h.Cfg, core.Registry, h.ShimMgr)
 	core.Installer = installer.New(h.Cfg, core.Registry, h.Downloader, h.PathMgr, h.ShimMgr, h.Settings, h.Proxy, rt)
 	core.Importer = importer.New(h.Cfg, core.Registry, h.PathMgr, h.ShimMgr, rt)
 
