@@ -76,7 +76,7 @@ See [Command Line](#command-line) for the full reference.
 
 ## Command Line
 
-`svc` is one binary with two shells. The graphical application starts from its desktop entry (Start menu, Applications or the app launcher); in a terminal, bare `svc` prints help and `svc <command>` behaves like a CLI and exits. Both shells call the same services over the same files, so a version installed from a terminal shows up in the window, and the version the window activated is what `svc current` reports. The command tree arrived in v3.0.0: an older build knows only `init`, `setup`, `version` and `help`, and opens the window for anything else.
+`svc` is one binary with two shells. The graphical application starts from its desktop entry (Start menu, Applications or the app launcher); in a terminal, bare `svc` prints help and `svc <command>` behaves like a CLI and exits. Both shells call the same services over the same files, so a version installed from a terminal shows up in the window, and the version the window activated is what `svc current` reports. The window watches the shared on-disk state and refetches when a CLI command changes it (sidebar refresh button and returning focus refresh too), so a terminal install shows up without a restart. The command tree arrived in v3.0.0: an older build knows only `init`, `setup`, `version` and `help`, and opens the window for anything else.
 
 ```bash
 svc list                          # every SDK and its local state
