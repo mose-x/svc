@@ -329,7 +329,12 @@ func (u *Updater) CheckUpdate() (UpdateInfo, error) {
 //
 //	windows-x64.exe / windows-arm64.exe
 //	macos-x64.bin   / macos-arm64.bin   (bare binary for in-place self-update, NOT .dmg)
-//	linux-x64       / linux-arm64       (bare binary for in-place self-update, NOT .deb/.rpm)
+//	linux-x64-22    / linux-arm64-22    (webkit2gtk-4.0 bare binary)
+//	linux-x64-24    / linux-arm64-24    (webkit2gtk-4.1 bare binary)
+//
+// Linux picks the variant matching the webkit ABI this process loaded;
+// releases before the split ship the unsuffixed name (4.0) and remain
+// selectable for 4.0 installs (see pickLinuxBareAsset).
 //
 // runtime.GOOS is windows/darwin/linux, but asset names use "macos" for darwin;
 // runtime.GOARCH is amd64/arm64, but asset names use "x64" for amd64.
@@ -345,6 +350,9 @@ func matchPlatformAsset(assets []githubAsset) (githubAsset, bool) {
 	}[runtime.GOARCH]
 	if osToken == "" || archToken == "" {
 		return githubAsset{}, false
+	}
+	if runtime.GOOS == "linux" {
+		return pickLinuxBareAsset(assets, osToken, archToken, linuxLoadedWebkitABI())
 	}
 	for _, a := range assets {
 		name := strings.ToLower(a.Name)
@@ -365,16 +373,72 @@ func matchPlatformAsset(assets []githubAsset) (githubAsset, bool) {
 		if runtime.GOOS == "windows" && strings.HasSuffix(name, "-installer.exe") {
 			continue
 		}
-		// Linux ships both a bare binary (for self-update) and .deb/.rpm
-		// packages (for first-time install via dpkg/rpm). Self-update must
-		// pick the bare binary — package managers can't be swapped in place
-		// and would need root + package-manager state.
-		if runtime.GOOS == "linux" && (strings.HasSuffix(name, ".deb") || strings.HasSuffix(name, ".rpm")) {
-			continue
-		}
 		return a, true
 	}
 	return githubAsset{}, false
+}
+
+// linuxLoadedWebkitABI reports which webkit2gtk ABI the running binary is
+// linked against by scanning /proc/self/maps for the loaded library. Both
+// 4.0 and 4.1 can be installed side by side (Fedora ships both), so "what
+// the system has" is ambiguous -- only the library this process actually
+// loaded says which replacement binary will run. "" when unreadable.
+func linuxLoadedWebkitABI() string {
+	data, err := os.ReadFile("/proc/self/maps")
+	if err != nil {
+		return ""
+	}
+	return abiFromMaps(string(data))
+}
+
+// abiFromMaps maps the loaded webkit library to its asset suffix. A process
+// loads exactly one of the two; 4.1 is checked first so a hypothetical map
+// listing both still prefers the newer ABI.
+func abiFromMaps(maps string) string {
+	switch {
+	case strings.Contains(maps, "libwebkit2gtk-4.1.so"):
+		return "24"
+	case strings.Contains(maps, "libwebkit2gtk-4.0.so"):
+		return "22"
+	default:
+		return ""
+	}
+}
+
+// pickLinuxBareAsset selects the self-update binary whose webkit ABI matches
+// the running process. Post-split releases ship -22 (4.0) and -24 (4.1) bare
+// binaries plus .deb/.rpm packages; pre-split releases ship one unsuffixed
+// bare binary, which is 4.0. Rules:
+//   - skip .deb/.rpm (package managers can't be swapped in place)
+//   - an exact -<abi> bare match wins
+//   - abi "" means undetectable: fall back to "22", since every pre-split
+//     install is 4.0-linked
+//   - the unsuffixed legacy name is acceptable ONLY for a 4.0 process;
+//     handing a 4.0 binary to a 4.1 install (rollback across the split)
+//     would not start, so that case reports no asset instead
+func pickLinuxBareAsset(assets []githubAsset, osToken, archToken, abi string) (githubAsset, bool) {
+	if abi == "" {
+		abi = "22"
+	}
+	var legacy githubAsset
+	haveLegacy := false
+	for _, a := range assets {
+		name := strings.ToLower(a.Name)
+		if !strings.Contains(name, osToken) || !strings.Contains(name, archToken) {
+			continue
+		}
+		if strings.HasSuffix(name, ".deb") || strings.HasSuffix(name, ".rpm") {
+			continue
+		}
+		if strings.HasSuffix(name, "-"+abi) {
+			return a, true
+		}
+		if abi == "22" && !strings.HasSuffix(name, "-22") && !strings.HasSuffix(name, "-24") {
+			legacy = a
+			haveLegacy = true
+		}
+	}
+	return legacy, haveLegacy
 }
 
 // fetchAssetSha256 downloads the sha256sums.txt release asset (if present) and
