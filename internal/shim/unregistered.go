@@ -1,0 +1,27 @@
+package shim
+
+// UnregisteredShimCommand reports an argv0 that looks like a shim invocation
+// (not an app name) but names no command in shims.json. On Unix the base shim
+// is a copy of the app binary, so without this check such an invocation falls
+// through to the svc CLI: `ruff --version` would print svc's version and exit
+// 0 -- a silent fake success that fools CI and hook liveness probes (shim gap
+// report P4). The caller must refuse it with a non-zero exit instead.
+// Registered names return false here: IsShimMode/Run own them.
+func UnregisteredShimCommand() (string, bool) {
+	inv := parseInvocation()
+	if inv.Command == "" || isAppName(inv.Command) {
+		return "", false
+	}
+	svcHome, err := resolveSvcHome()
+	if err != nil {
+		return "", false
+	}
+	cfg, err := loadShimConfig(svcHome)
+	if err != nil {
+		return "", false
+	}
+	if _, ok := lookupCommand(cfg.Commands, inv.Command); ok {
+		return "", false
+	}
+	return inv.Command, true
+}
