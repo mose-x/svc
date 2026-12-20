@@ -121,3 +121,30 @@ func TestRecordAppPathPreservesOtherSettings(t *testing.T) {
 		t.Errorf("AppPath = %q, want the running executable", s.AppPath)
 	}
 }
+
+// TestSettingsReloadPicksUpExternalWrites pins the cross-process contract:
+// the CLI writes settings.json behind the GUI's back; Reload must answer from
+// disk, not the in-memory snapshot.
+func TestSettingsReloadPicksUpExternalWrites(t *testing.T) {
+	home := t.TempDir()
+	sm := NewSettingsManager(home)
+	if err := sm.Update(AppSettings{Theme: "dark", DownloadThreads: 4}); err != nil {
+		t.Fatal(err)
+	}
+	external := AppSettings{Theme: "light", Language: "en", DownloadThreads: 8}
+	data, err := json.Marshal(external)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".svc", "settings.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := sm.Get().DownloadThreads; got != 4 {
+		t.Fatalf("pre-reload threads = %d, want the cached 4", got)
+	}
+	sm.Reload()
+	s := sm.Get()
+	if s.DownloadThreads != 8 || s.Theme != "light" || s.Language != "en" {
+		t.Errorf("post-reload settings = %+v, want the external write", s)
+	}
+}

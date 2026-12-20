@@ -132,6 +132,14 @@ func (s *SettingsManager) RecordAppPath() error {
 	return s.Update(cur)
 }
 
+// Reload re-reads settings.json from disk, for the same cross-process reason
+// as Config.Reload: the CLI writes the file, the GUI must answer from it.
+func (s *SettingsManager) Reload() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.load()
+}
+
 // Get returns current settings
 func (s *SettingsManager) Get() AppSettings {
 	s.mu.RLock()

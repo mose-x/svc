@@ -194,3 +194,35 @@ func TestCacheDir(t *testing.T) {
 		t.Errorf("CacheDir() = %q mixes separators on windows", c.CacheDir())
 	}
 }
+
+// TestConfigReloadPicksUpExternalWrites: the CLI activates versions behind the
+// GUI's back; Reload must answer from disk (the state watcher calls it before
+// the frontend refetches).
+func TestConfigReloadPicksUpExternalWrites(t *testing.T) {
+	home := t.TempDir()
+	cfg, err := NewConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.SetHomeDir(home)
+	cfg.SetSvcDir(filepath.Join(home, ".svc"))
+	if err := os.MkdirAll(filepath.Join(home, ".svc"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.SetActiveVersion("go", "1.22.0"); err != nil {
+		t.Fatal(err)
+	}
+	external := `{"activeVersions":{"go":"1.23.0"}}`
+	if err := os.WriteFile(filepath.Join(home, ".svc", "config.json"), []byte(external), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.GetActiveVersion("go"); got != "1.22.0" {
+		t.Fatalf("pre-reload active = %q, want the cached 1.22.0", got)
+	}
+	if err := cfg.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.GetActiveVersion("go"); got != "1.23.0" {
+		t.Errorf("post-reload active = %q, want 1.23.0", got)
+	}
+}

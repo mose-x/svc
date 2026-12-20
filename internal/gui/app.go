@@ -166,7 +166,10 @@ func (a *App) Startup(ctx context.Context) {
 
 	// Cross-process invalidation: refetch the open views when a CLI command
 	// changes the shared on-disk state (see watch.go).
-	a.watchCancel = startStateWatcher(context.Background(), rt, a.home.Cfg.HomeDir(), a.home.Cfg.SvcDir())
+	a.watchCancel = startStateWatcher(context.Background(), rt, a.home.Cfg.HomeDir(), a.home.Cfg.SvcDir(), func() {
+		_ = a.home.Cfg.Reload()
+		a.home.Settings.Reload()
+	})
 }
 
 // Shutdown is called on application exit (wails OnShutdown).

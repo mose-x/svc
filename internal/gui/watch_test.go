@@ -61,7 +61,8 @@ func TestStateWatcherEmitsAfterAChangeAndSettles(t *testing.T) {
 		t.Fatal(err)
 	}
 	rt := &watchFakeRT{}
-	cancel := startStateWatcher(context.Background(), rt, home, svc)
+	reloads := 0
+	cancel := startStateWatcher(context.Background(), rt, home, svc, func() { reloads++ })
 	defer cancel()
 	time.Sleep(1200 * time.Millisecond)
 	if rt.count() != 0 {
@@ -84,5 +85,8 @@ func TestStateWatcherEmitsAfterAChangeAndSettles(t *testing.T) {
 	}
 	if rt.events[0] != cli.EventStateChanged {
 		t.Errorf("event = %q, want %q", rt.events[0], cli.EventStateChanged)
+	}
+	if reloads != 1 {
+		t.Errorf("reload called %d times, want 1 (before the emit)", reloads)
 	}
 }

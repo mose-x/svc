@@ -47,7 +47,7 @@ func stateSnapshot(homeDir, svcDir string) [4]int64 {
 
 // startStateWatcher emits cli.EventStateChanged after the shared state settles
 // following a change. The returned cancel stops it (application shutdown).
-func startStateWatcher(ctx context.Context, rt wailsrt.Runtime, homeDir, svcDir string) context.CancelFunc {
+func startStateWatcher(ctx context.Context, rt wailsrt.Runtime, homeDir, svcDir string, reload func()) context.CancelFunc {
 	ctx, cancel := context.WithCancel(ctx)
 	go func() {
 		ticker := time.NewTicker(watchTick)
@@ -68,6 +68,12 @@ func startStateWatcher(ctx context.Context, rt wailsrt.Runtime, homeDir, svcDir 
 				// bursts; emit once after the burst settles, not per file.
 				if !pendingSince.IsZero() && time.Since(pendingSince) >= watchDebounce {
 					pendingSince = time.Time{}
+					// The GUI caches config/settings in memory; reload from
+					// disk BEFORE the frontend refetches, or every binding
+					// would answer from the stale pre-CLI snapshot.
+					if reload != nil {
+						reload()
+					}
 					logger.Info("Shared state changed, notifying the GUI")
 					rt.EventsEmit("svc:state-changed") // == cli.EventStateChanged; literal for the events guard
 				}
