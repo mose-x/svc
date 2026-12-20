@@ -386,8 +386,11 @@ Download the latest release for your platform from [Releases](https://github.com
 | Windows arm64 | `svc-{ver}-windows-arm64.exe` |
 | macOS x64 | `svc-{ver}-macos-x64.dmg` |
 | macOS arm64 (Apple Silicon) | `svc-{ver}-macos-arm64.dmg` |
-| Linux x64 | `svc-{ver}-linux-x64` |
-| Linux arm64 | `svc-{ver}-linux-arm64` |
+| Linux x64 — Ubuntu 22.04 (WebKit 4.0) | `svc-{ver}-linux-x64-22.deb` |
+| Linux x64 — Ubuntu 24.04 (WebKit 4.1) | `svc-{ver}-linux-x64-24.deb` |
+| Linux arm64 — Ubuntu 22.04 (WebKit 4.0) | `svc-{ver}-linux-arm64-22.deb` |
+| Linux arm64 — Ubuntu 24.04 (WebKit 4.1) | `svc-{ver}-linux-arm64-24.deb` |
+| Linux x64 / arm64 — Fedora / RHEL | `svc-{ver}-linux-x64.rpm` / `svc-{ver}-linux-arm64.rpm` |
 
 Verify integrity with the published checksums:
 
@@ -454,9 +457,11 @@ There is no manifest to fetch. The app queries the GitHub Releases API at the `u
 | --- | --- | --- |
 | Windows x64 / arm64 | `svc-<ver>-windows-x64.exe`, `svc-<ver>-windows-arm64.exe` | `*-installer.exe` — first-install only, and running it would need UAC |
 | macOS x64 / arm64 | `svc-<ver>-macos-x64.bin`, `svc-<ver>-macos-arm64.bin` | `.dmg` |
-| Linux x64 / arm64 | `svc-<ver>-linux-x64`, `svc-<ver>-linux-arm64` | `.deb`, `.rpm` |
+| Linux x64 / arm64 | `svc-<ver>-linux-<arch>-22` (WebKit 4.0), `svc-<ver>-linux-<arch>-24` (WebKit 4.1) | `.deb`, `.rpm`, the other ABI's bare binary |
 
 > macOS uses the `.bin` (bare executable) for self-update because `ApplyUpdate` replaces the binary inside the `.app` bundle, not the bundle itself. The `.dmg` is for manual install only.
+
+> Linux ships one bare binary per WebKit ABI: `-22` links webkit2gtk-4.0 (Ubuntu 22.04), `-24` links webkit2gtk-4.1 (Ubuntu 24.04, which dropped 4.0). The updater reads `/proc/self/maps` to see which library the running process loaded and picks the matching variant — checking installed packages is not enough, because Fedora ships both. Releases before the split carry the unsuffixed name (4.0) and stay updatable for 4.0 installs; a 4.1 install rolling back to a pre-split release is refused rather than fed a binary it cannot run.
 
 ### Release a New Version
 
