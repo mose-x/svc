@@ -319,7 +319,299 @@
     "doctorIssues": "{{broken}} check(s) broken, {{repaired}} repaired",
     "selfRollbackDesc": "Restores the previous binary from the .bak backup the last update created; the current version is lost. A background script performs the swap after svc exits and does not start svc again, so run it once the rollback has finished.",
     "selfUpdateApplied": "The swap script has taken over and svc is exiting. The new version is not started for you, so run svc again once the swap has finished.",
-    "selfRollbackApplied": "The rollback script has taken over and svc is exiting. The restored version is not started for you, so run svc again once the rollback has finished."
+    "selfRollbackApplied": "The rollback script has taken over and svc is exiting. The restored version is not started for you, so run svc again once the rollback has finished.",
+    "about": {
+      "about": {
+        "short": "Print svc's own version, license and repository",
+        "long": "Print what this svc build says about itself: its version, the Go version it was\nbuilt with, its license and its repository.\n\nThese are the four rows of the window's About tab, read from the about.json\nembedded in the binary -- not from a file on disk, so they cannot disagree with\nthe executable that is answering.\n\n'svc version' keeps printing the single legacy line it has always printed; this\ncommand is the one that reports the rest, and 'svc self check' is the one that\nasks whether a newer build exists."
+      }
+    },
+    "clean": {
+      "clean": {
+        "short": "Delete what svc no longer needs",
+        "long": "Delete leftover downloads, svc's own log files, or every version of an SDK\nexcept the active one.\n\n'svc clean' on its own lists these and deletes nothing; a target has to be\nnamed. 'svc storage' reports what each target would reclaim, also without\ndeleting it."
+      },
+      "tmp": {
+        "short": "Empty the download and extraction cache",
+        "long": "Delete everything under the SVC temp directory: archives a download left\nbehind and trees an interrupted extraction did not clean up.\n\nInstalled versions live outside this directory and are never touched. The GUI\nasks no question before doing this and neither does svc, and a write-level\nstartup empties the same directory as a matter of course.\n\nThe command bootstraps read-only on purpose. A write-level startup would\nempty the cache before this command could measure it, so every invocation\nwould report 'Freed 0 B'. Nothing here edits the shell rc or the registry\nPATH, so read-only is also the honest level -- the operation lock, which is\nwhat actually keeps a concurrent install from losing its download, is taken\neither way."
+      },
+      "logs": {
+        "short": "Delete every svc log file",
+        "long": "Delete all of svc's own log files and reopen today's as an empty file, so\nthe next run starts from a clean slate.\n\nUse 'svc logs rm <file>...' to delete some of them instead.\n\nNeither command takes the operation lock and neither bootstraps the services:\nthey touch the log directory and nothing else, every svc process writes to it\nindependently, and a file that is deleted under a running process is simply\nrecreated."
+      },
+      "inactive": {
+        "short": "Delete every version of an SDK except the active one",
+        "long": "Delete each installed version of one SDK except the active one, and report how\nmany went.\n\nRemoving the last version of an SDK also removes its shims, so a 'go' that\nresolved through svc stops resolving at all -- which is why the active version\nis always kept and why the count is quoted in the question.\n\n'svc storage' lists how many versions each SDK holds, and 'svc versions <sdk>'\nmarks which of them are installed."
+      },
+      "rm": {
+        "short": "Delete log files",
+        "long": "Delete one or more of svc's own log files, by name.\n\nThe names are bare file names from 'svc logs list', not paths: each is\nvalidated as a single path segment, so neither ../ nor an absolute path is\naccepted. Deleting today's active log is allowed and reopens it empty. A\nname that is already gone counts as deleted, so the command is safe to\nrepeat.\n\nSeveral names are asked about once, as a set. If some of them fail the\ncommand reports the names that failed and exits non-zero, because it was\nasked to do more than it managed -- the deletions that did happen are not\nundone."
+      }
+    },
+    "config": {
+      "settings": {
+        "short": "Inspect and change svc's settings"
+      },
+      "show": {
+        "short": "Print the effective settings",
+        "long": "Print the settings svc is running with: theme, language, proxy, GitHub mirror and\ntoken (masked), download threads, and the install path with its default for\ncomparison.\n\nThese are the values in <home>/.svc/settings.json, which is the fixed location\nthe shim runtime reads regardless of any custom install path. --install-path\nredirects the SDK tree for one run, not this file."
+      },
+      "checkproxy": {
+        "short": "Test whether the configured proxy can reach a site",
+        "long": "Probe one or more URLs through the proxy settings.json currently configures, and\nreport each one.\n\nWith no argument the two sites the window's proxy buttons probe are checked:\nhttps://www.baidu.com and https://www.google.com. Checking both is what tells a\nuser in China whether the proxy is actually doing its job -- one is reachable\neither way and the other is not reachable without it.\n\nA custom proxy mode with an empty address is refused before anything is sent,\nwith the window's own warning: the probe would silently fall back to a direct\nconnection and then report a misleading failure. Exit code is 2.\n\nCheckProxy carries an SSRF guard, so a loopback or private address is refused\nrather than fetched -- exit 6 -- which is also why this command cannot be\npointed at a local test server.\n\nEach target is reported on stdout whether it passed or failed. When one\nfailed the run also exits non-zero, with the first failure deciding the code:\n6 for a proxy-policy or HTTP-status refusal, 1 for a transport failure the\nservice reports without a code of its own. 'svc doctor' has the same shape --\nthe whole report on stdout, and an error on stderr because the report says\nsomething the caller has to act on."
+      },
+      "endpoints": {
+        "short": "Inspect and override the SDK download endpoints"
+      },
+      "list": {
+        "short": "List every SDK's default and effective endpoint",
+        "long": "List each SDK's built-in download endpoint next to the one actually in effect.\n\nThe two differ only where an override was saved; 'svc endpoints set' writes one\nand 'svc endpoints unset' removes it again."
+      }
+    },
+    "doctor": {
+      "doctor": {
+        "short": "Check svc's own installation and repair what it can",
+        "long": "Run every check svc can make about itself, repair what a startup can repair,\nand report the rest.\n\nThe checks, in order:\n\n  shim-binary       the shim executable exists in the shims directory\n  shims-on-path     that directory is on PATH, so the shims can be found\n  active-versions   every active version still has its directory on disk\n  shims-config      every active SDK has an entry in shims.json\n  system-conflicts  no system-level PATH or environment entry shadows a shim\n\nA missing shim binary and a stale shims.json are repaired by the startup this\ncommand runs, and reported as repaired. A directory that is not on PATH, an\nactive version whose files are gone, and a conflict with a copy of the same SDK\ninstalled outside svc are reported as broken: the first two need a terminal\nrestart or a 'svc switch', and the last one needs the other installation\nremoved by hand.\n\nExit code is 0 when nothing is broken and 1 when something is."
+      }
+    },
+    "endpoints": {
+      "set": {
+        "short": "Override one SDK's download endpoint",
+        "long": "Point one SDK at a different download endpoint -- a company mirror, a national\nmirror, a local cache -- and save it in <home>/.svc/settings.json.\n\nThe override is what the fetcher resolves at download time, so it affects both\nthe version list and the files themselves. 'svc endpoints list' shows every\nSDK's default next to the one in effect.\n\nOnly the SDK named here changes; every other override already saved is kept."
+      },
+      "unset": {
+        "short": "Restore one SDK's default download endpoint",
+        "long": "Remove one SDK's endpoint override and leave it downloading from the built-in\ndefault again. Every other override already saved is kept.\n\nRemoving an override that is not there is not an error: the state the command\nwas asked for is the state it leaves behind."
+      }
+    },
+    "import": {
+      "import": {
+        "short": "Copy an SDK that is already on this machine into the SVC store",
+        "long": "Copy an SDK that already exists on this machine into the SVC managed\ndirectory, detect its version, make that version the active one and point\nthe shims at it -- the same steps the GUI's import button runs.\n\n<path> is either an archive (.zip, .tar.gz, .tgz, .tar.xz, .7z) or an\nalready-extracted directory. A directory may be the SDK root or its bin\ndirectory; the layout is detected either way. The GUI reaches this through a\nfile picker, which a terminal does not have, so the path is an argument.\n\n--from-path imports the copy the SDK's command currently resolves to on the\nsystem PATH instead. SVC's own shims are skipped while looking for it, and a\ncopy owned by another version manager (nvm, nvm-rust) or living in a\nprotected OS directory is refused.\n\nThe version is detected by running the SDK's own verify command, so a\ndirectory that holds only a stub binary is rejected rather than imported.\nImporting over an already-installed version replaces it atomically: the old\ndirectory survives until the new one has been verified in place."
+      },
+      "flag": {
+        "from-path": "import the copy the SDK's command resolves to on the system PATH"
+      }
+    },
+    "mutate": {
+      "install": {
+        "short": "Download, install and activate one SDK version",
+        "long": "Download one version of an SDK into the SVC directory, verify it, and make\nit the active version -- the same three steps the GUI's install button runs,\nin the same order.\n\nActivation is not optional: installing a version also points the shims at it,\nwhich is why there is nothing to undo after a successful install. A shell that\nis already running keeps the environment it started with, so reopen it if the\nshims were never on PATH; 'svc init' sets them up.\n\nAvailable versions come from 'svc versions <sdk>'. The download honours the\nmirrors in ~/.svc/mirrors.json and the proxy saved in settings.json."
+      },
+      "reinstall": {
+        "short": "Download an installed SDK version again, replacing its files",
+        "long": "Re-download a version that is already installed and overwrite its directory.\nThis is the GUI's reinstall button: the same call the install button makes,\nwith different confirmation wording.\n\nThe version must already be installed; use 'svc install' for one that is not."
+      },
+      "switch": {
+        "short": "Make an installed SDK version the active one",
+        "long": "Point an SDK's shims and environment variables at a version that is already\ninstalled. Nothing is downloaded.\n\nReopen the terminal afterwards: a shell that is already running keeps the\nenvironment it started with.\n\nSwitching to the version that is already active changes nothing, says so, and\nstill exits 0."
+      },
+      "uninstall": {
+        "short": "Delete one installed SDK version from disk",
+        "long": "Delete one version's directory. Other versions of the same SDK are left alone,\nand so are the shims -- they route by SDK type and resolve the active version\nat run time.\n\nUninstalling the active version is allowed: the activation is cleared and the\ncommand exits 0 with a warning telling you to pick another version. That is\nthe GUI's behaviour too. Removing the last version of an SDK also removes its\nshims."
+      }
+    },
+    "npm": {
+      "registry": {
+        "short": "Show the npm registry of the active Node.js",
+        "long": "Show the registry the active Node.js installs from, and which of the three\nchoices the GUI offers it is.\n\nThe value is read live from 'npm config get registry', not from svc's own\nconfig: svc keeps no copy, so a registry set by anything else is reported\nas it is. Use 'svc pkg registry set' to change it."
+      },
+      "set": {
+        "short": "Switch the npm registry of the active Node.js",
+        "long": "Switch the registry the active Node.js installs from.\n\nThe argument is a URL, or one of two aliases for the registries the GUI\noffers as one-click choices: `official` for registry.npmjs.org and `china`\nfor registry.npmmirror.com. Only http and https URLs are accepted.\n\nnpm persists the choice in the user-level ~/.npmrc, so it applies to every\nNode.js version svc manages and survives switching between them. Nothing is\nasked before the write, which is what the GUI's radio buttons do."
+      },
+      "global": {
+        "short": "Manage the globally installed npm packages of the active Node.js",
+        "long": "List, install, update and remove the packages installed globally into the\nactive Node.js -- the ones 'npm install -g' puts there.\n\nThese are the GUI's Node.js settings modal, so every command here needs an\nactive Node.js version and says so when there is none."
+      },
+      "list": {
+        "short": "List the globally installed npm packages",
+        "long": "List the packages installed globally into the active Node.js, by name and\nversion.\n\nThe list is 'npm ls -g --depth=0', so it includes npm itself and corepack:\nthey are global packages like any other, and one of them is protected --\n'svc pkg global uninstall npm' is refused."
+      },
+      "install": {
+        "short": "Install a package globally into the active Node.js",
+        "long": "Install one package globally into the active Node.js: 'npm install -g\n<package>'.\n\nThe name is validated against npm's grammar before anything runs, so a\nscoped package (@scope/name) is fine and a name carrying a path separator,\na space or a version suffix is refused. Pin a version with\n'npm install -g' yourself; this command installs what npm resolves."
+      },
+      "update": {
+        "short": "Update a global package to its latest version",
+        "long": "Update one globally installed package to its latest published version:\n'npm install -g <package>@latest'.\n\nA package that is not installed is not an error -- npm installs it, which is\nwhat the GUI's update tag does to a package it was told is there. The\nsuccess sentence is the GUI's own for an update, which is why it reads\n'updated successfully' rather than 'installed'."
+      },
+      "uninstall": {
+        "short": "Remove a globally installed npm package",
+        "long": "Remove one globally installed package from the active Node.js:\n'npm uninstall -g <package>'.\n\nThis is the one operation in the group that asks before it acts, because it\nis the one the GUI puts behind a modal. npm is refused before the question\nis asked: every command in this group shells out to it, so removing it\nwould break the panel that just did, and a prompt whose only possible\noutcome is a failure is a prompt that trains users not to read.\n\nA package that is not installed counts as removed, which is npm's own\nbehaviour and the same rule 'svc logs rm' follows: a removal is safe to\nrepeat."
+      }
+    },
+    "pkg": {
+      "pkg": {
+        "short": "Manage package managers, the npm registry and global npm packages",
+        "long": "Manage the package managers that belong to an SDK, and the npm-scoped\nsettings of the active Node.js.\n\n  svc pkg list <sdk>              the managers of one SDK and their versions\n  svc pkg install|update <name>   install or update one of them\n  svc pkg registry [set <url>]    show or switch the npm registry\n  svc pkg global ...              the globally installed npm packages\n\nThe name is `pkg` rather than `npm` for the last two: a subcommand may not\nshare a name with a binary an SDK installs, and every Node.js ships npm."
+      },
+      "list": {
+        "short": "List the package managers of an SDK",
+        "long": "List the package managers that belong to one SDK, with the version each\nreports and whether it is there at all.\n\nNode.js has six (npm, yarn, pnpm, cnpm, nrm, corepack), PHP has composer and\nPython has pip. Every other SDK has none, and says so rather than printing an\nempty table.\n\nThis is a probe, not a look at svc's config: each manager's own --version\ncommand runs with the active version of its SDK scoped onto PATH, so a\nmanager installed by something else still shows up. It follows that an SDK\nwith no active version has nothing to probe, and the note says so."
+      },
+      "install": {
+        "short": "Install a package manager",
+        "long": "Install one of the package managers svc knows: yarn, pnpm, cnpm, nrm or\ncorepack for Node.js, and pip for Python.\n\nnpm and composer are refused, and the reason is the service's rather than\nthis command's: npm ships inside every Node.js, so there is nothing to\ninstall, and composer is a manual download whose URL the error carries. pip\nis refused the same way while the active Python has one, and bootstrapped\nwith 'python -m ensurepip --upgrade' when it has none.\n\nyarn and pnpm go through corepack when the active Node.js has it, and fall\nback to 'npm install -g' when it does not or it fails. Nothing is asked\nbefore installing -- the GUI's card does not ask either -- and whether the\nmanager is already there is not checked first: finding out means running up\nto six --version probes, and the answer would change nothing, because\ninstalling over a manager that exists replaces it. pip is the one\nexception: a single probe there decides between a refusal and a bootstrap."
+      },
+      "update": {
+        "short": "Update a package manager to its latest version",
+        "long": "Update one package manager to the latest version: 'npm install -g\n<name>@latest' for the Node.js ones, 'composer self-update' for composer and\n'python -m pip install --upgrade pip' for pip.\n\nyarn and pnpm go through corepack first, exactly as install does. Unlike\ninstall, every name svc knows is updatable -- npm and pip included, which is\nthe only way to move either of them.\n\nWhether the manager is installed is not checked first, for the reason\n'svc pkg install' gives. For the npm-installed ones the distinction is\nacademic: an update of a manager that is missing installs it. composer and\npip have no such fallback and report their command as missing instead."
+      }
+    },
+    "sdk": {
+      "list": {
+        "short": "List every SDK and its local state",
+        "long": "List every SDK svc knows about: the active version, how many versions are\ninstalled, and whether a copy exists on PATH.\n\nThis is a purely local scan. Nothing is downloaded and no remote version\nlist is fetched; use 'svc versions <sdk>' for that."
+      },
+      "status": {
+        "short": "Show one SDK's local state, PATH copy and system conflicts",
+        "long": "Show everything svc knows about one SDK locally: the active version, every\ninstalled version, the install directory, what the copy on PATH reports\nitself as, and any system-level environment configuration that competes\nwith the shims.\n\nAccepts the SDK identifier in any case (nodejs, NodeJS) or its display\nname (Node.js, .NET)."
+      },
+      "current": {
+        "short": "Print the active version of one SDK, or of every SDK",
+        "long": "With an SDK argument, print only its active version and nothing else, so the\ncommand can be used inline:\n\n  export NODE_DIR=$(svc dir nodejs)/$(svc current nodejs)\n\nAn SDK with no active version prints nothing and still exits 0: the honest\nanswer to \"which version is active\" is \"none\", and failing would break\nevery script that runs under 'set -e'. An unknown SDK name is still exit 3.\n\nWith no argument, list the active version of every SDK. --json emits an\narray of status objects in both forms."
+      },
+      "dir": {
+        "short": "Print the install directory of an SDK"
+      },
+      "url": {
+        "short": "Print the download URL of an SDK version",
+        "long": "Print the URL svc would download for this SDK and version, with the configured\nproxy and GitHub mirror already applied.\n\nThis is a troubleshooting command: it exists so a failed or slow download can\nbe reproduced with curl against the exact URL svc used. It may issue a\nnetwork request when the version list is not cached."
+      },
+      "conflicts": {
+        "short": "List system environment entries that compete with an SDK's shims",
+        "long": "List the system-level environment configuration that competes with the shims\nsvc installs for this SDK: PATH entries ahead of the shim directory, and\nenvironment variables the SDK's own tooling reads.\n\nExits 0 whether or not conflicts were found -- an empty list is a result, not\na failure."
+      }
+    },
+    "self": {
+      "self": {
+        "short": "Inspect the svc binary itself"
+      },
+      "check": {
+        "short": "Check whether a newer svc release is published",
+        "long": "Ask the release feed whether a newer svc exists, and report what it found.\n\nThe feed is the GitHub releases list recorded in about.json, filtered to pure\nX.Y.Z tags: an -rc1 or -beta release is never offered, whether or not GitHub\ncalls it a pre-release. When a newer stable exists, the asset matching this\nplatform is named and its download URL printed, along with the release notes.\n\nChecking only reads. It downloads nothing and replaces nothing, so it is safe\nto run from a cron job or a CI step that just wants to know.\n\nThe saved proxy and GitHub mirror are honoured, and a stored GitHub token is\nsent -- which raises the release-API rate limit from 60 to 5000 requests an\nhour. Neither is printed.\n\nExit code is 0 when the check itself succeeded, whatever it found; a feed that\ncould not be reached exits 6, and a release with no asset for this platform\nexits 3."
+      },
+      "update": {
+        "short": "Download the newest svc release and swap it in",
+        "long": "Check the release feed, download the asset for this platform, verify its\nchecksum, and hand the running binary to a swap script -- the same four steps\nthe window's update modal runs, in the same order.\n\nThe swap cannot happen inside this process, because a running binary cannot\nreplace itself. So the script waits for svc to exit, moves the current binary\naside as <binary>.bak, moves the download into place, re-verifies the bytes it\njust wrote, and deletes itself. `svc self rollback` undoes it from the .bak.\n\nOne thing the command deliberately does not do is start the new version. The\nwindow relaunches itself after a swap, because a window that closed has to\ncome back; from a terminal the same relaunch would open a window at the end of\na command. svc exits 0 once the script is away -- run it again in a moment.\n\nAlready being up to date is a success rather than a failure: the command says\nso, asks nothing, and exits 0.\n\nThe saved proxy and GitHub mirror are honoured and a stored GitHub token is\nsent, exactly as for `svc self check`. Neither is printed.\n\nExit code is 0 when the swap was handed over or there was nothing to do. A\ndeclined confirmation exits 5, a checksum that did not match exits 4, a feed\nor download that could not be reached exits 6, and a release with no asset for\nthis platform exits 3."
+      },
+      "rollback": {
+        "short": "Restore the svc binary the previous update replaced",
+        "long": "Put back the binary the last update moved aside as <binary>.bak, through the\nsame swap script `svc self update` uses: svc exits, the script restores the\nbackup over the current binary, and deletes itself.\n\nA backup exists only after an update this installation performed itself. A\nfresh install, a package-manager upgrade and a binary copied in by hand all\nleave nothing to roll back to; the command then exits 3 and names the path it\nlooked at. The window disables its Rollback button in that state instead,\nbecause a button has to say something before it is clicked and a terminal\ndoes not -- which is also why the question comes first here: only the service\nknows which of the two backup names it looked for.\n\nThe version that comes back is whatever the .bak holds, and is not reported\nbeforehand: reading it would mean running the old binary, which is the thing\nbeing restored.\n\nAs with `svc self update`, nothing is relaunched. svc exits 0 once the script\nis away -- run it again in a moment.\n\nExit code is 0 once the rollback was handed over, 3 when there is no backup to\nrestore, and 5 when the confirmation was declined."
+      }
+    },
+    "settings": {
+      "set": {
+        "short": "Change one setting",
+        "long": "Change one setting in <home>/.svc/settings.json, the same file the GUI edits.\n\nKeys and their accepted values:\n\n  theme             system | dark | light\n  language          zh | en\n  downloadThreads   1 | 2 | 4 | 8\n  githubMirror      any URL, empty to clear\n  proxy.enabled     true | false\n  proxy.mode        system | custom\n  proxy.url         any URL\n  proxy.protocol    http | socks5\n  installPath       an absolute path, or 'default' to move it back\n\nTwo keys are refused here because another command owns them: the GitHub token\nbelongs to 'svc settings token', which reads it from stdin rather than from an\nargument so it never reaches the shell's history, and the download endpoints\nbelong to 'svc endpoints set'.\n\n'installPath' does not edit a field: it copies the whole SDK tree to the new\ndirectory, backs the old one up to the desktop, re-runs the shim setup there\nand deletes the original. It asks before doing any of that, and it is refused\nwhile --install-path is in effect."
+      },
+      "token": {
+        "short": "Store or clear the GitHub token",
+        "long": "Read a GitHub personal access token from stdin and store it, or clear the stored\none with --clear.\n\nThe token is never an argument. An argument lands in the shell's history file,\nin the process listing for as long as the command runs, and in any script that\nlogged its own command line. At a terminal the read is also unechoed, which is\nthe terminal's version of the GUI's password field; piped input is read as one\nline, so `svc settings token < token.txt` works.\n\nA token raises the GitHub API rate limit from 60 to 5000 requests an hour,\nwhich is what makes 'svc versions' usable on a shared network. It is stored\nbase64-encoded -- obfuscated, not encrypted -- so use one with minimal scopes.\n\nNeither the raw token nor the stored form is ever printed. The result reports\nthe masked value 'svc settings show' shows."
+      },
+      "flag": {
+        "clear": "remove the stored token instead of setting one"
+      }
+    },
+    "system": {
+      "path": {
+        "short": "List the SDK-related entries on the system PATH",
+        "long": "List every PATH entry that looks like an SDK, with what svc identified it as and\nwhether svc already manages it.\n\nThe GUI's PATH page narrows this list to the entries that can be imported; the\ncommand shows all of them and marks the managed ones instead, because on a\nterminal the interesting question is usually \"why does `node` resolve to\nsomething that is not the version I switched to\".\n\nEntries owned by another version manager or by a protected OS path are marked\nas such: svc will not import those."
+      },
+      "storage": {
+        "short": "Show how much disk space each SDK takes",
+        "long": "Show the disk usage of every SDK directory, how many versions each holds, which\none is active, and the size of the leftover download cache.\n\nNothing is removed; 'svc clean tmp' and 'svc clean inactive <sdk>' do that."
+      },
+      "logs": {
+        "short": "Inspect svc's own log files"
+      },
+      "list": {
+        "short": "List the log files"
+      },
+      "show": {
+        "short": "Print one log file",
+        "long": "Print a log file verbatim, so it can be piped into grep or tail.\n\nThe name is a bare file name from 'svc logs list', not a path: logmgr validates\nit as a single path segment, so neither ../ nor an absolute path is accepted."
+      },
+      "dir": {
+        "short": "Print the log directory"
+      }
+    },
+    "versions": {
+      "versions": {
+        "short": "List the versions of an SDK that can be installed",
+        "long": "List the versions of an SDK that svc can install, newest first, marking the newest\none, the ones already installed, the active one, and the LTS releases -- the same\nbadges the version panel in the GUI draws.\n\nThe list comes from the cache when there is one, and a detached background process\nrefreshes it so the next run sees fresher data. Nothing is printed on stdout while\nthat happens, and its outcome cannot change this command's exit code.\n\n--refresh fetches the list now instead of printing the cache. --offline never\ntouches the network and exits 3 when nothing is cached; it also wins over\n--refresh, because \"no network\" is the stronger promise of the two."
+      },
+      "flag": {
+        "lts": "list only long-term-support versions",
+        "limit": "print at most N versions (0 prints all of them)",
+        "offline": "never touch the network; print the cached list only",
+        "refresh": "fetch the list now instead of printing the cache"
+      }
+    },
+    "root": {
+      "root": {
+        "short": "SDK version control",
+        "long": "svc installs, switches and manages multiple versions of 14 SDKs.\nRunning svc with no arguments prints this help; the graphical\napplication starts from its desktop entry (Start menu, Applications\nor the app launcher).\n\nThe commands that predate the CLI keep their original behaviour and\noutput, and are therefore not listed below:\n\n  svc init       One-time shim setup (creates ~/.svc/shims and .svc.rc)\n  svc version    Print the version line\n\nAfter installing an SDK, its commands (node, go, java, ...) are\navailable in every new shell via the shims in ~/.svc/shims."
+      }
+    },
+    "flag": {
+      "json": "print machine-readable JSON on stdout",
+      "quiet": "print only results and errors",
+      "no-color": "never print ANSI colour sequences",
+      "yes": "answer yes to every confirmation prompt",
+      "no-wait": "fail instead of waiting when another svc operation holds the lock",
+      "lang": "message language, zh or en (default: $SVC_LANG, then settings.json)",
+      "install-path": "operate on this SVC home instead of the configured one; not saved"
+    },
+    "usage": {
+      "usage": "Usage",
+      "aliases": "Aliases",
+      "examples": "Examples",
+      "availableCommands": "Available Commands",
+      "flags": "Flags",
+      "globalFlags": "Global Flags",
+      "additionalHelpTopics": "Additional help topics",
+      "moreInfo": "Use \"%s [command] --help\" for more information about a command.",
+      "default": "default"
+    },
+    "help": {
+      "short": "Help about any command",
+      "long": "Help provides help for any command in the application.\nSimply type svc help [path to command] for full details."
+    },
+    "completion": {
+      "short": "Generate the autocompletion script for the specified shell",
+      "long": "Generate the autocompletion script for svc for the specified shell.\nSee each sub-command's help for details on how to use the generated script.",
+      "bash": {
+        "short": "Generate the autocompletion script for bash",
+        "long": "Generate the autocompletion script for the bash shell.\n\nThis script depends on the 'bash-completion' package.\nIf it is not installed already, you can install it via your OS's package manager.\n\nTo load completions in your current shell session:\n\n\tsource <(svc completion bash)\n\nTo load completions for every new session, add the above command to your ~/.bashrc once.\n\nYou will need to start a new shell for this setup to take effect."
+      },
+      "zsh": {
+        "short": "Generate the autocompletion script for zsh",
+        "long": "Generate the autocompletion script for the zsh shell.\n\nTo load completions in your current shell session:\n\n\tsource <(svc completion zsh)\n\nTo load completions for every new session, add the above command to your ~/.zshrc once.\n\nYou will need to start a new shell for this setup to take effect."
+      },
+      "fish": {
+        "short": "Generate the autocompletion script for fish",
+        "long": "Generate the autocompletion script for the fish shell.\n\nTo load completions in your current shell session:\n\n\tsvc completion fish | source\n\nTo load completions for every new session, run once:\n\n\tsvc completion fish > ~/.config/fish/completions/svc.fish\n\nYou will need to start a new shell for this setup to take effect."
+      },
+      "powershell": {
+        "short": "Generate the autocompletion script for powershell",
+        "long": "Generate the autocompletion script for powershell.\n\nTo load completions in your current shell session:\n\n\tsvc completion powershell | Out-String | Invoke-Expression\n\nTo load completions for every new session, add the above command to your PowerShell profile."
+      }
+    },
+    "err": {
+      "noCommand": "no command given; run 'svc --help' to list the commands",
+      "unknownCommand": "unknown command \"{{command}}\" for \"{{parent}}\"",
+      "acceptsArgs": "accepts {{count}} arg(s), received {{received}}",
+      "rangeArgs": "accepts between {{min}} and {{max}} arg(s), received {{received}}",
+      "atLeastArgs": "requires at least {{min}} arg(s), only received {{received}}",
+      "unknownFlag": "unknown flag: --{{flag}}",
+      "unknownShorthandFlag": "unknown shorthand flag: '{{flag}}' in -{{in}}",
+      "flagNeedsArg": "flag needs an argument: --{{flag}}",
+      "flagNeedsArgShort": "flag needs an argument: '{{flag}}' in -{{in}}",
+      "invalidFlagArg": "invalid argument \"{{value}}\" for \"{{flag}}\" flag: {{reason}}",
+      "unknownHelpTopic": "unknown help topic \"{{topic}}\""
+    }
   },
   "errors": {
     "app-not-initialized": "The application is not fully initialized. Please restart the app and try again.",
