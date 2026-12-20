@@ -71,6 +71,7 @@ type App struct {
 	installerSvc *installer.Service
 	importerSvc  *importer.Service
 	appInfo      update.AppInfo
+	watchCancel  context.CancelFunc
 }
 
 // runtimeAdapter implements wailsrt.Runtime on top of the Wails runtime so
@@ -162,11 +163,18 @@ func (a *App) Startup(ctx context.Context) {
 	// No-op off Windows and for installs that already run under the svc name.
 	// Needs a dialog, so it never moves into appcore.
 	migrate.MaybeShowLegacyMigrationPrompt(ctx, rt)
+
+	// Cross-process invalidation: refetch the open views when a CLI command
+	// changes the shared on-disk state (see watch.go).
+	a.watchCancel = startStateWatcher(context.Background(), rt, a.home.Cfg.HomeDir(), a.home.Cfg.SvcDir())
 }
 
 // Shutdown is called on application exit (wails OnShutdown).
 func (a *App) Shutdown(ctx context.Context) {
 	logger.Info("Application shutting down...")
+	if a.watchCancel != nil {
+		a.watchCancel()
+	}
 	if a.installerSvc != nil {
 		a.installerSvc.CancelAll()
 	}

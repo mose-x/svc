@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"svc/internal/cli"
 	"svc/internal/config"
@@ -69,13 +70,14 @@ func main() {
 		printVersion()
 	case cli.KindCommand:
 		os.Exit(cli.Execute(cli.ExecuteInput{
-			Args:         os.Args[1:],
-			Catalogs:     cliCatalogs(),
-			AboutJSON:    aboutJSON,
-			Stdin:        os.Stdin,
-			Stdout:       os.Stdout,
-			Stderr:       os.Stderr,
-			SettingsLang: readSettingsLang,
+			Args:              os.Args[1:],
+			Catalogs:          cliCatalogs(),
+			AboutJSON:         aboutJSON,
+			Stdin:             os.Stdin,
+			Stdout:            os.Stdout,
+			Stderr:            os.Stderr,
+			SettingsLang:      readSettingsLang,
+			NotifyStateChange: bumpStateRev,
 		}))
 	default:
 		runGUI()
@@ -158,6 +160,21 @@ func openViaLaunchServices() error {
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
+}
+
+// bumpStateRev tells a running GUI that the shared on-disk state changed.
+// state.rev lives at the fixed <home>/.svc like settings.json; if that dir
+// does not exist no GUI has ever run here, so there is nothing to notify.
+func bumpStateRev() {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return
+	}
+	dir := filepath.Join(home, ".svc")
+	if _, err := os.Stat(dir); err != nil {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(dir, "state.rev"), []byte(fmt.Sprintf("%d\n", time.Now().UnixNano())), 0644)
 }
 
 // readSettingsLang reads the saved language for help text, which cobra answers

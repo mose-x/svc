@@ -76,6 +76,10 @@ type ExecuteInput struct {
 	// swapping the test binary out from under the suite that had just finished,
 	// on a delay of up to a minute.
 	Swap SwapFunc
+	// NotifyStateChange, when set, is called once after the invocation
+	// settles so a running GUI learns the shared state changed. Nil in tests
+	// and in help-only callers that must not touch the real home.
+	NotifyStateChange func()
 }
 
 // Execute runs one CLI invocation and returns the process exit code. It never
@@ -107,7 +111,11 @@ func Execute(in ExecuteInput) int {
 	r.root = r.newRootCommand()
 	r.usageTarget = r.root
 	r.root.SetArgs(in.Args)
-	return r.finish(r.root.Execute())
+	code := r.finish(r.root.Execute())
+	if r.in.NotifyStateChange != nil {
+		r.in.NotifyStateChange()
+	}
+	return code
 }
 
 // resolveEarlyCatalog picks the language and builds the catalog before the

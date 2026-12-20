@@ -17,7 +17,7 @@ import (
 
 // cliEventNames is every name this package declares a constant for.
 func cliEventNames() []string {
-	return []string{EventInstallProgress, EventScanProgress, EventVersionsRefreshed, EventUpdateProgress}
+	return []string{EventInstallProgress, EventScanProgress, EventVersionsRefreshed, EventUpdateProgress, EventStateChanged}
 }
 
 // emitRE finds a literal event name at an EventsEmit call site. The interface
