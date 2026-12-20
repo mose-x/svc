@@ -172,9 +172,21 @@ func TestMainSwitchCoversEveryDispatchKind(t *testing.T) {
 }
 
 func TestRunGUIStillLaunchesWails(t *testing.T) {
-	_, file := parseMain(t)
-	if callNamed(funcDecl(t, file, "runGUI"), "wails.Run") == nil {
+	fset, file := parseMain(t)
+	fn := funcDecl(t, file, "runGUI")
+	if callNamed(fn, "wails.Run") == nil {
 		t.Error("runGUI no longer calls wails.Run; the window would not open")
+	}
+	// The Linux prgname fix must run BEFORE wails.Run: GTK fixes WM_CLASS at
+	// window creation, so a later g_set_prgname cannot repair the taskbar
+	// identity (StartupWMClass matching).
+	prg := callNamed(fn, "gui.SetLinuxProgramName")
+	run := callNamed(fn, "wails.Run")
+	if prg == nil {
+		t.Fatal("runGUI no longer calls gui.SetLinuxProgramName; Linux WM_CLASS falls back to argv[0]")
+	}
+	if fset.Position(prg.Pos()).Line >= fset.Position(run.Pos()).Line {
+		t.Error("gui.SetLinuxProgramName must run before wails.Run")
 	}
 }
 
