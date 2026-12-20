@@ -78,6 +78,9 @@ func main() {
 // arguments, which is the one behaviour of the original dispatcher that the CLI
 // must not change.
 func runGUI() {
+	// Linux: fix WM_CLASS before GTK initializes the window (see
+	// gui.SetLinuxProgramName); wails' own ProgramName option lands too late.
+	gui.SetLinuxProgramName()
 	// macOS: a GUI request from outside an .app bundle (terminal `svc --gui`
 	// through the ~/.local/bin symlink) goes through LaunchServices, so the
 	// window gets the registered app name and icon instead of argv[0]'s
