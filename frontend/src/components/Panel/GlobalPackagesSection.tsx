@@ -11,7 +11,7 @@ import {
   InstallGlobalPackage,
   UninstallGlobalPackage,
   UpdateGlobalPackage,
-} from '../../../wailsjs/go/main/App'
+} from '../../../wailsjs/go/gui/App'
 import { GlobalPackage } from '../../types/sdk'
 import { confirmAction } from '../../utils/confirmAction'
 import { errMsg } from '../../utils/error'

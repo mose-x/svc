@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"svc/internal/appcore"
-	"svc/internal/cli"
+	"svc/internal/cli/i18n"
 	"svc/internal/sdk"
 )
 
@@ -83,7 +83,7 @@ func TestNoHomebrewEntryCopyInRepo(t *testing.T) {
 		"Formula/svc.rb",
 		"svc.rb",
 	} {
-		if _, err := os.Stat(name); err == nil {
+		if _, err := os.Stat(repoRootRel + name); err == nil {
 			t.Errorf("%s must not come back: the cask lives in mose-x/homebrew-tap, "+
 				"which recomputes the version and every sha256 from the published "+
 				"release assets. A copy in this repo can only go stale.", name)
@@ -242,7 +242,7 @@ func subsection(chapter, heading string) string {
 // platform-independent.
 func readReadme(t *testing.T, file string) string {
 	t.Helper()
-	raw, err := os.ReadFile(file)
+	raw, err := os.ReadFile(repoRootRel + file)
 	if err != nil {
 		t.Fatalf("read %s: %v", file, err)
 	}
@@ -289,10 +289,13 @@ func cliHelp(t *testing.T, path ...string) string {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	args := append(append([]string{}, path...), "--help")
-	code := cli.Execute(cli.ExecuteInput{
-		Args:      args,
-		Catalogs:  cliCatalogs(),
-		AboutJSON: aboutJSON,
+	code := Execute(ExecuteInput{
+		Args: args,
+		Catalogs: map[string][]byte{
+			i18n.DefaultLang:  repoFile(t, "frontend/src/i18n/zh.json"),
+			i18n.FallbackLang: repoFile(t, "frontend/src/i18n/en.json"),
+		},
+		AboutJSON: repoFile(t, "about.json"),
 		Stdin:     strings.NewReader(""),
 		Stdout:    &stdout,
 		Stderr:    &stderr,
@@ -301,8 +304,8 @@ func cliHelp(t *testing.T, path ...string) string {
 			return nil, errors.New("printing help needs no SVC home")
 		},
 	})
-	if code != cli.ExitOK {
-		t.Fatalf("`svc %s` exited %d, want %d; stderr:\n%s", strings.Join(args, " "), code, cli.ExitOK, stderr.String())
+	if code != ExitOK {
+		t.Fatalf("`svc %s` exited %d, want %d; stderr:\n%s", strings.Join(args, " "), code, ExitOK, stderr.String())
 	}
 	return stdout.String()
 }
@@ -478,8 +481,8 @@ var exitCodeRowRE = regexp.MustCompile(`(?m)^\|\s*(\d+)\s*\|`)
 // the missing one for a generic failure.
 func TestReadmesDocumentEveryExitCode(t *testing.T) {
 	want := []int{
-		cli.ExitOK, cli.ExitError, cli.ExitUsage, cli.ExitNotFound,
-		cli.ExitIntegrity, cli.ExitCanceled, cli.ExitNetwork, cli.ExitBusy,
+		ExitOK, ExitError, ExitUsage, ExitNotFound,
+		ExitIntegrity, ExitCanceled, ExitNetwork, ExitBusy,
 	}
 	for _, readme := range cliReadmes {
 		section := sectionBetween(t, readme.file, readme.section, readme.sectionEnd)
@@ -550,27 +553,27 @@ func TestReadmesStateTheRealSdkCount(t *testing.T) {
 }
 
 // TestReadmesDocumentTheLegacyInvocations ties the compatibility table to
-// cli.Dispatch, the single place that decides which spellings stay on the
+// Dispatch, the single place that decides which spellings stay on the
 // pre-CLI code path. The dispatch assertions come first: documenting a
 // spelling that no longer behaves the way the README says is worse than not
 // documenting it.
 func TestReadmesDocumentTheLegacyInvocations(t *testing.T) {
 	legacy := []struct {
 		args []string
-		want cli.Kind
+		want Kind
 	}{
-		{nil, cli.KindGUI},
-		{[]string{"init"}, cli.KindLegacyInit},
-		{[]string{"setup"}, cli.KindLegacyInit},
-		{[]string{"version"}, cli.KindLegacyVersion},
-		{[]string{"-v"}, cli.KindLegacyVersion},
-		{[]string{"--version"}, cli.KindLegacyVersion},
+		{nil, KindGUI},
+		{[]string{"init"}, KindLegacyInit},
+		{[]string{"setup"}, KindLegacyInit},
+		{[]string{"version"}, KindLegacyVersion},
+		{[]string{"-v"}, KindLegacyVersion},
+		{[]string{"--version"}, KindLegacyVersion},
 	}
 	for _, readme := range cliReadmes {
 		section := sectionBetween(t, readme.file, readme.section, readme.sectionEnd)
 		for _, entry := range legacy {
-			if got := cli.Dispatch(entry.args); got != entry.want {
-				t.Fatalf("cli.Dispatch(%q) = %s, want %s; the READMEs document a dispatch table that no longer exists",
+			if got := Dispatch(entry.args); got != entry.want {
+				t.Fatalf("Dispatch(%q) = %s, want %s; the READMEs document a dispatch table that no longer exists",
 					strings.Join(entry.args, " "), got, entry.want)
 			}
 			if len(entry.args) == 0 {

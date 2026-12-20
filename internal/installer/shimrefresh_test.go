@@ -17,7 +17,7 @@ import (
 )
 
 // newShimTestService wires a Service with the production path-manager/shim
-// wiring (pathmgr delegating to shimmanager, as app.go does) on a temp HOME, so
+// wiring (pathmgr delegating to shimmanager, as internal/gui/app.go does) on a temp HOME, so
 // a refresh can be asserted end to end in shims.json and in the shims dir. The
 // legacy pathmgr fallback writes shell rc files, which is why the shim manager is
 // injected here.

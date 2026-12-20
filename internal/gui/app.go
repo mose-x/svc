@@ -1,8 +1,12 @@
-package main
+// Package gui is the Wails binding facade. It holds no business logic: every
+// method delegates to an internal service assembled by internal/appcore, the
+// same assembly point the CLI uses. Only the entry wiring (main.go) and the
+// go:embed glue (i18n_embed.go) live in the root package; everything else
+// belongs under internal/ (guarded by internal/packaging/repo_layout_test.go).
+package gui
 
 import (
 	"context"
-	_ "embed"
 	"fmt"
 	"os"
 
@@ -23,11 +27,9 @@ import (
 	"svc/internal/update"
 	"svc/internal/wailsrt"
 
+	"github.com/wailsapp/wails/v2/pkg/options"
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
-
-//go:embed about.json
-var aboutJSON []byte
 
 // errUninitialized is returned by bindings whose backing service is only
 // created in startup (registry-dependent). The message matches the original
@@ -95,8 +97,21 @@ func (r *runtimeAdapter) OpenDirectoryDialog(title string) (string, error) {
 
 func (r *runtimeAdapter) Quit() { wailsRuntime.Quit(r.ctx) }
 
-// NewApp creates an App instance
-func NewApp() *App {
+// BackgroundColour returns the native window background matching the saved
+// theme, so the frame shown before the WebView's first paint is theme-coloured
+// rather than a blank flash. It is a package function, not a method, so it
+// stays out of the Wails binding surface.
+func BackgroundColour(a *App) *options.RGBA {
+	if a.settings != nil && a.settings.Get().Theme == "light" {
+		return &options.RGBA{R: 0xf5, G: 0xf5, B: 0xf5, A: 0xff}
+	}
+	return &options.RGBA{R: 0x14, G: 0x14, B: 0x14, A: 0xff}
+}
+
+// NewApp creates an App instance. aboutJSON is the embedded about.json passed
+// in from the root package: go:embed can only reach files inside its own
+// directory tree, so the embed itself must stay at the repo root.
+func NewApp(aboutJSON []byte) *App {
 	home, err := appcore.OpenHome(aboutJSON)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to %v\n", err)
@@ -114,8 +129,8 @@ func NewApp() *App {
 	}
 }
 
-// startup called on application launch
-func (a *App) startup(ctx context.Context) {
+// Startup is called on application launch (wails OnStartup).
+func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	rt := &runtimeAdapter{ctx: ctx}
 
@@ -144,8 +159,8 @@ func (a *App) startup(ctx context.Context) {
 	migrate.MaybeShowLegacyMigrationPrompt(ctx, rt)
 }
 
-// shutdown called on application exit
-func (a *App) shutdown(ctx context.Context) {
+// Shutdown is called on application exit (wails OnShutdown).
+func (a *App) Shutdown(ctx context.Context) {
 	logger.Info("Application shutting down...")
 	if a.installerSvc != nil {
 		a.installerSvc.CancelAll()

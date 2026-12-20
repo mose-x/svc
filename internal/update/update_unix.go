@@ -90,7 +90,7 @@ func secureUpdatePayload(fixedPath string) (string, error) {
 // Dock, Launchpad and Spotlight. It has to agree with wails.json's
 // info.productName, which is what both Info.plist templates are rendered from;
 // nothing at build time derives one from the other, so displayname_test.go in
-// the root package pins the two together.
+// internal/gui pins the two together.
 const bundleDisplayName = "SVC"
 
 // buildBundleInfoSync renders the sh snippet that keeps a macOS .app bundle's

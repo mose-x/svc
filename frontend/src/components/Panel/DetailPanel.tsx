@@ -51,7 +51,7 @@ import {
   CheckSystemConflicts,
   UninstallVersion,
   CancelInstall,
-} from '../../../wailsjs/go/main/App'
+} from '../../../wailsjs/go/gui/App'
 import { EventsOn } from '../../../wailsjs/runtime/runtime'
 import { formatBytes } from '../../utils/format'
 import { externalManagerName } from '../../constants/sdk'

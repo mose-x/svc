@@ -7,6 +7,7 @@ import (
 
 	"svc/internal/cli"
 	"svc/internal/config"
+	"svc/internal/gui"
 	"svc/internal/logger"
 	"svc/internal/shim"
 	"svc/internal/shimmanager"
@@ -17,8 +18,16 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 )
 
+// The root package holds only entry wiring and go:embed glue: an embed can
+// only reach files inside its own directory tree, and frontend/ and about.json
+// sit at the repo root. Everything else lives under internal/ (guarded by
+// internal/packaging/repo_layout_test.go).
+
 //go:embed all:frontend/dist
 var assets embed.FS
+
+//go:embed about.json
+var aboutJSON []byte
 
 func main() {
 	// 1. If invoked as a shim (argv[0] is a known SDK command name), run the
@@ -55,21 +64,14 @@ func main() {
 // arguments, which is the one behaviour of the original dispatcher that the CLI
 // must not change.
 func runGUI() {
-	app := NewApp()
-
-	// Match the native window background to the saved theme so the frame shown
-	// before the WebView's first paint is theme-coloured, not a blank flash.
-	bg := &options.RGBA{R: 0x14, G: 0x14, B: 0x14, A: 0xff}
-	if app.settings != nil && app.settings.Get().Theme == "light" {
-		bg = &options.RGBA{R: 0xf5, G: 0xf5, B: 0xf5, A: 0xff}
-	}
+	app := gui.NewApp(aboutJSON)
 
 	err := wails.Run(&options.App{
 		Title:            "SVC",
 		Width:            1200,
 		Height:           800,
 		DisableResize:    true,
-		BackgroundColour: bg,
+		BackgroundColour: gui.BackgroundColour(app),
 		// Disallow a second instance: a duplicate launch would open a second
 		// window over the first. The lock is held for the process lifetime on
 		// all platforms (win/mac/linux).
@@ -77,8 +79,8 @@ func runGUI() {
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		OnStartup:  app.startup,
-		OnShutdown: app.shutdown,
+		OnStartup:  app.Startup,
+		OnShutdown: app.Shutdown,
 		Bind: []interface{}{
 			app,
 		},

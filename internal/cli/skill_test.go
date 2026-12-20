@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"os"
@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"svc/internal/cli"
 )
 
 // The agent skill in skills/svc is documentation an AI agent reads instead of
@@ -28,13 +26,13 @@ var skillFiles = []string{
 // skillCommands is the reference table: the file the completeness guard reads.
 const skillCommands = "skills/svc/references/commands.md"
 
-// legacyInvocations name commands main.go answers before cli.Dispatch sees
+// legacyInvocations name commands main.go answers before Dispatch sees
 // argv, so they are real invocations that commandTree cannot report.
 var legacyInvocations = []string{"init", "setup", "version"}
 
 func readSkillFile(t *testing.T, path string) string {
 	t.Helper()
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(repoRootRel + path)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}
@@ -105,8 +103,8 @@ func TestSkillReferenceDocumentsEveryCliCommand(t *testing.T) {
 // one that never sees 7 will report a busy lock as a failure.
 func TestSkillListsTheRealExitCodes(t *testing.T) {
 	want := []int{
-		cli.ExitOK, cli.ExitError, cli.ExitUsage, cli.ExitNotFound,
-		cli.ExitIntegrity, cli.ExitCanceled, cli.ExitNetwork, cli.ExitBusy,
+		ExitOK, ExitError, ExitUsage, ExitNotFound,
+		ExitIntegrity, ExitCanceled, ExitNetwork, ExitBusy,
 	}
 	body := readSkillFile(t, "skills/svc/SKILL.md")
 	seen := map[int]bool{}

@@ -15,7 +15,7 @@ type FileFilter struct {
 
 // Runtime is the minimal Wails runtime surface required by the service
 // layer. Production code implements it with an adapter over
-// github.com/wailsapp/wails/v2/pkg/runtime (see app.go); tests use fakes.
+// github.com/wailsapp/wails/v2/pkg/runtime (see internal/gui/app.go); tests use fakes.
 type Runtime interface {
 	// Context returns the Wails runtime context: the event source for
 	// install:progress / install:versions-refreshed / update:progress, the

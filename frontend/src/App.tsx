@@ -9,11 +9,7 @@ import HomePage from './components/HomePage/HomePage'
 import PathModal from './components/PathModal/PathModal'
 import SettingsPage from './components/Settings/SettingsPage'
 import { SdkStatus, SdkType, InstallProgress, ScanProgress } from './types/sdk'
-import {
-  GetAllSdkStatus,
-  GetSettings,
-  GetAppInfo,
-} from '../wailsjs/go/main/App'
+import { GetAllSdkStatus, GetSettings, GetAppInfo } from '../wailsjs/go/gui/App'
 import {
   EventsOn,
   WindowSetLightTheme,

@@ -40,16 +40,21 @@ Key rules (full rules take precedence from the hook repo):
 - Storage/migration: `internal/storage/*_test.go`
 - Updater: `internal/update/*_test.go` (script rendering, sha256, ParseAppInfo)
 - Settings/proxy/helpers/pkgmgr/logmgr/wailsrt: `internal/<pkg>/*_test.go`
-- Installer template: `internal/packaging/project_nsi_test.go`
+- Installer template: `internal/packaging/project_nsi_test.go`; root layout guard: `internal/packaging/repo_layout_test.go`
 - RC file (Unix): `internal/shimmanager/rcfile_unix_test.go`
-- Shared bootstrap: `internal/appcore/appcore_test.go`; the GUI/CLI drift guard is `app_startup_test.go` in the root package
+- Shared bootstrap: `internal/appcore/appcore_test.go`; the GUI/CLI drift guard is `internal/gui/app_startup_test.go`
 - Operation lock: `internal/svclock/svclock_test.go`; windowless spawn: `internal/detach/*_test.go` including the `nospawn_guard_test.go` AST guard
 - CLI shell: `internal/cli/*_test.go` — one `cmd_<group>_test.go` per command group, plus the output layer (`output_test.go`, `format_test.go`), progress (`progress_test.go`), exit codes (`exitcode_test.go`), options/mode/confirm and `root_test.go`
 - CLI runtime and catalogs: `internal/cli/clirt/*_test.go`, `internal/cli/i18n/*_test.go` (`catalog_drift_test.go` pins the CLI reader to the frontend's `error.ts`)
 - CLI/GUI parity guards: `internal/cli/output_guard_test.go` (wording shared with the GUI, no dead `cli` keys), `progress_guard_test.go` (progress text read back out of the TSX), `events_guard_test.go` (event names), `dispatch_test.go` (legacy dispatch + SDK name collisions), `cmd_import_test.go` (`TestNoCliCommandReachesForAFileDialog`)
-- README guards: `readme_test.go` in the root package — the Homebrew install path, and the CLI chapter walked against the live command tree
+- README/skill guards: `internal/cli/readme_test.go` + `internal/cli/skill_test.go` — the Homebrew install path, and the CLI chapter walked against the live command tree
+- GUI facade: `internal/gui/*_test.go` — operation logging, assembly drift, the display-name surfaces (`displayname_test.go`)
 
 ## Command-Line Shell
+
+### Root package layout (hard rule)
+
+The root package holds **only** `main.go` (entry wiring), `i18n_embed.go` (go:embed glue) and `i18n_embed_test.go` (the guard for that glue). **Every other Go file lives under `internal/<pkg>`.** The embeds cannot move: `go:embed` only reaches files inside its own directory tree, and `frontend/` + `about.json` sit at the repo root. The Wails binding facade is `internal/gui` (package `gui`); the root embeds `about.json` and passes the bytes in. `internal/packaging/repo_layout_test.go` fails by name if a new `.go` file appears at the root — do not add exceptions without changing that guard and this rule together.
 
 `svc` is one binary with two shells. `main.go` asks `cli.Dispatch(os.Args[1:])` which one handles argv: no arguments launches the GUI, `init` / `setup` / `version` / `-v` / `--version` keep their original pre-CLI code paths byte for byte, and everything else goes to the cobra tree.
 
@@ -57,6 +62,7 @@ Key rules (full rules take precedence from the hook repo):
 - `internal/cli/clirt` — the runtime adapter (signals, quit) behind an interface, so the tree is testable without Wails.
 - `internal/cli/i18n` — reads the GUI's own catalogs. The root package embeds `frontend/src/i18n/{zh,en}.json` (`i18n_embed.go`) and passes the bytes in, because only the root package can see `frontend/`.
 - `internal/appcore` — the service bootstrap both shells share. A CLI command never constructs a service itself.
+- `internal/gui` — the Wails binding facade (`App`). Thin delegates only; assembly stays in `appcore`. Exported methods are part of the frontend binding surface (`frontend/wailsjs/go/gui/App.*`).
 
 ### Contracts a new command must keep
 
