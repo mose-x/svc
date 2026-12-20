@@ -196,33 +196,73 @@ func DetectSdkRoot(binDir string, sdkType string) string {
 	if strings.ToLower(filepath.Base(candidate)) == "bin" {
 		candidate = filepath.Dir(candidate)
 	}
+	start := candidate
 
-	// Verify root directory
-	switch sdkType {
-	case "go":
-		if _, err := os.Stat(filepath.Join(candidate, "bin")); err == nil {
-			return candidate
-		}
-		return "" // validation failed
-	case "jdk":
-		if _, err := os.Stat(filepath.Join(candidate, "release")); err == nil {
-			return candidate
-		}
-		return "" // validation failed
-	case "nodejs":
-		// Node.js root contains the node executable
-		for _, ext := range []string{"", ".exe"} {
-			if _, err := os.Stat(filepath.Join(candidate, "node"+ext)); err == nil {
-				return candidate
+	if validatesAsSdkRoot(candidate, sdkType) {
+		return candidate
+	}
+	// Extracted archives usually wrap the SDK root in one top-level directory
+	// (go1.27.tar.gz -> go/, a JDK tarball -> jdk-17.0.x/). Descend through a
+	// chain of single directories, re-validating at each level, so an import
+	// of a vendor tarball finds the same root the install flow produces.
+	if hasSdkRootRule(sdkType) {
+		for depth := 0; depth < 3; depth++ {
+			entries, err := os.ReadDir(candidate)
+			if err != nil {
+				break
 			}
-			if _, err := os.Stat(filepath.Join(candidate, "bin", "node"+ext)); err == nil {
+			var dirs []string
+			for _, e := range entries {
+				if e.IsDir() {
+					dirs = append(dirs, e.Name())
+				}
+			}
+			if len(dirs) != 1 {
+				break
+			}
+			candidate = filepath.Join(candidate, dirs[0])
+			if validatesAsSdkRoot(candidate, sdkType) {
 				return candidate
 			}
 		}
 		return "" // validation failed
 	}
 	// No validation rule for this SDK type: return the candidate unchanged.
-	return candidate
+	return start
+}
+
+// hasSdkRootRule reports whether DetectSdkRoot can validate a root for this
+// SDK type at all.
+func hasSdkRootRule(sdkType string) bool {
+	switch sdkType {
+	case "go", "jdk", "nodejs":
+		return true
+	}
+	return false
+}
+
+// validatesAsSdkRoot applies the per-SDK root layout rule.
+func validatesAsSdkRoot(candidate, sdkType string) bool {
+	switch sdkType {
+	case "go":
+		_, err := os.Stat(filepath.Join(candidate, "bin"))
+		return err == nil
+	case "jdk":
+		_, err := os.Stat(filepath.Join(candidate, "release"))
+		return err == nil
+	case "nodejs":
+		// Node.js root contains the node executable
+		for _, ext := range []string{"", ".exe"} {
+			if _, err := os.Stat(filepath.Join(candidate, "node"+ext)); err == nil {
+				return true
+			}
+			if _, err := os.Stat(filepath.Join(candidate, "bin", "node"+ext)); err == nil {
+				return true
+			}
+		}
+		return false
+	}
+	return false
 }
 
 // DeduplicateEntries dedupes entries by SDK type + path, keeping only one
