@@ -95,7 +95,7 @@ svc self update                   # 更新 SVC 自己
 
 `svc <命令> --help` 会打印该命令的完整说明、参数与退出码。
 
-shim 跟随 SDK bin 目录的实际内容，而不只是安装时的快照：之后装的工具（`pip install ruff`、`npm install -g yarn`、`gem install ……`）会在下一次写级启动、`svc doctor`、同版本 `svc switch`、以及 `svc pkg install/update/uninstall` 刚结束时获得 shim。stale 条目（工具被卸载、版本目录被重置）以同样方式清理。另外，激活 SDK 的用户全局工具目录——`GOPATH/bin`、`CARGO_HOME/bin`、`~/.dotnet/tools`、`~/.pub-cache/bin`、`COMPOSER_HOME/vendor/bin`——是 `~/.svc.rc`（Windows 上为注册表 PATH）里的普通 PATH 条目，绝不是 shim：它们天生跨版本。Android 的 `platform-tools` 与 `emulator` 也在 shim 扫描范围内，`sdkmanager` 后装 likewise 可达。
+shim 跟随 SDK bin 目录的实际内容，而不只是安装时的快照：之后装的工具（`pip install ruff`、`npm install -g yarn`、`gem install ……`）会在下一次写级启动、`svc doctor`、同版本 `svc switch`、以及 `svc pkg install/update/uninstall` 刚结束时获得 shim。stale 条目（工具被卸载、版本目录被重置）以同样方式清理。另外，激活 SDK 的用户全局工具目录——`GOPATH/bin`、`CARGO_HOME/bin`、`~/.dotnet/tools`、`~/.pub-cache/bin`、`COMPOSER_HOME/vendor/bin`——是 `~/.svc.rc`（Windows 上为注册表 PATH）里的普通 PATH 条目，绝不是 shim：它们天生跨版本。Android 的 `platform-tools` 与 `emulator` 也在 shim 扫描范围内，`sdkmanager` 后装同样可达。未登记 shim 命令的 argv0 会以退出码 1 拒绝并提示 `svc doctor`——绝不落回 svc CLI，因此 `ruff --version` 这类探活不可能拿 svc 的版本假成功。
 
 在 Windows 上，终端里的 `svc` 命中的是 `~/.svc/shims` 里的控制台子系统 shim（应用首次启动或 `svc init` 时把该目录加入 PATH）。app 二进制本身是 GUI 子系统：cmd.exe 不会等待它，交互式输出也看不见，所以 shim 把整个调用转发给 app 二进制、中继标准输入输出、并以 app 的退出码退出。管道、`svc ... && ...`、`%ERRORLEVEL%` 的表现与原生 CLI 工具完全一致。app 会把自己的路径记录到 `settings.json`（`appPath`），安装目录搬走后 shim 依然找得到。
 
