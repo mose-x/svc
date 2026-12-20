@@ -141,6 +141,13 @@ if [ -f "$plist" ] && [ -x /usr/libexec/PlistBuddy ]; then
                 /usr/libexec/PlistBuddy -c "Add :$key string $new_ver" "$plist" 2>/dev/null || true
         done
     fi
+    # LaunchServices caches the bundle name at registration time, so a plist
+    # stamp alone leaves Launchpad and Spotlight showing the old name until
+    # the database refreshes on its own (which can take a logout). Force it.
+    lsreg="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+    if [ -x "$lsreg" ]; then
+        "$lsreg" -f "$(dirname "$plist")/.." 2>/dev/null || true
+    fi
 fi`, exeQ, shellQuote(bundleDisplayName))
 }
 
