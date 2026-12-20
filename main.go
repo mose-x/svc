@@ -19,6 +19,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 )
 
 // The root package holds only entry wiring and go:embed glue: an embed can
@@ -31,6 +32,14 @@ var assets embed.FS
 
 //go:embed about.json
 var aboutJSON []byte
+
+// appIconPNG is the transparent app icon. Linux has no bundle resource to
+// load it from, so the window/taskbar icon must be handed to Wails explicitly
+// (options.Linux.Icon); without it the running window shows a generic icon
+// even though the installed .desktop entry has the right one.
+//
+//go:embed build/appicon.png
+var appIconPNG []byte
 
 func main() {
 	// 1. If invoked as a shim (argv[0] is a known SDK command name), run the
@@ -91,6 +100,17 @@ func runGUI() {
 		SingleInstanceLock: &options.SingleInstanceLock{UniqueId: "svc"},
 		AssetServer: &assetserver.Options{
 			Assets: assets,
+		},
+		// Linux identity: without ProgramName the WM_CLASS falls back to
+		// argv[0] ("svc", lowercase) and the taskbar cannot match the
+		// .desktop entry (StartupWMClass=SVC); without Icon the running
+		// window shows a generic icon. WebviewGpuPolicy stays Never: a nil
+		// Linux options used to imply it (wails issue 2977), and the zero
+		// value of a non-nil struct would silently switch to Always.
+		Linux: &linux.Options{
+			ProgramName:      "SVC",
+			Icon:             appIconPNG,
+			WebviewGpuPolicy: linux.WebviewGpuPolicyNever,
 		},
 		OnStartup:  app.Startup,
 		OnShutdown: app.Shutdown,

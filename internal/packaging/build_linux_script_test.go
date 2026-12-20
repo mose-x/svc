@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -208,5 +209,27 @@ func TestBuildYmlShipsFourLinuxVariants(t *testing.T) {
 	// the first linux bare match, so -22 has to sort before -24.
 	if !strings.Contains(content, "staging/svc-*") {
 		t.Error("release upload no longer uses the sorted staging/svc-* glob; old updaters could pick the -24 binary on a 4.0 system")
+	}
+}
+
+// TestDesktopEntryMatchesTheRunningWindow pins the taskbar identity: the
+// .desktop StartupWMClass must equal options.Linux.ProgramName in main.go
+// ("SVC"), or GNOME/KDE cannot match the running window to the entry and the
+// taskbar shows a generic icon and the lowercase argv[0] name.
+func TestDesktopEntryMatchesTheRunningWindow(t *testing.T) {
+	root := findRepoRoot(t)
+	data, err := os.ReadFile(filepath.Join(root, "scripts", "build-linux.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "StartupWMClass=SVC") {
+		t.Error(".desktop entry has no StartupWMClass=SVC; the taskbar cannot match the running window")
+	}
+	mainGo, err := os.ReadFile(filepath.Join(root, "main.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !regexp.MustCompile(`ProgramName:\s*"SVC"`).Match(mainGo) {
+		t.Error("main.go no longer sets Linux ProgramName to SVC; it must agree with StartupWMClass")
 	}
 }
