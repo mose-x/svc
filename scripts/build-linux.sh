@@ -87,6 +87,10 @@ trap '[ -n "$VERSION" ] && git checkout about.json wails.json 2>/dev/null' EXIT
 wails build -platform "linux/$ARCH" -o svc $WAILS_TAGS
 ASSET_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${ABI_SUFFIX}"
 mv "build/bin/svc" "build/bin/${ASSET_NAME}"
+# wails writes the binary 0700; fpm preserves source modes, so without this
+# the deb/rpm install /usr/bin/svc root-only and no ordinary user can run the
+# CLI (or the GUI from a desktop entry).
+chmod 0755 "build/bin/${ASSET_NAME}"
 
 # --- Build .deb and .rpm with a .desktop entry + hicolor icons so the app
 # shows up in application launchers with a proper icon.
