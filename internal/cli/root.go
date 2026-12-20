@@ -175,7 +175,9 @@ func (r *runner) newRootCommand() *cobra.Command {
 		Use:   "svc",
 		Short: "SDK version control",
 		Long: "svc installs, switches and manages multiple versions of 14 SDKs.\n" +
-			"Running svc with no arguments launches the graphical application.\n" +
+			"Running svc with no arguments prints this help; the graphical\n" +
+			"application starts from its desktop entry (Start menu, Applications\n" +
+			"or the app launcher).\n" +
 			"\n" +
 			"The commands that predate the CLI keep their original behaviour and\n" +
 			"output, and are therefore not listed below:\n" +
@@ -196,6 +198,12 @@ func (r *runner) newRootCommand() *cobra.Command {
 			return r.resolveOptions()
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// Bare `svc` is a help request (exit 0). Flags but no command
+			// (`svc --json`) is still a usage error: a script that set output
+			// options meant to run something.
+			if cmd.Flags().NFlag() == 0 {
+				return cmd.Help()
+			}
 			return &UsageError{errNoCommand}
 		},
 	}
@@ -227,6 +235,12 @@ func (r *runner) newRootCommand() *cobra.Command {
 	flags.BoolVar(&r.flags.noWait, "no-wait", false, "fail instead of waiting when another svc operation holds the lock")
 	flags.StringVar(&r.flags.lang, "lang", "", "message language, zh or en (default: $SVC_LANG, then settings.json)")
 	flags.StringVar(&r.flags.installPath, "install-path", "", "operate on this SVC home instead of the configured one; not saved")
+	// --gui is the desktop-entry carrier (Linux .desktop Exec, Windows
+	// shortcuts). Dispatch intercepts a lone --gui before cobra sees it; the
+	// flag is registered hidden so `svc --gui <command>` parses instead of
+	// erroring, and help never teaches it.
+	flags.Bool("gui", false, "launch the graphical application (used by desktop entries)")
+	_ = flags.MarkHidden("gui")
 
 	r.addCommands(root)
 	return root

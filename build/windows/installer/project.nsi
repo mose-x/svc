@@ -163,8 +163,8 @@ Section
     # in-app window logo still loads the transparent #3 resource from the exe.
     File "..\icon-white.ico"
 
-    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" "" "$INSTDIR\icon-white.ico"
-    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" "" "$INSTDIR\icon-white.ico"
+    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" " --gui" "$INSTDIR\icon-white.ico"
+    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" " --gui" "$INSTDIR\icon-white.ico"
 
     !insertmacro wails.associateFiles
     !insertmacro wails.associateCustomProtocols

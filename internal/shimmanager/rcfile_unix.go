@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"svc/internal/config"
@@ -65,7 +66,13 @@ func (m *Manager) generateRcContent(envVars []envVarEntry) string {
 	} else {
 		lines = append(lines, fmt.Sprintf("export SVC_HOME=%s", shellSingleQuote(svcHome)))
 	}
-	lines = append(lines, `export PATH="$SVC_HOME/shims:$PATH"`)
+	if runtime.GOOS == "darwin" {
+		// ~/.local/bin holds the svc CLI symlink (ensureCliLink); the DMG
+		// install has no other PATH entry for the CLI.
+		lines = append(lines, `export PATH="$SVC_HOME/shims:$HOME/.local/bin:$PATH"`)
+	} else {
+		lines = append(lines, `export PATH="$SVC_HOME/shims:$PATH"`)
+	}
 
 	if len(envVars) > 0 {
 		lines = append(lines, "")

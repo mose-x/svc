@@ -199,3 +199,24 @@ func TestSvckillVbs(t *testing.T) {
 		}
 	}
 }
+
+// TestProjectNSI_ShortcutsLaunchTheGUI pins the desktop-entry contract: both
+// shortcuts pass --gui, because bare `svc` prints help since the CLI became
+// the default terminal behaviour. A shortcut without the argument would open
+// a help text in a console instead of the window.
+func TestProjectNSI_ShortcutsLaunchTheGUI(t *testing.T) {
+	nsiPath := filepath.Join(findRepoRoot(t), "build", "windows", "installer", "project.nsi")
+	data, err := os.ReadFile(nsiPath)
+	if err != nil {
+		t.Skipf("project.nsi not found: %v", err)
+	}
+	content := string(data)
+	for _, want := range []string{
+		`CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" " --gui" "$INSTDIR\icon-white.ico"`,
+		`CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" " --gui" "$INSTDIR\icon-white.ico"`,
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("project.nsi missing shortcut with --gui: %s", want)
+		}
+	}
+}

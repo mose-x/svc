@@ -23,7 +23,7 @@ On Apple Silicon (`arm64`) the app is ad-hoc signed instead — the kernel refus
 
 ## Hard rules
 
-- **Never run bare `svc`.** It launches the GUI and does not return.
+- **Bare `svc` prints help and exits 0.** The GUI starts from its desktop entry, never from a terminal command; builds older than v3.2 launched the GUI on bare `svc` and never returned, so always pass a command.
 - **Pass `--yes` to every mutating command.** There is no interactive fallback: a command that would prompt refuses on a pipe (exit 2), and no command ever opens a dialog. A path is always an argument.
 - **stdout is results and nothing else.** Progress, warnings, lock notices and hints go to stderr, so `svc current nodejs`, `svc dir nodejs` and `svc list --json` are safe to capture.
 - **Parse with `--json`, never by splitting text.** It emits exactly one JSON document on stdout; progress becomes one JSON object per line on stderr.

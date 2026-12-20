@@ -99,7 +99,7 @@ cat > "$STAGING/share/applications/sdkversioncontrol.desktop" <<'DESKTOP'
 Type=Application
 Name=SVC
 Comment=Manage SDK versions in one place
-Exec=/usr/bin/svc
+Exec=/usr/bin/svc --gui
 Icon=sdkversioncontrol
 Terminal=false
 Categories=Development;

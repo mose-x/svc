@@ -100,13 +100,17 @@ func TestMainDecidesThroughTheCliPackage(t *testing.T) {
 	if dispatch == nil {
 		t.Fatal("main does not call cli.Dispatch; the compatibility table in internal/cli is no longer the thing deciding argv")
 	}
-	// argv minus the program name: Dispatch keys on the first element, so
-	// passing os.Args whole would make it read "svc" as the command.
-	if len(dispatch.Args) != 1 {
-		t.Fatalf("cli.Dispatch got %d arguments, want one", len(dispatch.Args))
+	// argv minus the program name plus argv0: Dispatch keys on the first
+	// element and on the bundle shape of argv0, so passing os.Args whole
+	// would make it read "svc" as the command.
+	if len(dispatch.Args) != 2 {
+		t.Fatalf("cli.Dispatch got %d arguments, want two", len(dispatch.Args))
 	}
 	if got := render(t, fset, dispatch.Args[0]); got != "os.Args[1:]" {
-		t.Errorf("cli.Dispatch(%s), want cli.Dispatch(os.Args[1:])", got)
+		t.Errorf("cli.Dispatch first arg = %s, want os.Args[1:]", got)
+	}
+	if got := render(t, fset, dispatch.Args[1]); got != "os.Args[0]" {
+		t.Errorf("cli.Dispatch second arg = %s, want os.Args[0]", got)
 	}
 	// The GUI launch moved into runGUI when the switch replaced the fallthrough,
 	// and it must stay there: a wails.Run reachable from main outside that
