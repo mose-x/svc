@@ -156,20 +156,32 @@ jobs:
 
   # ====== Linux ======
   build-linux:
-    # Wails v2 targets webkit2gtk-4.0 (pkg-config 'webkit2gtk-4.0'), which
-    # Ubuntu 24.04 (noble) removed in favor of 4.1. Wails v2 does not yet
-    # support 4.1 (that lands in Wails v3), so pin to ubuntu-22.04 (jammy)
-    # where libwebkit2gtk-4.0-dev is still available. Linux ARM64 cannot be
+    # Two WebKit ABIs ship side by side: -22 (webkit2gtk-4.0, jammy) and -24
+    # (webkit2gtk-4.1, noble -- 24.04 dropped 4.0). Wails v2.12 supports both;
+    # 4.1 is selected with -tags webkit2_41 (see scripts/build-linux.sh). The
+    # rpm stays 4.0-only and is built by the 4.0 jobs. Linux ARM64 cannot be
     # cross-compiled from amd64 because Wails links webkit2gtk/gtk+-3.0 via
-    # CGO; use a native arm64 runner instead.
+    # CGO; use native arm64 runners instead.
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: amd64
             runner: ubuntu-22.04
+            webkit: '4.0'
+            suffix: '22'
           - arch: arm64
             runner: ubuntu-22.04-arm
+            webkit: '4.0'
+            suffix: '22'
+          - arch: amd64
+            runner: ubuntu-24.04
+            webkit: '4.1'
+            suffix: '24'
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            webkit: '4.1'
+            suffix: '24'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
@@ -205,12 +217,12 @@ jobs:
         # about.json, builds the bare binary, and wraps it in .deb/.rpm with a
         # .desktop entry + hicolor icons.
         shell: bash
-        run: bash scripts/build-linux.sh "$VERSION" "${{ matrix.arch }}"
+        run: bash scripts/build-linux.sh "$VERSION" "${{ matrix.arch }}" "${{ matrix.webkit }}"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: linux-${{ matrix.arch }}-assets
+          name: linux-${{ matrix.arch }}-${{ matrix.suffix }}-assets
           path: build/bin/svc-${{ env.VERSION }}-*
 
   # ====== Release ======
@@ -272,6 +284,10 @@ jobs:
         # releases/latest until a stable tag supersedes it.
         uses: softprops/action-gh-release@v2
         with:
+          # Alphabetical glob order is load-bearing for Linux: updaters older
+          # than the 22/24 split pick the FIRST bare asset matching
+          # linux+arch, so the 4.0 (-22) variant must sort before -24. Keep
+          # the suffixes numeric so -22 < -24, and keep this a sorted glob.
           files: |
             staging/svc-*
             staging/sha256sums.txt

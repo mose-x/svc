@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 # Build the Linux bare binary, .deb, and .rpm for svc.
 #
-# Usage:   ./scripts/build-linux.sh <version> [arch]
+# Usage:   ./scripts/build-linux.sh <version> [arch] [webkit]
 #   version:  release version, e.g. 1.1.0
 #   arch:     amd64 | arm64  (default: native GOARCH)
+#   webkit:   4.0 | 4.1      (default: 4.0)
 #
-# Produces in build/bin/:
-#   svc-<ver>-linux-<x64|arm64>          (self-update)
-#   svc-<ver>-linux-<x64|arm64>.deb      (first-install)
-#   svc-<ver>-linux-<x64|arm64>.rpm
+# Produces in build/bin/ (suffix 22 = webkit 4.0 / Ubuntu 22.04 jammy,
+# 24 = webkit 4.1 / Ubuntu 24.04 noble, which dropped 4.0):
+#   svc-<ver>-linux-<x64|arm64>-<22|24>      (bare binary, self-update)
+#   svc-<ver>-linux-<x64|arm64>-<22|24>.deb  (first-install)
+#   svc-<ver>-linux-<x64|arm64>.rpm          (webkit 4.0 variant only;
+#                                             rpm distros still ship 4.0)
 #
 # Prereqs: Go 1.25+, Node 18+, Wails CLI, jq, fpm (ruby gem),
-#   libgtk-3-dev libwebkit2gtk-4.0-dev libayatana-appindicator3-dev librsvg2-dev,
-#   python3-pil. Wails v2 targets webkit2gtk-4.0 (ubuntu-22.04/jammy); 4.1 is
-#   Wails v3 only. Linux ARM64 cannot be cross-compiled (webkit2gtk CGO), so run
-#   this script on a native arm64 host for arm64.
+#   libgtk-3-dev libwebkit2gtk-<4.0|4.1>-dev libayatana-appindicator3-dev
+#   librsvg2-dev, python3-pil. Wails v2.12 links webkit2gtk-4.0 by default and
+#   4.1 with -tags webkit2_41. Linux ARM64 cannot be cross-compiled (webkit2gtk
+#   CGO), so run this script on a native arm64 host for arm64.
 #
 # This script is the single source of truth for the Linux packaging steps;
 # .github/workflows/build.yml calls it so CI and local builds produce identical
@@ -43,12 +46,22 @@ else
   RPM_ARCH="aarch64"
 fi
 
+# WebKit ABI variant. Wails v2.12 selects the pkg-config module via the
+# webkit2_41 build tag; the asset suffix tells the updater (and the user)
+# which ABI a binary is linked against. 4.0 -> 22 (jammy), 4.1 -> 24 (noble).
+WEBKIT="${3:-4.0}"
+case "$WEBKIT" in
+  4.0) ABI_SUFFIX="22"; WAILS_TAGS="";           DEB_WEBKIT_DEP="libwebkit2gtk-4.0-37" ;;
+  4.1) ABI_SUFFIX="24"; WAILS_TAGS="-tags webkit2_41"; DEB_WEBKIT_DEP="libwebkit2gtk-4.1-0" ;;
+  *) echo "unsupported webkit: $WEBKIT (want 4.0|4.1)" >&2; exit 1 ;;
+esac
+
 # --- System dependencies (idempotent; safe to re-run). Requires sudo.
-if ! pkg-config --exists webkit2gtk-4.0 2>/dev/null; then
+if ! pkg-config --exists "webkit2gtk-$WEBKIT" 2>/dev/null; then
   echo "Installing system dependencies (requires sudo)..."
   sudo apt-get update
   sudo apt-get install -y \
-    libgtk-3-dev libwebkit2gtk-4.0-dev \
+    libgtk-3-dev "libwebkit2gtk-$WEBKIT-dev" \
     libayatana-appindicator3-dev librsvg2-dev \
     ruby ruby-dev python3-pil
 fi
@@ -70,13 +83,14 @@ trap '[ -n "$VERSION" ] && git checkout about.json wails.json 2>/dev/null' EXIT
 # --- Build the bare binary.
 # -o sets the exact output name (wails does NOT append an arch suffix when
 # -o is given), so build/bin/svc is ready to rename as-is.
-wails build -platform "linux/$ARCH" -o svc
-ASSET_NAME="svc-${VERSION}-linux-${ASSET_ARCH}"
+# WAILS_TAGS is intentionally unquoted: it is either empty or "-tags webkit2_41".
+wails build -platform "linux/$ARCH" -o svc $WAILS_TAGS
+ASSET_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${ABI_SUFFIX}"
 mv "build/bin/svc" "build/bin/${ASSET_NAME}"
 
 # --- Build .deb and .rpm with a .desktop entry + hicolor icons so the app
 # shows up in application launchers with a proper icon.
-DEB_NAME="svc-${VERSION}-linux-${ASSET_ARCH}.deb"
+DEB_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${ABI_SUFFIX}.deb"
 RPM_NAME="svc-${VERSION}-linux-${ASSET_ARCH}.rpm"
 STAGING="$(mktemp -d)"
 mkdir -p "$STAGING/share/applications"
@@ -106,27 +120,40 @@ done
 fpm -s dir -t deb \
   -n svc -v "${PKG_VER}" -a "${DEB_ARCH}" \
   --depends libgtk-3-0 \
-  --depends libwebkit2gtk-4.0-37 \
+  --depends "$DEB_WEBKIT_DEP" \
   --depends libayatana-appindicator3-1 \
   --depends librsvg2-2 \
   --description "SVC" \
+  --url "https://github.com/mose-x/svc" \
+  --maintainer "mose-x <602187256@qq.com>" \
   -p "build/bin/${DEB_NAME}" \
   "build/bin/${ASSET_NAME}=/usr/bin/svc" \
   "$STAGING/share/=/usr/share/"
 
-fpm -s dir -t rpm \
-  -n svc -v "${PKG_VER}" -a "${RPM_ARCH}" \
-  --depends gtk3 \
-  --depends webkit2gtk3 \
-  --depends libayatana-appindicator3 \
-  --depends librsvg2 \
-  --description "SVC" \
-  -p "build/bin/${RPM_NAME}" \
-  "build/bin/${ASSET_NAME}=/usr/bin/svc" \
-  "$STAGING/share/=/usr/share/"
+# RPM: only the 4.0 variant. Fedora/RHEL ship webkit2gtk4.0 (the webkit2gtk3
+# package name is a virtual provides of it), and the 4.0 binary runs there;
+# a 4.1 rpm would need a different dependency name (webkit2gtk4.1) and buys
+# nothing today. If that changes, the dep must be webkit2gtk4.1, not
+# webkit2gtk3.
+if [ "$WEBKIT" = "4.0" ]; then
+  fpm -s dir -t rpm \
+    -n svc -v "${PKG_VER}" -a "${RPM_ARCH}" \
+    --depends gtk3 \
+    --depends webkit2gtk3 \
+    --depends libayatana-appindicator3 \
+    --depends librsvg2 \
+    --description "SVC" \
+    --url "https://github.com/mose-x/svc" \
+    --maintainer "mose-x <602187256@qq.com>" \
+    -p "build/bin/${RPM_NAME}" \
+    "build/bin/${ASSET_NAME}=/usr/bin/svc" \
+    "$STAGING/share/=/usr/share/"
+fi
 
 echo
 echo "Built:"
 echo "  build/bin/${ASSET_NAME}"
 echo "  build/bin/${DEB_NAME}"
-echo "  build/bin/${RPM_NAME}"
+if [ "$WEBKIT" = "4.0" ]; then
+  echo "  build/bin/${RPM_NAME}"
+fi
