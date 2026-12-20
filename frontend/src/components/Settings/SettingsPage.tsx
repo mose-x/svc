@@ -55,7 +55,7 @@ import {
   GetLogContent,
   GetLogDir,
   DeleteLogFile,
-} from '../../../wailsjs/go/main/App'
+} from '../../../wailsjs/go/gui/App'
 import { BrowserOpenURL, EventsOn } from '../../../wailsjs/runtime/runtime'
 import { SDK_CATEGORIES } from '../../constants/sdk'
 import { errMsg } from '../../utils/error'

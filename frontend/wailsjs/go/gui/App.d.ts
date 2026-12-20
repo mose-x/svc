@@ -99,6 +99,10 @@ export function SelectLocalFile():Promise<string>;
 
 export function SetNpmRegistry(arg1:string):Promise<void>;
 
+export function Shutdown():Promise<void>;
+
+export function Startup():Promise<void>;
+
 export function SwitchVersion(arg1:string,arg2:string):Promise<void>;
 
 export function UninstallGlobalPackage(arg1:string):Promise<void>;

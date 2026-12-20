@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { App, Button, Input, Radio, Spin } from 'antd'
 import { useTranslation } from 'react-i18next'
-import { GetNpmRegistry, SetNpmRegistry } from '../../../wailsjs/go/main/App'
+import { GetNpmRegistry, SetNpmRegistry } from '../../../wailsjs/go/gui/App'
 import { errMsg } from '../../utils/error'
 
 const OFFICIAL = 'https://registry.npmjs.org'

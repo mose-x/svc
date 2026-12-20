@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Modal, Table, Tag, Button, App, Empty } from 'antd'
 import { ImportOutlined, FolderOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
-import { GetPathEntries, ImportSdk } from '../../../wailsjs/go/main/App'
+import { GetPathEntries, ImportSdk } from '../../../wailsjs/go/gui/App'
 import {
   sdkColors,
   sdkDisplayNames,
