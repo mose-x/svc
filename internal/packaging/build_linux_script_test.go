@@ -144,3 +144,69 @@ func TestBuildLinuxScriptIconResizeAvoidsShellInterpolation(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildLinuxScriptSupportsBothWebkitABIs pins the 22/24 split: Wails v2.12
+// links webkit2gtk-4.1 via -tags webkit2_41 (the old "4.1 is v3 only" comment
+// was wrong), noble's runtime package is libwebkit2gtk-4.1-0, and the rpm is
+// built only from the 4.0 variant. A regression here is what made the deb
+// uninstallable on Ubuntu 24.04.
+func TestBuildLinuxScriptSupportsBothWebkitABIs(t *testing.T) {
+	root := findRepoRoot(t)
+	data, err := os.ReadFile(filepath.Join(root, "scripts", "build-linux.sh"))
+	if err != nil {
+		t.Fatalf("read build-linux.sh: %v", err)
+	}
+	content := string(data)
+	for _, want := range []string{
+		`WEBKIT="${3:-4.0}"`,
+		`4.0) ABI_SUFFIX="22"; WAILS_TAGS="";           DEB_WEBKIT_DEP="libwebkit2gtk-4.0-37" ;;`,
+		`4.1) ABI_SUFFIX="24"; WAILS_TAGS="-tags webkit2_41"; DEB_WEBKIT_DEP="libwebkit2gtk-4.1-0" ;;`,
+		`pkg-config --exists "webkit2gtk-$WEBKIT"`,
+		`"libwebkit2gtk-$WEBKIT-dev"`,
+		`wails build -platform "linux/$ARCH" -o svc $WAILS_TAGS`,
+		`ASSET_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${ABI_SUFFIX}"`,
+		`DEB_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${ABI_SUFFIX}.deb"`,
+		`--depends "$DEB_WEBKIT_DEP"`,
+		`if [ "$WEBKIT" = "4.0" ]; then`,
+		`--url "https://github.com/mose-x/svc"`,
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("build-linux.sh missing %q", want)
+		}
+	}
+	// The rpm name must stay unsuffixed: rpm distros get the single 4.0 build.
+	if !strings.Contains(content, `RPM_NAME="svc-${VERSION}-linux-${ASSET_ARCH}.rpm"`) {
+		t.Error("rpm asset name gained an ABI suffix; rpm is 4.0-only")
+	}
+}
+
+// TestBuildYmlShipsFourLinuxVariants pins the CI matrix: one job per
+// (arch, ABI) with the runner matching the ABI, and artifact names that do
+// not collide between the two jobs of the same arch.
+func TestBuildYmlShipsFourLinuxVariants(t *testing.T) {
+	root := findRepoRoot(t)
+	data, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "build.yml"))
+	if err != nil {
+		t.Fatalf("read build.yml: %v", err)
+	}
+	content := string(data)
+	for _, want := range []string{
+		"runner: ubuntu-22.04\n",
+		"runner: ubuntu-22.04-arm",
+		"runner: ubuntu-24.04\n",
+		"runner: ubuntu-24.04-arm",
+		"webkit: '4.0'",
+		"webkit: '4.1'",
+		`bash scripts/build-linux.sh "$VERSION" "${{ matrix.arch }}" "${{ matrix.webkit }}"`,
+		"name: linux-${{ matrix.arch }}-${{ matrix.suffix }}-assets",
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("build.yml missing %q", want)
+		}
+	}
+	// The release upload glob must stay alphabetical: pre-split updaters pick
+	// the first linux bare match, so -22 has to sort before -24.
+	if !strings.Contains(content, "staging/svc-*") {
+		t.Error("release upload no longer uses the sorted staging/svc-* glob; old updaters could pick the -24 binary on a 4.0 system")
+	}
+}
