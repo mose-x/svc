@@ -103,11 +103,19 @@ func runGUI() {
 	}
 	app := gui.NewApp(aboutJSON)
 
+	// The window opens at a modest default, clamped to the real screen once
+	// the runtime can query it (gui.ApplyScreenFit), and stays resizable above
+	// a minimum; a watcher pulls it back inside a shrinking desktop. A fixed
+	// 1200x800 non-resizable window overflowed small displays with no remedy.
+	w, h := gui.InitialWindowSize()
+	minW, minH := gui.MinWindowSize()
+
 	err := wails.Run(&options.App{
 		Title:            "SVC",
-		Width:            1200,
-		Height:           800,
-		DisableResize:    true,
+		Width:            w,
+		Height:           h,
+		MinWidth:         minW,
+		MinHeight:        minH,
 		BackgroundColour: gui.BackgroundColour(app),
 		// Disallow a second instance: a duplicate launch would open a second
 		// window over the first. The lock is held for the process lifetime on
