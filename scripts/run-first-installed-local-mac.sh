@@ -48,6 +48,15 @@
 # -423 and the kernel rejects unsigned arm64 outright. Such a machine needs a
 # Developer ID signed and notarized build, or an allowlist entry from IT.
 #
+# MDM 纳管机器 / MDM-managed machines:
+#   用 run-first-installed-local-mac-mdm.sh(sudo 变体 + 系统级 CLI 链接)。
+#   Use run-first-installed-local-mac-mdm.sh (sudo variant + system-wide CLI link).
+#   详见 docs/mdm-install.md。/ See docs/mdm-install.md.
+#
+# CLI 链接不需要本脚本创建:应用启动时自愈 ~/.local/bin/svc(无需 root)。
+# The CLI link needs no script: the app self-heals ~/.local/bin/svc on launch
+# (no root required).
+#
 # 用法 / Usage:
 #   chmod +x run-first-installed-local-mac.sh
 #   ./run-first-installed-local-mac.sh
