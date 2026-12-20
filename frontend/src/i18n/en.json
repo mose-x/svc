@@ -23,7 +23,8 @@
     "importSuccess": "{{sdk}} imported successfully!",
     "importFail": "Import failed: {{error}}",
     "needsSwitch": "Active version missing, please switch to another version",
-    "externalManagerTooltip": "This SDK is installed and managed by {{manager}}. Please keep using {{manager}} to maintain it — SVC does not import it."
+    "externalManagerTooltip": "This SDK is installed and managed by {{manager}}. Please keep using {{manager}} to maintain it — SVC does not import it.",
+    "refresh": "Refresh"
   },
   "categories": {
     "runtime": "Runtime & Languages",
