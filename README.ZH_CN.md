@@ -29,7 +29,7 @@
 - **Shell RC 编辑**：自动编辑 `.bashrc`/`.zshrc`/`.profile`/PowerShell profile 让 shim 生效
 
 ### 系统设置
-- **主题切换**：暗色/亮色/跟随系统，窗口标题栏同步变色
+- **主题切换**：暗色/亮色/跟随系统，Windows 与 macOS 上窗口标题栏同步变色。Linux 的标题栏由窗口管理器按系统主题绘制（服务端装饰），应用内部与对话框跟随应用主题
 - **多语言**：中文 / English
 - **代理配置**：支持系统代理或自定义代理，可测试连通性（百度 / Google）
 - **GitHub 镜像**：通过可配置镜像加速 GitHub 下载（如 `https://ghfast.top`）

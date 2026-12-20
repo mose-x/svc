@@ -6,6 +6,10 @@ export function ApplyUpdate() {
   return window['go']['gui']['App']['ApplyUpdate']();
 }
 
+export function ApplyWindowTheme(arg1) {
+  return window['go']['gui']['App']['ApplyWindowTheme'](arg1);
+}
+
 export function CancelInstall(arg1) {
   return window['go']['gui']['App']['CancelInstall'](arg1);
 }

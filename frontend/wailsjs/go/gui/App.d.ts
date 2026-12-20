@@ -9,6 +9,8 @@ import {storage} from '../models';
 
 export function ApplyUpdate():Promise<void>;
 
+export function ApplyWindowTheme(arg1:string):Promise<void>;
+
 export function CancelInstall(arg1:string):Promise<void>;
 
 export function CheckProxy(arg1:string):Promise<void>;

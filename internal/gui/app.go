@@ -99,10 +99,15 @@ func (r *runtimeAdapter) Quit() { wailsRuntime.Quit(r.ctx) }
 
 // BackgroundColour returns the native window background matching the saved
 // theme, so the frame shown before the WebView's first paint is theme-coloured
-// rather than a blank flash. It is a package function, not a method, so it
-// stays out of the Wails binding surface.
+// rather than a blank flash. "system" follows the OS appearance (a light
+// system used to get a dark flash). It is a package function, not a method,
+// so it stays out of the Wails binding surface.
 func BackgroundColour(a *App) *options.RGBA {
-	if a.settings != nil && a.settings.Get().Theme == "light" {
+	theme := "system"
+	if a.settings != nil {
+		theme = a.settings.Get().Theme
+	}
+	if !backgroundIsDark(theme, systemIsDark()) {
 		return &options.RGBA{R: 0xf5, G: 0xf5, B: 0xf5, A: 0xff}
 	}
 	return &options.RGBA{R: 0x14, G: 0x14, B: 0x14, A: 0xff}

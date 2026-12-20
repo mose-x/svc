@@ -29,7 +29,7 @@ A cross-platform desktop application for unified management of multiple SDK vers
 - **Shell RC Editing**: Auto-edits `.bashrc`/`.zshrc`/`.profile`/PowerShell profile to make shims take effect
 
 ### System Settings
-- **Theme**: Dark / Light / Follow System, with synchronized window title bar
+- **Theme**: Dark / Light / Follow System, with synchronized window title bar on Windows and macOS. On Linux the title bar is drawn by the window manager from the system theme (server-side decorations); the app interior and dialogs follow the app theme
 - **i18n**: Chinese / English
 - **Proxy**: System proxy or custom proxy support, with connection testing (Baidu / Google)
 - **GitHub Mirror**: Speed up GitHub downloads via configurable mirror (e.g. `https://ghfast.top`)

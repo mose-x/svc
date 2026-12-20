@@ -9,12 +9,13 @@ import HomePage from './components/HomePage/HomePage'
 import PathModal from './components/PathModal/PathModal'
 import SettingsPage from './components/Settings/SettingsPage'
 import { SdkStatus, SdkType, InstallProgress, ScanProgress } from './types/sdk'
-import { GetAllSdkStatus, GetSettings, GetAppInfo } from '../wailsjs/go/gui/App'
 import {
-  EventsOn,
-  WindowSetLightTheme,
-  WindowSetDarkTheme,
-} from '../wailsjs/runtime/runtime'
+  GetAllSdkStatus,
+  GetSettings,
+  GetAppInfo,
+  ApplyWindowTheme,
+} from '../wailsjs/go/gui/App'
+import { EventsOn } from '../wailsjs/runtime/runtime'
 import './i18n'
 import './App.css'
 import logoImg from './assets/logo.png'
@@ -165,14 +166,12 @@ function App() {
 
   const isDark = themeMode === 'system' ? systemDark : themeMode === 'dark'
 
-  // Sync window title bar theme with app theme
+  // Sync the native window chrome with the app theme. Wails v2 only does
+  // this on Windows; the Go side implements macOS/Linux (internal/gui).
+  // "system" unpins the chrome so matchMedia keeps following the OS.
   useEffect(() => {
-    if (isDark) {
-      WindowSetDarkTheme()
-    } else {
-      WindowSetLightTheme()
-    }
-  }, [isDark])
+    ApplyWindowTheme(themeMode)
+  }, [themeMode])
 
   const antLocale = language === 'zh' ? zhCN : enUS
 
