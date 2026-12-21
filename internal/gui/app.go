@@ -24,6 +24,7 @@ import (
 	"svc/internal/settings"
 	"svc/internal/shimmanager"
 	"svc/internal/storage"
+	"svc/internal/svclock"
 	"svc/internal/update"
 	"svc/internal/wailsrt"
 
@@ -73,6 +74,18 @@ type App struct {
 	appInfo      update.AppInfo
 	watchCancel  context.CancelFunc
 	screenCancel context.CancelFunc
+}
+
+// withOpLock serializes every mutating binding on the same SVC-dir operation
+// lock the CLI's runner.withOpLock uses, closing the terminal-vs-GUI half of
+// the concurrency contract (design doc section 6.1/7.5 deferred item): an
+// install running in the window and one running in a terminal now queue
+// instead of racing on config.json, shims.json and the version tree. The lock
+// is not re-entrant, so only these outermost binding wrappers take it -- no
+// service calls another locked binding, and CancelInstall deliberately stays
+// outside (it must reach an install that HOLDS the lock).
+func (a *App) withOpLock(fn func() error) error {
+	return svclock.With(a.cfg.SvcDir(), nil, fn)
 }
 
 // runtimeAdapter implements wailsrt.Runtime on top of the Wails runtime so
@@ -215,7 +228,7 @@ func (a *App) GetSettings() config.AppSettings {
 
 // SaveSettings persists a settings snapshot (owned fields are preserved).
 func (a *App) SaveSettings(s config.AppSettings) error {
-	err := a.settingsSvc.Save(s)
+	err := a.withOpLock(func() error { return a.settingsSvc.Save(s) })
 	logOp("SaveSettings", err)
 	return err
 }
@@ -227,7 +240,7 @@ func (a *App) SaveGithubToken(token string) error {
 	if token == "" {
 		op = "ClearGithubToken"
 	}
-	err := a.settingsSvc.SaveGithubToken(token)
+	err := a.withOpLock(func() error { return a.settingsSvc.SaveGithubToken(token) })
 	logOp(op, err)
 	return err
 }
@@ -246,7 +259,7 @@ func (a *App) GetEndpoints() map[string]string {
 
 // SaveEndpoints replaces the custom endpoint overrides.
 func (a *App) SaveEndpoints(endpoints map[string]string) error {
-	err := a.settingsSvc.SaveEndpoints(endpoints)
+	err := a.withOpLock(func() error { return a.settingsSvc.SaveEndpoints(endpoints) })
 	logOp(fmt.Sprintf("SaveEndpoints(%d)", len(endpoints)), err)
 	return err
 }
@@ -287,7 +300,7 @@ func (a *App) GetLogDir() string {
 
 // UninstallVersion deletes an installed SDK version.
 func (a *App) UninstallVersion(sdkType string, version string) error {
-	err := a.storageMgr.UninstallVersion(sdkType, version)
+	err := a.withOpLock(func() error { return a.storageMgr.UninstallVersion(sdkType, version) })
 	logOp(fmt.Sprintf("UninstallVersion(%s, %s)", sdkType, version), err)
 	return err
 }
@@ -306,14 +319,14 @@ func (a *App) GetTmpCacheSize() int64 {
 
 // CleanTmpCache empties the temp cache directory.
 func (a *App) CleanTmpCache() error {
-	err := a.storageMgr.CleanTmpCache()
+	err := a.withOpLock(func() error { return a.storageMgr.CleanTmpCache() })
 	logOp("CleanTmpCache", err)
 	return err
 }
 
 // CleanInactiveVersions removes all non-active versions of an SDK.
 func (a *App) CleanInactiveVersions(sdkType string) error {
-	err := a.storageMgr.CleanInactiveVersions(sdkType)
+	err := a.withOpLock(func() error { return a.storageMgr.CleanInactiveVersions(sdkType) })
 	logOp(fmt.Sprintf("CleanInactiveVersions(%s)", sdkType), err)
 	return err
 }
@@ -332,7 +345,7 @@ func (a *App) GetInstallPath() string {
 
 // MigrateInstallPath moves the SVC install to a new directory.
 func (a *App) MigrateInstallPath(newPath string) error {
-	err := a.storageMgr.MigrateInstallPath(newPath)
+	err := a.withOpLock(func() error { return a.storageMgr.MigrateInstallPath(newPath) })
 	logOp(fmt.Sprintf("MigrateInstallPath(%s)", newPath), err)
 	return err
 }
@@ -364,7 +377,7 @@ func (a *App) DownloadUpdate(downloadURL, expectedSha256 string) error {
 // simply gone. The CLI passes false, because a terminal command that opens a
 // window when it finishes is not a command.
 func (a *App) ApplyUpdate() error {
-	err := a.updater.ApplyUpdate(update.ApplyOptions{Relaunch: true})
+	err := a.withOpLock(func() error { return a.updater.ApplyUpdate(update.ApplyOptions{Relaunch: true}) })
 	logOp("ApplyUpdate", err)
 	return err
 }
@@ -372,7 +385,7 @@ func (a *App) ApplyUpdate() error {
 // RollbackUpdate restores the previous binary from the .bak backup and
 // restarts, for the same reason ApplyUpdate does.
 func (a *App) RollbackUpdate() error {
-	err := a.updater.RollbackUpdate(update.ApplyOptions{Relaunch: true})
+	err := a.withOpLock(func() error { return a.updater.RollbackUpdate(update.ApplyOptions{Relaunch: true}) })
 	logOp("RollbackUpdate", err)
 	return err
 }
@@ -396,14 +409,14 @@ func (a *App) GetPackageManagers(sdkType string) []sdk.PackageManagerInfo {
 
 // InstallPackageManager installs a package manager (yarn/pnpm/...).
 func (a *App) InstallPackageManager(name string) error {
-	err := a.pkgmgrSvc.InstallPackageManager(name)
+	err := a.withOpLock(func() error { return a.pkgmgrSvc.InstallPackageManager(name) })
 	logOp(fmt.Sprintf("InstallPackageManager(%s)", name), err)
 	return err
 }
 
 // UpdatePackageManager updates a package manager to the latest version.
 func (a *App) UpdatePackageManager(name string) error {
-	err := a.pkgmgrSvc.UpdatePackageManager(name)
+	err := a.withOpLock(func() error { return a.pkgmgrSvc.UpdatePackageManager(name) })
 	logOp(fmt.Sprintf("UpdatePackageManager(%s)", name), err)
 	return err
 }
@@ -417,7 +430,7 @@ func (a *App) GetNpmRegistry() (string, error) {
 
 // SetNpmRegistry sets the npm registry (persisted to the user-level ~/.npmrc).
 func (a *App) SetNpmRegistry(url string) error {
-	err := a.pkgmgrSvc.SetNpmRegistry(url)
+	err := a.withOpLock(func() error { return a.pkgmgrSvc.SetNpmRegistry(url) })
 	logOp(fmt.Sprintf("SetNpmRegistry(%s)", url), err)
 	return err
 }
@@ -431,21 +444,21 @@ func (a *App) GetGlobalPackages(sdkType string) ([]sdk.GlobalPackage, error) {
 
 // InstallGlobalPackage installs an npm package globally.
 func (a *App) InstallGlobalPackage(name string) error {
-	err := a.pkgmgrSvc.InstallGlobalPackage(name)
+	err := a.withOpLock(func() error { return a.pkgmgrSvc.InstallGlobalPackage(name) })
 	logOp(fmt.Sprintf("InstallGlobalPackage(%s)", name), err)
 	return err
 }
 
 // UninstallGlobalPackage removes a globally installed npm package.
 func (a *App) UninstallGlobalPackage(name string) error {
-	err := a.pkgmgrSvc.UninstallGlobalPackage(name)
+	err := a.withOpLock(func() error { return a.pkgmgrSvc.UninstallGlobalPackage(name) })
 	logOp(fmt.Sprintf("UninstallGlobalPackage(%s)", name), err)
 	return err
 }
 
 // UpdateGlobalPackage updates a global npm package to the latest version.
 func (a *App) UpdateGlobalPackage(name string) error {
-	err := a.pkgmgrSvc.UpdateGlobalPackage(name)
+	err := a.withOpLock(func() error { return a.pkgmgrSvc.UpdateGlobalPackage(name) })
 	logOp(fmt.Sprintf("UpdateGlobalPackage(%s)", name), err)
 	return err
 }
@@ -497,7 +510,7 @@ func (a *App) InstallSdk(sdkType string, version string) error {
 		logOp(fmt.Sprintf("InstallSdk(%s, %s)", sdkType, version), errUninitialized)
 		return errUninitialized
 	}
-	err := a.installerSvc.InstallSdk(sdkType, version)
+	err := a.withOpLock(func() error { return a.installerSvc.InstallSdk(sdkType, version) })
 	logOp(fmt.Sprintf("InstallSdk(%s, %s)", sdkType, version), err)
 	return err
 }
@@ -525,7 +538,7 @@ func (a *App) SwitchVersion(sdkType string, version string) error {
 		logOp(fmt.Sprintf("SwitchVersion(%s, %s)", sdkType, version), errUninitialized)
 		return errUninitialized
 	}
-	err := a.installerSvc.SwitchVersion(sdkType, version)
+	err := a.withOpLock(func() error { return a.installerSvc.SwitchVersion(sdkType, version) })
 	logOp(fmt.Sprintf("SwitchVersion(%s, %s)", sdkType, version), err)
 	return err
 }
@@ -575,7 +588,7 @@ func (a *App) ImportLocalSdk(sdkType string, localPath string) error {
 		logOp(fmt.Sprintf("ImportLocalSdk(%s)", sdkType), errUninitialized)
 		return errUninitialized
 	}
-	err := a.importerSvc.ImportLocalSdk(sdkType, localPath)
+	err := a.withOpLock(func() error { return a.importerSvc.ImportLocalSdk(sdkType, localPath) })
 	logOp(fmt.Sprintf("ImportLocalSdk(%s, %s)", sdkType, localPath), err)
 	return err
 }
@@ -586,7 +599,7 @@ func (a *App) ImportSdk(externalPath string, sdkType string) error {
 		logOp(fmt.Sprintf("ImportSdk(%s)", sdkType), errUninitialized)
 		return errUninitialized
 	}
-	err := a.importerSvc.ImportSdk(externalPath, sdkType)
+	err := a.withOpLock(func() error { return a.importerSvc.ImportSdk(externalPath, sdkType) })
 	logOp(fmt.Sprintf("ImportSdk(%s, %s)", externalPath, sdkType), err)
 	return err
 }
@@ -597,7 +610,7 @@ func (a *App) ImportPathSdk(sdkType string) error {
 		logOp(fmt.Sprintf("ImportPathSdk(%s)", sdkType), errUninitialized)
 		return errUninitialized
 	}
-	err := a.importerSvc.ImportPathSdk(sdkType)
+	err := a.withOpLock(func() error { return a.importerSvc.ImportPathSdk(sdkType) })
 	logOp(fmt.Sprintf("ImportPathSdk(%s)", sdkType), err)
 	return err
 }
