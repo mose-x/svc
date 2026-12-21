@@ -31,9 +31,9 @@ func backupPath(currentExe string) string {
 // opts decides how the .bat is launched and whether it restarts the binary
 // afterwards; see ApplyOptions.
 func (u *Updater) ApplyUpdate(opts ApplyOptions) error {
-	currentExe, err := os.Executable()
+	currentExe, err := currentExePath()
 	if err != nil {
-		return fmt.Errorf("failed to get current program path: %w", err)
+		return err
 	}
 
 	newExe := getUpdateFilePath()
@@ -169,9 +169,9 @@ if /i not "%%actual%%"=="%%expected%%" (
 // opts decides how the .bat is launched and whether it restarts the binary
 // afterwards; see ApplyOptions.
 func (u *Updater) RollbackUpdate(opts ApplyOptions) error {
-	currentExe, err := os.Executable()
+	currentExe, err := currentExePath()
 	if err != nil {
-		return fmt.Errorf("failed to get current program path: %w", err)
+		return err
 	}
 	bak := findBackupPath(currentExe)
 	if _, err := os.Stat(bak); err != nil {
