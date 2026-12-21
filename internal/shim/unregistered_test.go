@@ -54,6 +54,7 @@ func TestUnregisteredShimCommand(t *testing.T) {
 		{"registered hardlink is Run's business", []string{"/home/x/.svc/shims/node", "-v"}, "", false},
 		{"unregistered hardlink is refused", []string{"/home/x/.svc/shims/ruff", "--version"}, "ruff", true},
 		{"app name is the CLI", []string{"/Users/x/.local/bin/svc", "--version"}, "", false},
+		{"wails binding generator is tooling", []string{"/tmp/go-build/wailsbindings"}, "", false},
 		{"wrapper mode registered", []string{wrapper, "node", "-v"}, "", false},
 		{"wrapper mode unregistered", []string{wrapper, "ruff", "--version"}, "ruff", true},
 		{"no command name", []string{wrapper}, "", false},

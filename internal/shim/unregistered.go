@@ -9,7 +9,7 @@ package shim
 // Registered names return false here: IsShimMode/Run own them.
 func UnregisteredShimCommand() (string, bool) {
 	inv := parseInvocation()
-	if inv.Command == "" || isAppName(inv.Command) {
+	if inv.Command == "" || isAppName(inv.Command) || isToolingName(inv.Command) {
 		return "", false
 	}
 	svcHome, err := resolveSvcHome()
@@ -24,4 +24,13 @@ func UnregisteredShimCommand() (string, bool) {
 		return "", false
 	}
 	return inv.Command, true
+}
+
+// isToolingName reports argv0 names under which the Wails toolchain runs a
+// build of this very main(): `wails build` generates bindings by compiling the
+// app and executing it as "wailsbindings". That is not a shim invocation, and
+// refusing it breaks binding generation on every dev machine that has a
+// ~/.svc (CI has none, which is why release builds never hit it).
+func isToolingName(name string) bool {
+	return name == "wailsbindings"
 }
