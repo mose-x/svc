@@ -296,6 +296,10 @@ func TestBuildBundleInfoSync(t *testing.T) {
 		// The name is a Go constant, so it is interpolated literally -- but
 		// through shellQuote, never bare into the PlistBuddy command line.
 		"new_name=" + shellQuote(bundleDisplayName),
+		// The plist stamp must be followed by a LaunchServices
+		// re-registration, or Launchpad keeps the pre-update name cached.
+		`"$lsreg" -f "$(dirname "$plist")/.."`,
+		"LaunchServices.framework/Support/lsregister",
 	} {
 		if !strings.Contains(snippet, want) {
 			t.Errorf("buildBundleInfoSync missing %q\n--- snippet ---\n%s", want, snippet)
