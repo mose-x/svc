@@ -230,7 +230,7 @@ func (h *Home) Bootstrap(ctx context.Context, rt wailsrt.Runtime, lvl Level) (*C
 	if lvl >= LevelWrite {
 		// Remove stale old-named rollback backups (e.g. mac SDKVersionControl.bak)
 		// left by pre-rename versions; the canonical backup is kept for rollback.
-		if exe, err := os.Executable(); err == nil {
+		if exe, err := update.CurrentExePath(); err == nil {
 			update.CleanStaleBackups(exe)
 		}
 	}

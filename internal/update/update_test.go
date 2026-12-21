@@ -390,3 +390,29 @@ func TestApplyOptionsDefaultsToNoRelaunch(t *testing.T) {
 		t.Error("the zero ApplyOptions relaunches; a caller that did not ask for a window must not get one")
 	}
 }
+
+// TestCurrentExePathResolvesSymlinks pins the swap-target rule: handing the
+// swap script a symlink would replace the link with a regular file and
+// silently destroy symlinked layouts (/usr/local/bin/svc, MDM bundle links).
+func TestCurrentExePathResolvesSymlinks(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real-binary")
+	if err := os.WriteFile(real, []byte("x"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "svc-link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	got, err := resolveSymlinkTarget(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := real
+	if resolved, err := filepath.EvalSymlinks(real); err == nil {
+		want = resolved
+	}
+	if got != want {
+		t.Errorf("resolved %q, want %q", got, want)
+	}
+}

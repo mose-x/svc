@@ -104,11 +104,39 @@ func hasBackupForExe(exe string) bool {
 // The frontend uses this to disable the rollback button instead of surfacing
 // a "no backup found" error when the user clicks it anyway.
 func (u *Updater) HasBackup() bool {
-	exe, err := os.Executable()
+	exe, err := currentExePath()
 	if err != nil {
 		return false
 	}
 	return hasBackupForExe(exe)
+}
+
+// currentExePath returns the running binary's path resolved through symlinks.
+// The swap script replaces THE FILE it is handed: giving it a symlink (a
+// /usr/local/bin/svc link, an MDM-style bundle link) would replace the link
+// with a regular file and silently destroy the layout. Backups and stale-
+// backup cleanup key on the same resolved path, so every swap-purpose consumer
+// of "where am I" agrees on it. (Info.plist syncing is NOT this consumer: it
+// locates the bundle relative to the invoked path on purpose.)
+// CurrentExePath is the exported form for startup-side consumers (stale
+// backup cleanup) that must agree with the swap script's target.
+func CurrentExePath() (string, error) { return currentExePath() }
+
+func currentExePath() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("failed to get current program path: %w", err)
+	}
+	return resolveSymlinkTarget(exe)
+}
+
+// resolveSymlinkTarget is the pure-ish half of currentExePath, separated so a
+// test can feed it a symlink instead of the test binary's own path.
+func resolveSymlinkTarget(exe string) (string, error) {
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		return resolved, nil
+	}
+	return exe, nil
 }
 
 // CleanStaleBackups removes old-named *.bak leftovers (e.g. a mac

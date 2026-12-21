@@ -916,6 +916,12 @@ func TestSelfRollbackWithoutABackupExits3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The swap target is the symlink-resolved path (update.currentExePath),
+	// so the reported backup path is too; on macOS that turns /var into
+	// /private/var.
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
 	if want := catalogWord(t, "zh", "errors.no-backup", map[string]string{"path": exe + ".bak"}); !strings.Contains(s.stderr.String(), want) {
 		t.Errorf("stderr = %q, want %q", s.stderr, want)
 	}
