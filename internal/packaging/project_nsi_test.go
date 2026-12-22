@@ -234,7 +234,7 @@ func TestProjectNSI_UninstallCleansTheShimsPathEntry(t *testing.T) {
 	content := string(data)
 	for _, want := range []string{
 		`!include "StrFunc.nsh"`,
-		`!insertmacro UnStrRep`,
+		`${Using:StrFunc} UnStrRep`,
 		`ReadRegStr $0 HKCU "Environment" "Path"`,
 		`${UnStrRep} $0 $0 "$PROFILE\.svc\shims;" ""`,
 		`${UnStrRep} $0 $0 ";$PROFILE\.svc\shims" ""`,
