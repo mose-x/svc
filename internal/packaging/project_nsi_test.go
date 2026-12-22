@@ -220,3 +220,29 @@ func TestProjectNSI_ShortcutsLaunchTheGUI(t *testing.T) {
 		}
 	}
 }
+
+// TestProjectNSI_UninstallCleansTheShimsPathEntry pins the PATH hygiene fix:
+// the app adds ~/.svc/shims to the user PATH on first launch, and the
+// uninstaller must remove that entry (and broadcast the change) instead of
+// leaving every new shell pointed at a deleted directory.
+func TestProjectNSI_UninstallCleansTheShimsPathEntry(t *testing.T) {
+	nsiPath := filepath.Join(findRepoRoot(t), "build", "windows", "installer", "project.nsi")
+	data, err := os.ReadFile(nsiPath)
+	if err != nil {
+		t.Skipf("project.nsi not found: %v", err)
+	}
+	content := string(data)
+	for _, want := range []string{
+		`!include "StrFunc.nsh"`,
+		`!insertmacro UnStrRep`,
+		`ReadRegStr $0 HKCU "Environment" "Path"`,
+		`${UnStrRep} $0 $0 "$PROFILE\.svc\shims;" ""`,
+		`${UnStrRep} $0 $0 ";$PROFILE\.svc\shims" ""`,
+		`WriteRegExpandStr HKCU "Environment" "Path" $0`,
+		`SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment"`,
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("project.nsi uninstall missing %q", want)
+		}
+	}
+}
