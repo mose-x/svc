@@ -58,6 +58,9 @@ ManifestDPIAware true
 
 !include "MUI.nsh"
 !include "FileFunc.nsh" # ${GetParent}: derive the legacy install dir from UninstallString
+!include "StrFunc.nsh"  # ${UnStrRep}: strip the shims dir out of the user PATH on uninstall
+!include "WinMessages.nsh"
+${Using:StrFunc} UnStrRep
 
 !define MUI_ICON "..\icon-white.ico"
 !define MUI_UNICON "..\icon-white.ico"
@@ -249,6 +252,21 @@ Section "uninstall"
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}*.lnk"
     Delete "$DESKTOP\${LEGACY_PRODUCTNAME}*.lnk"
     Delete "$SMPROGRAMS\${LEGACY_PRODUCTNAME}*.lnk"
+
+    # Remove the shims directory from the user PATH. The app's EnsureSetup
+    # added that entry (HKCU Environment) on first launch; leaving it behind
+    # points every new shell at a directory that no longer exists. The value
+    # type is written back as REG_EXPAND_SZ: the default user PATH is expand
+    # and a plain REG_SZ without %VAR% references behaves identically.
+    ReadRegStr $0 HKCU "Environment" "Path"
+    StrCmp $0 "" path_done
+    ${UnStrRep} $0 $0 "$PROFILE\.svc\shims;" ""
+    ${UnStrRep} $0 $0 ";$PROFILE\.svc\shims" ""
+    StrCmp $0 "$PROFILE\.svc\shims" 0 +2
+        StrCpy $0 ""
+    WriteRegExpandStr HKCU "Environment" "Path" $0
+    SendMessage ${HWND_BROADCAST} ${WM_WININICHANGE} 0 "STR:Environment" /TIMEOUT=5000
+  path_done:
 
     !insertmacro wails.unassociateFiles
     !insertmacro wails.unassociateCustomProtocols
