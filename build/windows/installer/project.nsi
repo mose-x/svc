@@ -60,7 +60,7 @@ ManifestDPIAware true
 !include "FileFunc.nsh" # ${GetParent}: derive the legacy install dir from UninstallString
 !include "StrFunc.nsh"  # ${UnStrRep}: strip the shims dir out of the user PATH on uninstall
 !include "WinMessages.nsh"
-!insertmacro UnStrRep
+${Using:StrFunc} StrRep
 
 !define MUI_ICON "..\icon-white.ico"
 !define MUI_UNICON "..\icon-white.ico"
