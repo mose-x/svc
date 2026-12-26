@@ -303,12 +303,13 @@ cp -R skills/svc ~/.codex/skills/svc     # 或者让 Codex 的 skill-installer �
 ```
 svc/
 ├── main.go                    # 入口（shim 模式 / CLI / GUI 分发）
-├── app.go                     # Wails App 门面 + 运行时适配器
+├── i18n_embed.go              # go:embed 胶水：CLI 与 GUI 共用的 i18n catalog
 ├── about.json                 # 应用信息（版本、协议、updateUrl）
 ├── internal/
 │   ├── cli/                   # 命令行外壳：cobra 命令树、输出层、退出码
 │   │   ├── clirt/             # 运行时适配器（信号、退出），以接口解耦
 │   │   └── i18n/              # 与 GUI 共用文案的 catalog 读取层
+│   ├── gui/                   # Wails 绑定门面：App 结构体、主题、窗口、状态监听
 │   ├── appcore/               # GUI 与 CLI 共用的服务层引导
 │   ├── apperr/                # 带类型的错误码，两个外壳各自翻译
 │   ├── svclock/               # 跨进程操作锁（flock / LockFileEx）
@@ -471,6 +472,10 @@ Homebrew 7 会拒绝加载未信任第三方 tap 的**任何**条目，上面的
 > macOS 自更新用 `.bin`（裸二进制），因为 `ApplyUpdate` 替换的是 `.app` bundle 内的二进制，不是 bundle 本身。`.dmg` 仅用于手动安装。
 
 > Linux 每个 WebKit ABI 各出一份裸二进制：`-22` 链接 webkit2gtk-4.0（Ubuntu 22.04），`-24` 链接 webkit2gtk-4.1（Ubuntu 24.04 已移除 4.0）。更新器读取 `/proc/self/maps` 确认当前进程实际加载的是哪个库，再选对应变体——不能只看系统装了什么，因为 Fedora 两个都装。拆分前的 release 只有不带后缀的名字（4.0），4.0 安装仍可正常更新；4.1 安装回滚到拆分前的 release 会被拒绝，而不是塞一个跑不起来的二进制。
+
+## 贡献
+
+欢迎提 issue 和 PR。[CONTRIBUTING.ZH_CN.md](CONTRIBUTING.ZH_CN.md) 里有开发环境搭建、一个改动合入前要满足的条件（测试、双语文案与文档对齐、提交信息格式），以及发布流程。
 
 ## License
 
