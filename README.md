@@ -303,12 +303,13 @@ No more memorizing a different CLI for each language, no more fiddling with shel
 ```
 svc/
 ├── main.go                    # Entry point (shim mode / CLI / GUI dispatch)
-├── app.go                     # Wails App facade + runtime adapter
+├── i18n_embed.go              # go:embed glue: the i18n catalogs the CLI shares with the GUI
 ├── about.json                 # App metadata (version, license, updateUrl)
 ├── internal/
 │   ├── cli/                   # The command-line shell: cobra tree, output, exit codes
 │   │   ├── clirt/             # Runtime adapter (signals, quit) behind an interface
 │   │   └── i18n/              # Catalog reader shared with the GUI's wording
+│   ├── gui/                   # Wails binding facade: App struct, theme, window, state watcher
 │   ├── appcore/               # Service bootstrap shared by the GUI and the CLI
 │   ├── apperr/                # Typed error codes, translated by both shells
 │   ├── svclock/               # Cross-process operation lock (flock / LockFileEx)
@@ -471,6 +472,10 @@ There is no manifest to fetch. The app queries the GitHub Releases API at the `u
 > macOS uses the `.bin` (bare executable) for self-update because `ApplyUpdate` replaces the binary inside the `.app` bundle, not the bundle itself. The `.dmg` is for manual install only.
 
 > Linux ships one bare binary per WebKit ABI: `-22` links webkit2gtk-4.0 (Ubuntu 22.04), `-24` links webkit2gtk-4.1 (Ubuntu 24.04, which dropped 4.0). The updater reads `/proc/self/maps` to see which library the running process loaded and picks the matching variant — checking installed packages is not enough, because Fedora ships both. Releases before the split carry the unsuffixed name (4.0) and stay updatable for 4.0 installs; a 4.1 install rolling back to a pre-split release is refused rather than fed a binary it cannot run.
+
+## Contributing
+
+Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, what a change has to satisfy before it can merge — tests, i18n and documentation parity, commit format — and the release process.
 
 ## License
 

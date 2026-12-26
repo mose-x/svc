@@ -48,7 +48,21 @@ Key rules (full rules take precedence from the hook repo):
 - CLI runtime and catalogs: `internal/cli/clirt/*_test.go`, `internal/cli/i18n/*_test.go` (`catalog_drift_test.go` pins the CLI reader to the frontend's `error.ts`)
 - CLI/GUI parity guards: `internal/cli/output_guard_test.go` (wording shared with the GUI, no dead `cli` keys), `progress_guard_test.go` (progress text read back out of the TSX), `events_guard_test.go` (event names), `dispatch_test.go` (legacy dispatch + SDK name collisions), `cmd_import_test.go` (`TestNoCliCommandReachesForAFileDialog`)
 - README/skill guards: `internal/cli/readme_test.go` + `internal/cli/skill_test.go` — the Homebrew install path, and the CLI chapter walked against the live command tree
+- Contributor-docs guard: `internal/packaging/contributing_test.go` — the release runbook lives in both `CONTRIBUTING*.md` and stays out of the READMEs, the pair keeps the same shape, and each README links to its own language
 - GUI facade: `internal/gui/*_test.go` — operation logging, assembly drift, the display-name surfaces (`displayname_test.go`)
+
+## Documentation Layout
+
+Four audiences, four places. Do not mix them, and never duplicate a fact across two of them:
+
+- `README.md` + `README.ZH_CN.md` — people who **use** SVC and people who **build** it: features, install paths, the CLI chapter, data storage, dev prerequisites, self-update behavior. The two files stay structurally parallel, and `internal/cli/readme_test.go` walks the live command tree against both.
+- `CONTRIBUTING.md` + `CONTRIBUTING.ZH_CN.md` — people who **change and ship** it: dev setup, the test / i18n / doc-parity rules, commit and PR rules, and the whole release runbook (tag → `build.yml` → assets → tap). Guarded by `internal/packaging/contributing_test.go`.
+- `docs/` — one topic per file, for readers who need the depth (`docs/mdm-install.md`).
+- `scripts/README.md` — local packaging, bilingual inside a single file.
+
+**Maintainer release operations never go into the READMEs.** PR #224 deleted the `Release a New Version` section, the tap's daily-bump sentence and the "CI handles all six targets on tag push" sentence from both READMEs and moved them into CONTRIBUTING; `contributing_test.go` fails if `git tag` or `git push origin` comes back into a README. Product *behavior* (what the updater fetches, which assets it takes) stays in the READMEs — that is user-facing transparency, not runbook.
+
+This file (`AGENTS.md`) is agent-facing and holds the mandatory workflow; `notes/` is gitignored and local to the machine.
 
 ## Command-Line Shell
 
