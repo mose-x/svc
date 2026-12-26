@@ -383,7 +383,7 @@ wails build -o svc
 
 ### Cross-Platform Build Notes
 
-Wails v2 cannot cross-compile Linux (CGO links webkit2gtk/gtk) — use a native runner for Linux ARM64. Windows ARM64 and macOS ARM64 can be cross-compiled on amd64 runners (no CGO). The CI workflow in [.github/workflows/build.yml](.github/workflows/build.yml) handles all six targets automatically on tag push.
+Wails v2 cannot cross-compile Linux (CGO links webkit2gtk/gtk) — use a native runner for Linux ARM64. Windows ARM64 and macOS ARM64 can be cross-compiled on amd64 runners (no CGO).
 
 ## Installation
 
@@ -438,7 +438,7 @@ brew tap mose-x/tap
 brew install --cask mose-x/tap/svc
 ```
 
-Installs the `.dmg` of the latest release into `/Applications`, and links the command line onto your PATH through Homebrew's own prefix (`/usr/local/bin/svc` on Intel, `/opt/homebrew/bin/svc` on Apple Silicon), pointing at `/Applications/svc.app/Contents/MacOS/svc`, the very binary the window runs. Independently of Homebrew, the app self-heals a per-user CLI link at `~/.local/bin/svc` on every launch and adds `~/.local/bin` to PATH via `~/.svc.rc` — no root involved; that is the standard CLI location for every install method. [Command Line](#command-line) therefore needs no setup of its own on macOS, and `brew uninstall` takes the link back off. The cask lives in [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap), where a daily workflow rewrites the version and recomputes every `sha256` from the published release assets. Homebrew is optional: the direct download in [Installation](#installation) needs none of this.
+Installs the `.dmg` of the latest release into `/Applications`, and links the command line onto your PATH through Homebrew's own prefix (`/usr/local/bin/svc` on Intel, `/opt/homebrew/bin/svc` on Apple Silicon), pointing at `/Applications/svc.app/Contents/MacOS/svc`, the very binary the window runs. Independently of Homebrew, the app self-heals a per-user CLI link at `~/.local/bin/svc` on every launch and adds `~/.local/bin` to PATH via `~/.svc.rc` — no root involved; that is the standard CLI location for every install method. [Command Line](#command-line) therefore needs no setup of its own on macOS, and `brew uninstall` takes the link back off. The cask lives in [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap). Homebrew is optional: the direct download in [Installation](#installation) needs none of this.
 
 On Intel the app is not code signed and the download arrives quarantined, so Gatekeeper kills that same binary before it prints anything: `svc list` exits `137` with no output at all. Approve it once from Finder — right-click `svc` in `/Applications`, choose Open, then Open again in the dialog — and the window and the terminal command both work from then on. Apple Silicon never offers that approval, because the arm64 build has to carry a signature and a signed quarantined app reads as "damaged": clear the quarantine attribute instead, as in [Apple Silicon](#apple-silicon). `brew info --cask mose-x/tap/svc` prints this ordering as a caveat, plus the rest: uninstalling keeps `~/.svc` and the `source ~/.svc.rc` line in your shell rc.
 
@@ -471,17 +471,6 @@ There is no manifest to fetch. The app queries the GitHub Releases API at the `u
 > macOS uses the `.bin` (bare executable) for self-update because `ApplyUpdate` replaces the binary inside the `.app` bundle, not the bundle itself. The `.dmg` is for manual install only.
 
 > Linux ships one bare binary per WebKit ABI: `-22` links webkit2gtk-4.0 (Ubuntu 22.04), `-24` links webkit2gtk-4.1 (Ubuntu 24.04, which dropped 4.0). The updater reads `/proc/self/maps` to see which library the running process loaded and picks the matching variant — checking installed packages is not enough, because Fedora ships both. Releases before the split carry the unsuffixed name (4.0) and stay updatable for 4.0 installs; a 4.1 install rolling back to a pre-split release is refused rather than fed a binary it cannot run.
-
-### Release a New Version
-
-CI is fully automated — just push a tag:
-
-```bash
-git tag v1.1.0
-git push origin v1.1.0
-```
-
-The [build.yml](.github/workflows/build.yml) workflow builds all six platform assets, generates `sha256sums.txt` and publishes a non-draft GitHub Release. The in-app updater picks it up immediately from the Releases API. Tags carrying a pre-release suffix are published as a GitHub pre-release, which also keeps them out of `releases/latest`.
 
 ## License
 
