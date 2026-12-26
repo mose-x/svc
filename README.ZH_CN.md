@@ -383,7 +383,7 @@ wails build -o svc
 
 ### 跨平台打包说明
 
-Wails v2 不支持交叉编译 Linux（CGO 链接 webkit2gtk/gtk），Linux ARM64 需用 native runner。Windows ARM64 和 macOS ARM64 可在 amd64 runner 上交叉编译（无 CGO）。CI workflow [.github/workflows/build.yml](.github/workflows/build.yml) 会在 tag 推送时自动处理全部 6 个目标。
+Wails v2 不支持交叉编译 Linux（CGO 链接 webkit2gtk/gtk），Linux ARM64 需用 native runner。Windows ARM64 和 macOS ARM64 可在 amd64 runner 上交叉编译（无 CGO）。
 
 ## 安装
 
@@ -438,7 +438,7 @@ brew tap mose-x/tap
 brew install --cask mose-x/tap/svc
 ```
 
-安装的是最新 release 的 `.dmg`，会放进 `/Applications`，同时通过 Homebrew 自己的前缀（Intel 是 `/usr/local/bin/svc`，Apple Silicon 是 `/opt/homebrew/bin/svc`）把命令行挂到 PATH 上，指向 `/Applications/svc.app/Contents/MacOS/svc`，和窗口启动的是同一个二进制。与 Homebrew 无关，应用每次启动还会自愈一个用户级 CLI 链接 `~/.local/bin/svc`，并通过 `~/.svc.rc` 把 `~/.local/bin` 加进 PATH——全程不需要 root；这是所有安装方式的标准 CLI 位置。因此在 macOS 上[命令行](#命令行)一节不需要任何额外配置，`brew uninstall` 也会把这个链接一并撤掉。cask 位于 [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap)，那边的定时任务每天按已发布的 release 资源重写版本号并重算全部 `sha256`。Homebrew 只是可选路径：直接用[安装](#安装)一节的下载链接即可，不需要下面这些。
+安装的是最新 release 的 `.dmg`，会放进 `/Applications`，同时通过 Homebrew 自己的前缀（Intel 是 `/usr/local/bin/svc`，Apple Silicon 是 `/opt/homebrew/bin/svc`）把命令行挂到 PATH 上，指向 `/Applications/svc.app/Contents/MacOS/svc`，和窗口启动的是同一个二进制。与 Homebrew 无关，应用每次启动还会自愈一个用户级 CLI 链接 `~/.local/bin/svc`，并通过 `~/.svc.rc` 把 `~/.local/bin` 加进 PATH——全程不需要 root；这是所有安装方式的标准 CLI 位置。因此在 macOS 上[命令行](#命令行)一节不需要任何额外配置，`brew uninstall` 也会把这个链接一并撤掉。cask 位于 [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap)。Homebrew 只是可选路径：直接用[安装](#安装)一节的下载链接即可，不需要下面这些。
 
 Intel 上应用没有签名，下载来的文件还带着隔离属性，所以 Gatekeeper 会在它输出任何内容之前就把这个二进制杀掉：`svc list` 以 `137` 退出且毫无提示。在访达里放行一次（`/Applications` 中右键 `svc` → 打开 → 在弹窗里再点打开），此后窗口和终端命令都能正常用。Apple Silicon 上根本不会出现这个放行入口 —— arm64 产物必须带签名，而「已签名 + 带隔离」会被判成「已损坏」，所以要改成清隔离属性，见 [Apple Silicon](#apple-silicon)。这个先后顺序写在 `brew info --cask mose-x/tap/svc` 的注意事项里，其余几条也一样：卸载后会保留 `~/.svc` 以及 shell 配置里的 `source ~/.svc.rc` 这一行。
 
@@ -471,17 +471,6 @@ Homebrew 7 会拒绝加载未信任第三方 tap 的**任何**条目，上面的
 > macOS 自更新用 `.bin`（裸二进制），因为 `ApplyUpdate` 替换的是 `.app` bundle 内的二进制，不是 bundle 本身。`.dmg` 仅用于手动安装。
 
 > Linux 每个 WebKit ABI 各出一份裸二进制：`-22` 链接 webkit2gtk-4.0（Ubuntu 22.04），`-24` 链接 webkit2gtk-4.1（Ubuntu 24.04 已移除 4.0）。更新器读取 `/proc/self/maps` 确认当前进程实际加载的是哪个库，再选对应变体——不能只看系统装了什么，因为 Fedora 两个都装。拆分前的 release 只有不带后缀的名字（4.0），4.0 安装仍可正常更新；4.1 安装回滚到拆分前的 release 会被拒绝，而不是塞一个跑不起来的二进制。
-
-### 发布新版本
-
-CI 全自动 —— 只需推送 tag：
-
-```bash
-git tag v1.1.0
-git push origin v1.1.0
-```
-
-[build.yml](.github/workflows/build.yml) workflow 会构建全部 6 个平台产物，生成 `sha256sums.txt`，并发布非草稿 GitHub Release。应用内更新器通过 Releases API 立即感知。带预发布后缀的 tag 会被发布为 GitHub pre-release，因此同样不会进入 `releases/latest`。
 
 ## License
 
