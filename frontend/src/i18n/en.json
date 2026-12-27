@@ -246,7 +246,7 @@
     "applyUpdateFail": "Failed to apply update: {{error}}"
   },
   "home": {
-    "welcome": "SVC",
+    "welcome": "SVC (SDK Version Control)",
     "subtitle": "Manage your development environment in one place. Install, switch, and configure SDK versions with ease.",
     "totalSdks": "Total SDKs",
     "configured": "Configured",

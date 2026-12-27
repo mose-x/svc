@@ -104,7 +104,6 @@ func TestDisplayNameIsSpelledTheSameEverywhere(t *testing.T) {
 		{"the HTML title in frontend/index.html", onlyCapture(t, "frontend/index.html", `<title>([^<]+)</title>`)},
 		{"app.title in the English catalog", jsonStringAt(t, decodedJSON(t, "frontend/src/i18n/en.json"), "app.title")},
 		{"app.title in the Chinese catalog", jsonStringAt(t, decodedJSON(t, "frontend/src/i18n/zh.json"), "app.title")},
-		{"home.welcome in the English catalog", jsonStringAt(t, decodedJSON(t, "frontend/src/i18n/en.json"), "home.welcome")},
 		// A self-update replaces only Contents/MacOS/svc, so the name has to be
 		// written back into the installed bundle's Info.plist by the script the
 		// running binary renders. That script is built from this constant, not
@@ -117,9 +116,10 @@ func TestDisplayNameIsSpelledTheSameEverywhere(t *testing.T) {
 		}
 	}
 
-	// The Chinese home.welcome is deliberately absent from that table: it reads
-	// "SDK 版本管理器", a descriptive headline rather than the product name, and
-	// it said that before this guard existed.
+	// home.welcome is in neither language's row any more: the headline reads
+	// "<name> (<expansion>)" now, so the name is a prefix rather than the whole
+	// string. TestHomeWelcomeLeadsWithTheNameAndCarriesTheExpansion below pins
+	// both languages, and asks more of them than this equality check ever did.
 
 	// fpm runs twice, once per package format, and both descriptions are
 	// user-visible (`apt show svc`, `rpm -qi svc`).
@@ -178,6 +178,36 @@ func TestFileNamesStayLowercase(t *testing.T) {
 	} {
 		if !strings.Contains(macos, want) {
 			t.Errorf("scripts/build-macos.sh must keep %q: the bundle and asset names are not display names", want)
+		}
+	}
+}
+
+// TestHomeWelcomeLeadsWithTheNameAndCarriesTheExpansion pins the home page
+// hero, the one surface where the product name and what the product actually is
+// have to appear together. The two catalogs used to split that job between
+// them: English showed only "SVC", Chinese only "SDK 版本管理器", so an English
+// reader got a name with no meaning and a Chinese reader got a meaning with no
+// name. Both now read "<name> (<expansion>)".
+//
+// The expansion is not free text either. It is `cli.root.root.short` in the
+// same language -- the first line `svc -h` prints -- which is also what both
+// README titles spell out (TestReadmeTitlesSpellOutTheAcronym in internal/cli),
+// so the window, the terminal and the repository page cannot drift into three
+// different names for the same three letters. The comparison is
+// case-insensitive because cobra's Short is sentence case by convention while a
+// headline is title case.
+func TestHomeWelcomeLeadsWithTheNameAndCarriesTheExpansion(t *testing.T) {
+	name := jsonStringAt(t, decodedJSON(t, "wails.json"), "info.productName")
+	for _, lang := range []string{"en", "zh"} {
+		catalog := decodedJSON(t, "frontend/src/i18n/"+lang+".json")
+		welcome := jsonStringAt(t, catalog, "home.welcome")
+		if !strings.HasPrefix(welcome, name) {
+			t.Errorf("%s home.welcome is %q; it must lead with the product name %q", lang, welcome, name)
+		}
+		expansion := jsonStringAt(t, catalog, "cli.root.root.short")
+		if !strings.Contains(strings.ToLower(welcome), strings.ToLower(expansion)) {
+			t.Errorf("%s home.welcome is %q; it must carry this language's own expansion %q (cli.root.root.short)",
+				lang, welcome, expansion)
 		}
 	}
 }
