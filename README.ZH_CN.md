@@ -2,7 +2,7 @@
   <img src="./image/app-icon.png" alt="SVC" width="160">
 </p>
 
-# SVC
+# SVC（SDK Version Control / SDK 版本管理器）
 
 一个跨平台桌面应用，用于统一管理多种 SDK（Node.js、JDK、Go、Python、Rust 等）的版本安装、切换、环境变量配置，以及带完整性校验的应用内自更新。
 

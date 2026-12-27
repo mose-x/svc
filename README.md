@@ -2,7 +2,7 @@
   <img src="./image/app-icon.png" alt="SVC" width="160">
 </p>
 
-# SVC
+# SVC (SDK Version Control)
 
 A cross-platform desktop application for unified management of multiple SDK versions (Node.js, JDK, Go, Python, Rust, etc.), including installation, switching, environment variable configuration, and self-update with integrity verification.
 
