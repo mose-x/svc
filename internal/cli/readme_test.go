@@ -635,3 +635,41 @@ func TestReadmeCliChaptersStayParallel(t *testing.T) {
 		}
 	}
 }
+
+// TestReadmeTitlesSpellOutTheAcronym keeps the h1 of both READMEs
+// self-explanatory. A reader arriving from a topic page, a search result or a
+// link sees the title before anything else, and "SVC" on its own says nothing
+// about what the program does.
+//
+// The expansion is not the README's to invent: it is the one the product ships
+// as `cli.root.root.short` -- the first line `svc -h` prints, and the wording
+// the Windows product name carried before the rename to svc, which the NSIS
+// legacy defines and the migration code still spell out. Asserting the title
+// against that key is what stops the README and the app from drifting into two
+// different names for the same three letters.
+func TestReadmeTitlesSpellOutTheAcronym(t *testing.T) {
+	expansion := catalogWord(t, "en", "cli.root.root.short", nil)
+	if expansion == "" {
+		t.Fatal("the catalog has no cli.root.root.short to expand the acronym with")
+	}
+	for _, readme := range []string{"README.md", "README.ZH_CN.md"} {
+		title := ""
+		for _, line := range strings.Split(readReadme(t, readme), "\n") {
+			if strings.HasPrefix(line, "# ") {
+				title = line
+				break
+			}
+		}
+		if title == "" {
+			t.Fatalf("%s: no h1 title", readme)
+		}
+		if !strings.HasPrefix(title, "# SVC") {
+			t.Errorf("%s: the title is %q, want it to start with %q", readme, title, "# SVC")
+		}
+		if !strings.Contains(strings.ToLower(title), strings.ToLower(expansion)) {
+			t.Errorf("%s: the title %q must spell out what SVC stands for, and it has to be "+
+				"the product's own wording %q (cli.root.root.short), not a third spelling",
+				readme, title, expansion)
+		}
+	}
+}
