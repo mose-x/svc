@@ -101,6 +101,13 @@ func TestImportSwitchUninstallLifecycle(t *testing.T) {
 // doctor to notice. Startup self-healing is the feature; this is the check that
 // it works from a separate process against real files, which is the only place
 // it can fail.
+//
+// The assertion reads the JSON report instead of the exit code on purpose: a CI
+// runner has its own node on PATH (`C:\Program Files\nodejs\` on the Windows
+// image), so `system-conflicts` is legitimately Broken there and doctor exits 1
+// for a reason that has nothing to do with the repair under test. What must
+// hold everywhere is that the shim checks come back healthy and the shim works
+// again afterwards.
 func TestDoctorRebuildsAMissingShim(t *testing.T) {
 	h := newHome(t)
 	h.mustRun(t, "init")
@@ -111,7 +118,40 @@ func TestDoctorRebuildsAMissingShim(t *testing.T) {
 		t.Fatalf("removing the shim to simulate damage: %v", err)
 	}
 
-	h.mustRun(t, "doctor")
+	res := h.run(t, "doctor", "--json")
+	if res.code != 0 && res.code != 1 {
+		t.Fatalf("svc doctor --json exited %d; stderr:\n%s", res.code, res.stderr)
+	}
+	var report struct {
+		Checks []struct {
+			Name   string `json:"name"`
+			Status string `json:"status"`
+		} `json:"checks"`
+		Repaired int `json:"repaired"`
+		Broken   int `json:"broken"`
+	}
+	if err := json.Unmarshal([]byte(res.stdout), &report); err != nil {
+		t.Fatalf("svc doctor --json is not JSON: %v\n%s", err, res.stdout)
+	}
+	states := map[string]string{}
+	for _, c := range report.Checks {
+		states[c.Name] = c.Status
+	}
+	for _, name := range []string{"shim-binary", "shims-on-path", "active-versions", "shims-config"} {
+		switch states[name] {
+		case "ok", "repaired":
+		default:
+			t.Errorf("doctor reports %s = %q, want ok or repaired; full report:\n%s", name, states[name], res.stdout)
+		}
+	}
+	// Every other check has to be clean; only system-conflicts may be Broken on
+	// a runner that ships its own copy of an SDK.
+	for name, status := range states {
+		if status == "broken" && name != "system-conflicts" {
+			t.Errorf("doctor reports %s = broken; full report:\n%s", name, res.stdout)
+		}
+	}
+
 	if _, err := os.Stat(shim); err != nil {
 		t.Fatalf("doctor did not rebuild the deleted shim: %v", err)
 	}
