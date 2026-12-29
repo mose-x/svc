@@ -62,12 +62,39 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "e2e: temp dir:", err)
 		os.Exit(1)
 	}
-	defer os.RemoveAll(dir)
-
 	root, err := filepath.Abs("..")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: repo root:", err)
 		os.Exit(1)
+	}
+
+	// On Windows the app //go:embeds a console-subsystem shim binary
+	// (internal/shimmanager/svc-shim.windows.exe) that git carries as an empty
+	// placeholder: the release pipeline overwrites it with the real thing
+	// before `wails build`, and committing the built exe would churn a binary
+	// on every change. A plain `go build` here would embed the empty file, every
+	// shim would be a zero-byte exe, and the suite would fail for a reason that
+	// has nothing to do with the code under test -- which is exactly what
+	// happened on the first CI run of this job. Build the shim first and put the
+	// placeholder back afterwards, so the suite never leaves a tracked file
+	// modified.
+	restore := func() {}
+	if runtime.GOOS == "windows" {
+		placeholder := filepath.Join(root, "internal", "shimmanager", "svc-shim.windows.exe")
+		original, err := os.ReadFile(placeholder)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "e2e: reading the shim placeholder:", err)
+			os.Exit(1)
+		}
+		if out, err := goBuildPkg(root, "./cmd/svc-shim", placeholder, "CGO_ENABLED=0"); err != nil {
+			fmt.Fprintf(os.Stderr, "e2e: building svc-shim: %v\n%s", err, out)
+			os.Exit(1)
+		}
+		restore = func() {
+			if err := os.WriteFile(placeholder, original, 0o644); err != nil {
+				fmt.Fprintln(os.Stderr, "e2e: restoring the shim placeholder:", err)
+			}
+		}
 	}
 
 	// CGO_ENABLED=0 matches CI: the shim and CLI paths are pure Go, so the
@@ -93,17 +120,46 @@ func TestMain(m *testing.M) {
 		}
 	}
 
-	os.Exit(m.Run())
+	// os.Exit skips deferred calls, so the cleanup runs explicitly: a leftover
+	// temp dir would not matter on a CI runner, but a modified tracked file
+	// would show up as a dirty tree for whoever runs the suite locally.
+	code := m.Run()
+	restore()
+	os.RemoveAll(dir)
+	os.Exit(code)
 }
 
-// goBuild compiles one binary. ldflags and extra env are appended to the
-// inherited environment so the Go toolchain still finds its cache and proxy.
+// goBuild compiles the package in dir. ldflags and extra env are appended to
+// the inherited environment so the Go toolchain still finds its cache and proxy.
 func goBuild(dir, out string, ldflags []string, extraEnv ...string) ([]byte, error) {
+	return goBuildArgs(dir, out, ldflags, extraEnv...)
+}
+
+// goBuildPkg compiles one package path, for the cases that are not the module
+// root (the Windows console shim lives in ./cmd/svc-shim).
+func goBuildPkg(dir, pkg, out string, extraEnv ...string) ([]byte, error) {
+	return goBuildArgs(dir, out, nil, append([]string{pkg}, extraEnv...)...)
+}
+
+func goBuildArgs(dir, out string, ldflags []string, rest ...string) ([]byte, error) {
 	args := []string{"build", "-o", out}
 	if len(ldflags) > 0 {
 		args = append(args, "-ldflags", strings.Join(ldflags, " "))
 	}
-	args = append(args, ".")
+	// The package path comes first, then any extra environment assignments.
+	var pkg string
+	var extraEnv []string
+	for _, r := range rest {
+		if strings.HasPrefix(r, "./") {
+			pkg = r
+			continue
+		}
+		extraEnv = append(extraEnv, r)
+	}
+	if pkg == "" {
+		pkg = "."
+	}
+	args = append(args, pkg)
 	cmd := exec.Command("go", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), extraEnv...)
