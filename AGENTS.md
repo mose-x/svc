@@ -49,6 +49,7 @@ Key rules (full rules take precedence from the hook repo):
 - CLI/GUI parity guards: `internal/cli/output_guard_test.go` (wording shared with the GUI, no dead `cli` keys), `progress_guard_test.go` (progress text read back out of the TSX), `events_guard_test.go` (event names), `dispatch_test.go` (legacy dispatch + SDK name collisions), `cmd_import_test.go` (`TestNoCliCommandReachesForAFileDialog`)
 - README/skill guards: `internal/cli/readme_test.go` + `internal/cli/skill_test.go` — the Homebrew install path, and the CLI chapter walked against the live command tree
 - Contributor-docs guard: `internal/packaging/contributing_test.go` — the release runbook lives in both `CONTRIBUTING*.md` and stays out of the READMEs, the pair keeps the same shape, and each README links to its own language
+- End-to-end suite: `e2e/` (behind `-tags e2e`; CI job `e2e (ubuntu|windows|macos)`) — compiles the real binary in `TestMain` and drives it as a child process against a throwaway HOME. This is where the cross-process bugs live: real shims, real rc edits, real argv[0] dispatch, real `svclock` contention. It found the `svc init` rc write gap (`.svc.rc` promised but only written on the first install). Unit tests inject those seams, so a bug that only shows up across a process boundary needs a case here.
 - GUI facade: `internal/gui/*_test.go` — operation logging, assembly drift, the display-name surfaces (`displayname_test.go`)
 
 ## Documentation Layout
