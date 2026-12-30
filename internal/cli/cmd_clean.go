@@ -111,6 +111,12 @@ func countDirEntries(dir string) int {
 // directory inactive, which is also what the service does.
 func countInactiveVersions(sdkDir, active string) (int, error) {
 	entries, err := os.ReadDir(sdkDir)
+	if os.IsNotExist(err) {
+		// The SDK has no directory in this home, so there is nothing inactive
+		// to remove. Same rule as the service it mirrors: absent means zero,
+		// not a failure. A read error that is not "absent" still surfaces.
+		return 0, nil
+	}
 	if err != nil {
 		return 0, err
 	}

@@ -159,12 +159,19 @@ func TestCountInactiveVersions(t *testing.T) {
 		})
 	}
 
-	t.Run("an unreadable directory is an error, not a zero", func(t *testing.T) {
-		// Unlike countDirEntries this one reports failure: the number goes into
-		// a question the user answers, and a wrong zero would turn "delete
-		// nothing" into an approved no-op that hides a broken directory.
-		if _, err := countInactiveVersions(filepath.Join(dir, "nope"), ""); err == nil {
-			t.Error("countInactiveVersions of a missing directory reported a count instead of an error")
+	t.Run("an absent directory is zero, not an error", func(t *testing.T) {
+		// The SDK was never installed in this home: there is nothing inactive
+		// to remove, and the service it mirrors no-ops the same way. The old
+		// rule conflated "absent" with "unreadable" and aborted the command;
+		// the four-VM matrix caught it on all four platforms. A directory that
+		// exists but cannot be read must still surface -- that half is
+		// TestCountInactiveVersionsUnreadableDir (Unix).
+		got, err := countInactiveVersions(filepath.Join(dir, "nope"), "")
+		if err != nil {
+			t.Fatalf("an absent SDK directory must count as zero, got %v", err)
+		}
+		if got != 0 {
+			t.Errorf("count = %d, want 0", got)
 		}
 	})
 
@@ -838,5 +845,19 @@ func TestCleanInactiveOnANeverInstalledSdkIsSuccess(t *testing.T) {
 	want := CleanResult{Target: cleanTargetInactive, SdkType: "rust", Removed: 0}
 	if result != want {
 		t.Errorf("the document is %+v, want %+v", result, want)
+	}
+}
+
+// TestCountInactiveVersionsAbsentDirIsZero pins the counting half of the same
+// rule: the number in the confirmation question must be zero for an SDK with no
+// directory, not a raw os error that aborts the command before the service's
+// own no-op path is ever reached.
+func TestCountInactiveVersionsAbsentDirIsZero(t *testing.T) {
+	got, err := countInactiveVersions(filepath.Join(t.TempDir(), "absent"), "")
+	if err != nil {
+		t.Fatalf("an absent SDK directory must count as zero, got error %v", err)
+	}
+	if got != 0 {
+		t.Errorf("count = %d, want 0", got)
 	}
 }
