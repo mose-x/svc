@@ -122,13 +122,39 @@ func TestCleanTmpCache_EmptyDir(t *testing.T) {
 	}
 }
 
-// TestCleanTmpCache_MissingDir: an unreadable/non-existent tmp dir returns
-// an error (the read failure is surfaced, not swallowed).
-func TestCleanTmpCache_MissingDir(t *testing.T) {
+// TestCleanTmpCache_MissingDirIsNoOpSuccess: a home that never downloaded
+// anything has no tmp directory, and cleaning it is success with nothing
+// removed -- not a "cache is broken" error. The full-coverage VM matrix found
+// the old behaviour: `svc clean tmp` on a fresh install exited 1 on all four
+// platforms. A read failure that is not "absent" must still surface; that half
+// is TestCleanTmpCache_UnreadableDirStillErrors (Unix).
+func TestCleanTmpCache_MissingDirIsNoOpSuccess(t *testing.T) {
 	cfg := &config.Config{}
 	cfg.SetSvcDir(filepath.Join(t.TempDir(), "no-such-svc"))
 	app := NewManager(cfg, nil, nil, nil, nil)
-	if err := app.CleanTmpCache(); err == nil {
-		t.Fatal("expected error for missing tmp dir, got nil")
+	if err := app.CleanTmpCache(); err != nil {
+		t.Fatalf("cleaning an absent cache should succeed, got %v", err)
+	}
+}
+
+// TestCleanInactiveVersions_MissingSdkDirIsNoOpSuccess: the same rule for an
+// SDK that was never installed in this home.
+func TestCleanInactiveVersions_MissingSdkDirIsNoOpSuccess(t *testing.T) {
+	// NewConfig initialises the active-version map (GetActiveVersion reads it)
+	// and creates the default home; HOME is redirected so nothing touches the
+	// developer's real ~/.svc. The svc dir is then pointed at a home that was
+	// never initialised -- exactly what --install-path produces.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	cfg, err := config.NewConfig()
+	if err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	cfg.SetHomeDir(home)
+	cfg.SetSvcDir(filepath.Join(home, "never-initialised"))
+	app := NewManager(cfg, nil, nil, nil, nil)
+	if err := app.CleanInactiveVersions("rust"); err != nil {
+		t.Fatalf("cleaning an SDK with no directory should succeed, got %v", err)
 	}
 }
