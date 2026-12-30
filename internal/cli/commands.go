@@ -42,6 +42,7 @@ func (r *runner) addCommands(root *cobra.Command) {
 		r.newEndpointsCommand(),
 		r.newDoctorCommand(),
 		r.newAboutCommand(),
+		r.newManCommand(),
 		r.newMCPCommand(),
 		r.newSelfCommand(),
 		// Hidden: the background carrier `svc versions` spawns. Registered last
