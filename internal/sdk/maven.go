@@ -3,6 +3,7 @@ package sdk
 import (
 	"fmt"
 	"net/http"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,7 +25,9 @@ func NewMavenFetcher(cfg *config.Config, sm *config.SettingsManager) *MavenFetch
 }
 
 func (f *MavenFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *MavenFetcher) StripArchiveTopDir() bool          { return true }
+func (f *MavenFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Maven, runtime.GOOS)
+}
 
 func (f *MavenFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -42,17 +45,15 @@ func (f *MavenFetcher) Type() SdkType {
 }
 
 func (f *MavenFetcher) GetBinDirs() []string {
-	return []string{"bin"}
+	return DefaultCatalog().BinDirs(Maven, runtime.GOOS)
 }
 
 func (f *MavenFetcher) GetExtraEnvVars() map[string]string {
-	return map[string]string{
-		"M2_HOME": "", // Root directory
-	}
+	return DefaultCatalog().EnvVars(Maven, runtime.GOOS)
 }
 
 func (f *MavenFetcher) VerifyCommand() (string, []string) {
-	return "mvn", []string{"--version"}
+	return DefaultCatalog().VerifyCommand(Maven, runtime.GOOS)
 }
 
 func (f *MavenFetcher) FetchRemoteVersions() ([]VersionInfo, error) {

@@ -25,7 +25,9 @@ func NewJdkFetcher(cfg *config.Config, sm *config.SettingsManager) *JdkFetcher {
 }
 
 func (f *JdkFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *JdkFetcher) StripArchiveTopDir() bool          { return true }
+func (f *JdkFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(JDK, runtime.GOOS)
+}
 
 func (f *JdkFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -50,23 +52,17 @@ func (f *JdkFetcher) GetBinDirs() []string {
 	//                    layout, identical to /Library/Java/JavaVirtualMachines)
 	// StripArchiveTopDir()=true strips the top-level version dir in both cases,
 	// so the bin path returned here is relative to the stripped root.
-	if runtime.GOOS == "darwin" {
-		return []string{"Contents/Home/bin"}
-	}
-	return []string{"bin"}
+	return DefaultCatalog().BinDirs(JDK, runtime.GOOS)
 }
 
 func (f *JdkFetcher) GetExtraEnvVars() map[string]string {
 	// JAVA_HOME points to the JDK root, which on macOS is the Contents/Home
 	// dir (not the top-level bundle dir).
-	if runtime.GOOS == "darwin" {
-		return map[string]string{"JAVA_HOME": "Contents/Home"}
-	}
-	return map[string]string{"JAVA_HOME": ""} // Root directory
+	return DefaultCatalog().EnvVars(JDK, runtime.GOOS)
 }
 
 func (f *JdkFetcher) VerifyCommand() (string, []string) {
-	return "java", []string{"-version"}
+	return DefaultCatalog().VerifyCommand(JDK, runtime.GOOS)
 }
 
 type adoptiumRelease struct {

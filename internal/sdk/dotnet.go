@@ -24,7 +24,9 @@ func NewDotNetFetcher(cfg *config.Config, sm *config.SettingsManager) *DotNetFet
 }
 
 func (f *DotNetFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *DotNetFetcher) StripArchiveTopDir() bool          { return true }
+func (f *DotNetFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(DotNet, runtime.GOOS)
+}
 
 func (f *DotNetFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -37,12 +39,16 @@ func (f *DotNetFetcher) useEndpoint(defaultURL string) string {
 	defaultURL = strings.Replace(defaultURL, "https://dotnetcli.blob.core.windows.net", custom, -1)
 	return strings.Replace(defaultURL, "https://dotnetcli.azureedge.net", custom, -1)
 }
-func (f *DotNetFetcher) Type() SdkType        { return DotNet }
-func (f *DotNetFetcher) GetBinDirs() []string { return []string{""} }
-func (f *DotNetFetcher) GetExtraEnvVars() map[string]string {
-	return map[string]string{"DOTNET_ROOT": ""}
+func (f *DotNetFetcher) Type() SdkType { return DotNet }
+func (f *DotNetFetcher) GetBinDirs() []string {
+	return DefaultCatalog().BinDirs(DotNet, runtime.GOOS)
 }
-func (f *DotNetFetcher) VerifyCommand() (string, []string) { return "dotnet", []string{"--version"} }
+func (f *DotNetFetcher) GetExtraEnvVars() map[string]string {
+	return DefaultCatalog().EnvVars(DotNet, runtime.GOOS)
+}
+func (f *DotNetFetcher) VerifyCommand() (string, []string) {
+	return DefaultCatalog().VerifyCommand(DotNet, runtime.GOOS)
+}
 
 type dotnetReleaseIndex struct {
 	ReleasesIndex []dotnetIndexChannel `json:"releases-index"`

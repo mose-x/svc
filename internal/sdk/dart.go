@@ -26,7 +26,9 @@ func NewDartFetcher(cfg *config.Config, sm *config.SettingsManager) *DartFetcher
 }
 
 func (f *DartFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *DartFetcher) StripArchiveTopDir() bool          { return false }
+func (f *DartFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Dart, runtime.GOOS)
+}
 
 func (f *DartFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -38,10 +40,16 @@ func (f *DartFetcher) useEndpoint(defaultURL string) string {
 	}
 	return strings.Replace(defaultURL, "https://storage.googleapis.com", custom, -1)
 }
-func (f *DartFetcher) Type() SdkType                      { return Dart }
-func (f *DartFetcher) GetBinDirs() []string               { return []string{"dart-sdk/bin"} }
-func (f *DartFetcher) GetExtraEnvVars() map[string]string { return nil }
-func (f *DartFetcher) VerifyCommand() (string, []string)  { return "dart", []string{"--version"} }
+func (f *DartFetcher) Type() SdkType { return Dart }
+func (f *DartFetcher) GetBinDirs() []string {
+	return DefaultCatalog().BinDirs(Dart, runtime.GOOS)
+}
+func (f *DartFetcher) GetExtraEnvVars() map[string]string {
+	return DefaultCatalog().EnvVars(Dart, runtime.GOOS)
+}
+func (f *DartFetcher) VerifyCommand() (string, []string) {
+	return DefaultCatalog().VerifyCommand(Dart, runtime.GOOS)
+}
 
 type gcsListResponse struct {
 	Prefixes      []string `json:"prefixes"`

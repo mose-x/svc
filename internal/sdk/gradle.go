@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,7 +25,9 @@ func NewGradleFetcher(cfg *config.Config, sm *config.SettingsManager) *GradleFet
 }
 
 func (f *GradleFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *GradleFetcher) StripArchiveTopDir() bool          { return true }
+func (f *GradleFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Gradle, runtime.GOOS)
+}
 
 func (f *GradleFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -42,17 +45,15 @@ func (f *GradleFetcher) Type() SdkType {
 }
 
 func (f *GradleFetcher) GetBinDirs() []string {
-	return []string{"bin"}
+	return DefaultCatalog().BinDirs(Gradle, runtime.GOOS)
 }
 
 func (f *GradleFetcher) GetExtraEnvVars() map[string]string {
-	return map[string]string{
-		"GRADLE_HOME": "", // Root directory
-	}
+	return DefaultCatalog().EnvVars(Gradle, runtime.GOOS)
 }
 
 func (f *GradleFetcher) VerifyCommand() (string, []string) {
-	return "gradle", []string{"--version"}
+	return DefaultCatalog().VerifyCommand(Gradle, runtime.GOOS)
 }
 
 type gradleVersionJSON struct {

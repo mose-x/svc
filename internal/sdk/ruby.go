@@ -35,7 +35,9 @@ func (f *RubyFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client
 // StripArchiveTopDir returns true for both backends:
 //   - RubyInstaller 7z extracts to rubyinstaller-VERSION-1-x64/ → strip → bin/ at root.
 //   - jdx/ruby tarball extracts to ruby-VERSION/ → strip → bin/ at root.
-func (f *RubyFetcher) StripArchiveTopDir() bool { return true }
+func (f *RubyFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Ruby, runtime.GOOS)
+}
 
 func (f *RubyFetcher) useEndpoint(defaultURL string) string {
 	// applyGithubEndpoint mirrors both api.github.com and github.com (the
@@ -57,10 +59,16 @@ func (f *RubyFetcher) Type() SdkType { return Ruby }
 // GetBinDirs returns ["bin"] for both backends — both extract (after stripping
 // the top-level version dir) to a layout where ruby/gem/bundle/irb/etc. live
 // directly in bin/.
-func (f *RubyFetcher) GetBinDirs() []string { return []string{"bin"} }
+func (f *RubyFetcher) GetBinDirs() []string {
+	return DefaultCatalog().BinDirs(Ruby, runtime.GOOS)
+}
 
-func (f *RubyFetcher) GetExtraEnvVars() map[string]string { return nil }
-func (f *RubyFetcher) VerifyCommand() (string, []string)  { return "ruby", []string{"--version"} }
+func (f *RubyFetcher) GetExtraEnvVars() map[string]string {
+	return DefaultCatalog().EnvVars(Ruby, runtime.GOOS)
+}
+func (f *RubyFetcher) VerifyCommand() (string, []string) {
+	return DefaultCatalog().VerifyCommand(Ruby, runtime.GOOS)
+}
 
 // ----- Shared GitHub release type -----
 

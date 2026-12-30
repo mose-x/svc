@@ -36,7 +36,9 @@ func NewNodejsFetcher(cfg *config.Config, sm *config.SettingsManager) *NodejsFet
 }
 
 func (f *NodejsFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *NodejsFetcher) StripArchiveTopDir() bool          { return true }
+func (f *NodejsFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(NodeJS, runtime.GOOS)
+}
 
 func (f *NodejsFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -54,18 +56,15 @@ func (f *NodejsFetcher) Type() SdkType {
 }
 
 func (f *NodejsFetcher) GetBinDirs() []string {
-	if config.IsWindows() {
-		return []string{""} // node.exe is in the root directory on Windows
-	}
-	return []string{"bin"}
+	return DefaultCatalog().BinDirs(NodeJS, runtime.GOOS)
 }
 
 func (f *NodejsFetcher) GetExtraEnvVars() map[string]string {
-	return nil
+	return DefaultCatalog().EnvVars(NodeJS, runtime.GOOS)
 }
 
 func (f *NodejsFetcher) VerifyCommand() (string, []string) {
-	return "node", []string{"--version"}
+	return DefaultCatalog().VerifyCommand(NodeJS, runtime.GOOS)
 }
 
 func (f *NodejsFetcher) FetchRemoteVersions() ([]VersionInfo, error) {

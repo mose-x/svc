@@ -24,7 +24,9 @@ func NewGolangFetcher(cfg *config.Config, sm *config.SettingsManager) *GolangFet
 }
 
 func (f *GolangFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *GolangFetcher) StripArchiveTopDir() bool          { return false }
+func (f *GolangFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Golang, runtime.GOOS)
+}
 
 func (f *GolangFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -42,17 +44,15 @@ func (f *GolangFetcher) Type() SdkType {
 }
 
 func (f *GolangFetcher) GetBinDirs() []string {
-	return []string{"go/bin"} // After extraction Go has a go/ subdirectory
+	return DefaultCatalog().BinDirs(Golang, runtime.GOOS)
 }
 
 func (f *GolangFetcher) GetExtraEnvVars() map[string]string {
-	return map[string]string{
-		"GOROOT": "go", // points to the go/ subdirectory
-	}
+	return DefaultCatalog().EnvVars(Golang, runtime.GOOS)
 }
 
 func (f *GolangFetcher) VerifyCommand() (string, []string) {
-	return "go", []string{"version"}
+	return DefaultCatalog().VerifyCommand(Golang, runtime.GOOS)
 }
 
 type goVersionJSON struct {

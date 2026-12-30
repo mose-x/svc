@@ -1,0 +1,480 @@
+{
+  "categories": [
+    {
+      "key": "runtime",
+      "sdks": [
+        "nodejs",
+        "jdk",
+        "go",
+        "python",
+        "rust",
+        "ruby",
+        "dotnet",
+        "php",
+        "perl"
+      ]
+    },
+    {
+      "key": "build",
+      "sdks": [
+        "maven",
+        "gradle"
+      ]
+    },
+    {
+      "key": "mobile",
+      "sdks": [
+        "flutter",
+        "android",
+        "dart"
+      ]
+    }
+  ],
+  "sdks": {
+    "nodejs": {
+      "displayName": "Node.js",
+      "color": "#339933",
+      "endpoint": "https://nodejs.org",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ],
+          "windows": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "node",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      }
+    },
+    "jdk": {
+      "displayName": "JDK",
+      "color": "#f89820",
+      "endpoint": "https://api.adoptium.net",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ],
+          "darwin": [
+            "Contents/Home/bin"
+          ]
+        },
+        "env": {
+          "default": {
+            "JAVA_HOME": ""
+          },
+          "darwin": {
+            "JAVA_HOME": "Contents/Home"
+          }
+        },
+        "verify": {
+          "default": {
+            "command": "java",
+            "args": [
+              "-version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      }
+    },
+    "go": {
+      "displayName": "Go",
+      "color": "#00ADD8",
+      "endpoint": "https://go.dev",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "go/bin"
+          ]
+        },
+        "env": {
+          "default": {
+            "GOROOT": "go"
+          }
+        },
+        "verify": {
+          "default": {
+            "command": "go",
+            "args": [
+              "version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "globalToolDirs": [
+        {
+          "env": "GOPATH",
+          "fallback": "$HOME/go",
+          "suffix": "/bin",
+          "windows": "%USERPROFILE%\\go\\bin"
+        }
+      ]
+    },
+    "python": {
+      "displayName": "Python",
+      "color": "#3776AB",
+      "endpoint": "https://www.python.org",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "python/bin"
+          ],
+          "windows": [
+            "python"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "python3",
+            "args": [
+              "--version"
+            ]
+          },
+          "windows": {
+            "command": "python",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      }
+    },
+    "rust": {
+      "displayName": "Rust",
+      "color": "#CE422B",
+      "endpoint": "https://static.rust-lang.org",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "cargo/bin",
+            "rustc/bin",
+            "rustfmt-preview/bin",
+            "clippy-preview/bin",
+            "rust-analyzer-preview/bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "rustc",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "globalToolDirs": [
+        {
+          "env": "CARGO_HOME",
+          "fallback": "$HOME/.cargo",
+          "suffix": "/bin",
+          "windows": "%USERPROFILE%\\.cargo\\bin"
+        }
+      ]
+    },
+    "ruby": {
+      "displayName": "Ruby",
+      "color": "#CC342D",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "ruby",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      }
+    },
+    "dotnet": {
+      "displayName": ".NET",
+      "color": "#512BD4",
+      "endpoint": "https://dotnetcli.blob.core.windows.net",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {
+          "default": {
+            "DOTNET_ROOT": ""
+          }
+        },
+        "verify": {
+          "default": {
+            "command": "dotnet",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "globalToolDirs": [
+        {
+          "fallback": "$HOME/.dotnet",
+          "suffix": "/tools",
+          "windows": "%USERPROFILE%\\.dotnet\\tools"
+        }
+      ]
+    },
+    "php": {
+      "displayName": "PHP",
+      "color": "#777BB4",
+      "endpoint": "https://windows.php.net",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "php",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false,
+          "windows": true
+        }
+      },
+      "globalToolDirs": [
+        {
+          "env": "COMPOSER_HOME",
+          "fallback": "$HOME/.config/composer",
+          "suffix": "/vendor/bin",
+          "windows": "%APPDATA%\\Composer\\vendor\\bin"
+        }
+      ]
+    },
+    "perl": {
+      "displayName": "Perl",
+      "color": "#39457E",
+      "endpoint": "https://strawberryperl.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ],
+          "windows": [
+            "perl/bin",
+            "c/bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "perl",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true,
+          "windows": false
+        }
+      }
+    },
+    "maven": {
+      "displayName": "Maven",
+      "color": "#C71A36",
+      "endpoint": "https://archive.apache.org",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ]
+        },
+        "env": {
+          "default": {
+            "M2_HOME": ""
+          }
+        },
+        "verify": {
+          "default": {
+            "command": "mvn",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      }
+    },
+    "gradle": {
+      "displayName": "Gradle",
+      "color": "#02303A",
+      "endpoint": "https://services.gradle.org",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ]
+        },
+        "env": {
+          "default": {
+            "GRADLE_HOME": ""
+          }
+        },
+        "verify": {
+          "default": {
+            "command": "gradle",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      }
+    },
+    "flutter": {
+      "displayName": "Flutter",
+      "color": "#02569B",
+      "endpoint": "https://storage.googleapis.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ]
+        },
+        "env": {
+          "default": {
+            "FLUTTER_ROOT": ""
+          }
+        },
+        "verify": {
+          "default": {
+            "command": "flutter",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "globalToolDirs": [
+        {
+          "fallback": "$HOME/.pub-cache",
+          "suffix": "/bin",
+          "windows": "%LOCALAPPDATA%\\Pub\\Cache\\bin"
+        }
+      ]
+    },
+    "android": {
+      "displayName": "Android",
+      "color": "#3DDC84",
+      "endpoint": "https://dl.google.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "cmdline-tools/bin",
+            "platform-tools",
+            "emulator"
+          ]
+        },
+        "env": {
+          "default": {
+            "ANDROID_HOME": "",
+            "ANDROID_SDK_ROOT": ""
+          }
+        },
+        "verify": {
+          "default": {
+            "command": "sdkmanager",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      }
+    },
+    "dart": {
+      "displayName": "Dart",
+      "color": "#0175C2",
+      "endpoint": "https://storage.googleapis.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "dart-sdk/bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "dart",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "globalToolDirs": [
+        {
+          "fallback": "$HOME/.pub-cache",
+          "suffix": "/bin",
+          "windows": "%LOCALAPPDATA%\\Pub\\Cache\\bin"
+        }
+      ]
+    }
+  },
+  "mirrors": {
+    "storage.googleapis.com": "https://storage.flutter-io.cn",
+    "dl.google.com": "https://mirrors.tuna.tsinghua.edu.cn",
+    "go.dev": "https://golang.google.cn"
+  }
+}

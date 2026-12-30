@@ -27,7 +27,9 @@ func NewRustFetcher(cfg *config.Config, sm *config.SettingsManager) *RustFetcher
 }
 
 func (f *RustFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *RustFetcher) StripArchiveTopDir() bool          { return true }
+func (f *RustFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Rust, runtime.GOOS)
+}
 
 func (f *RustFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -50,16 +52,10 @@ func (f *RustFetcher) GetBinDirs() []string {
 	// list never gets shims, so its commands stay off PATH and `cargo clippy`
 	// fails with "no such command: `clippy`". cargo/bin is listed first so it
 	// wins on name conflicts.
-	return []string{
-		"cargo/bin",
-		"rustc/bin",
-		"rustfmt-preview/bin",
-		"clippy-preview/bin",
-		"rust-analyzer-preview/bin",
-	}
+	return DefaultCatalog().BinDirs(Rust, runtime.GOOS)
 }
 func (f *RustFetcher) GetExtraEnvVars() map[string]string {
-	return nil
+	return DefaultCatalog().EnvVars(Rust, runtime.GOOS)
 }
 
 // rustTarget maps a (goos, goarch) pair to the Rust target triple used in
@@ -92,7 +88,7 @@ func (f *RustFetcher) VerifyCommand() (string, []string) {
 	// The sysroot health itself is ensured by MergeComponents (A1), not by
 	// this command — --print sysroot always succeeds even if lib/rustlib is
 	// missing, so it doesn't actually detect the problem it was meant to.
-	return "rustc", []string{"--version"}
+	return DefaultCatalog().VerifyCommand(Rust, runtime.GOOS)
 }
 
 // MergeComponents repairs the per-component layout of the extracted Rust
