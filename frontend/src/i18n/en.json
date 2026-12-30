@@ -330,7 +330,7 @@
       "man": {
         "man": {
           "short": "Write manual pages for every command",
-          "long": "Write roff manual pages for svc and every command it ships, one page per\ncommand: svc.1, svc-list.1, svc-pkg-list.1 and so on.\n\nThe pages are generated from the command tree of the binary that is running,\nin the language this invocation speaks, so they cannot describe a command or a\nflag this build does not have. 'svc --lang en man' writes English pages.\n\nWith no argument the pages go to the user's manual directory:\n$XDG_DATA_HOME/man/man1 when XDG_DATA_HOME is set, ~/.local/share/man/man1\notherwise. man-db searches the sibling share/man of every PATH entry, and\n~/.local/bin -- where svc's own symlink lives -- is one, so 'man svc' finds them.\nmacOS has no default user manpath: add its parent to MANPATH, or read a page by\npath ('man ./svc.1'). Windows has no man(1) at all; pass a directory there.\n\nNothing outside the directory you name is touched and no SVC state changes, so\nthe command takes no operation lock. 'svc init' and 'svc version' predate the\ncommand tree and are described on the svc(1) page."
+          "long": "Write roff manual pages for svc and every command it ships, one page per\ncommand: svc.1, svc-list.1, svc-pkg-list.1 and so on.\n\nThe pages are generated from the command tree of the binary that is running,\nin the language this invocation speaks, so they cannot describe a command or a\nflag this build does not have. 'svc --lang en man' writes English pages.\n\nWith no argument the pages go to the user's manual directory:\n$XDG_DATA_HOME/man/man1 when XDG_DATA_HOME is set, ~/.local/share/man/man1\notherwise. man-db searches the sibling share/man of every PATH entry, and\n~/.local/bin -- where svc's own symlink lives -- is one, so 'man svc' finds them.\nmacOS 27's man searches it by default too (verified on 27.3); on older macOS add\nits parent to MANPATH, or read a page by path ('man ./svc.1'). Windows has no\nman(1) at all; pass a directory there.\n\nNothing outside the directory you name is touched and no SVC state changes, so\nthe command takes no operation lock. 'svc init' and 'svc version' predate the\ncommand tree and are described on the svc(1) page."
         },
         "manual": "User Commands",
         "name": "Name",
@@ -347,7 +347,7 @@
         "exitBusy": "Busy — another SVC process holds the operation lock and --no-wait was given",
         "noDefaultDir": "this platform has no default manual directory; name one, for example 'svc man ./man'",
         "wrote": "Wrote {{count}} manual pages to {{dir}}",
-        "manpathHint": "Read them with 'man svc'. If man cannot find them, add {{manpath}} to MANPATH, or read a page by path: 'man {{dir}}/svc.1'."
+        "manpathHint": "Read them with 'man svc'. Linux man-db and macOS 27 search this directory by default; if man cannot find them, add {{manpath}} to MANPATH, or read a page by path: 'man {{dir}}/svc.1'."
       },
     "clean": {
       "clean": {

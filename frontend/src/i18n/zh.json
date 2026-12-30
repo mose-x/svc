@@ -330,7 +330,7 @@
       "man": {
         "man": {
           "short": "为所有命令生成 man 手册页",
-          "long": "为 svc 及其所有命令生成 roff 格式的 man 手册页，每个命令一页：\nsvc.1、svc-list.1、svc-pkg-list.1 等等。\n\n手册页由正在运行的这个二进制的命令树生成，并使用本次调用的语言，\n因此不可能描述这个构建里不存在的命令或参数。'svc --lang en man' 生成英文页。\n\n不带参数时写入用户的 man 目录：设置了 XDG_DATA_HOME 就用\n$XDG_DATA_HOME/man/man1，否则用 ~/.local/share/man/man1。\nman-db 会把 PATH 中每一项的兄弟目录 share/man 纳入搜索，\n而 svc 自己的软链所在的 ~/.local/bin 正是这样一项，所以 'man svc' 找得到。\nmacOS 没有默认的用户 manpath：把它的上级目录加进 MANPATH，\n或按路径阅读（'man ./svc.1'）。Windows 根本没有 man(1)，在那里请显式指定目录。\n\n除你指定的目录外不会动任何文件，也不改动 SVC 状态，因此不取操作锁。\n'svc init' 与 'svc version' 早于命令树存在，它们的说明在 svc(1) 页里。"
+          "long": "为 svc 及其所有命令生成 roff 格式的 man 手册页，每个命令一页：\nsvc.1、svc-list.1、svc-pkg-list.1 等等。\n\n手册页由正在运行的这个二进制的命令树生成，并使用本次调用的语言，\n因此不可能描述这个构建里不存在的命令或参数。'svc --lang en man' 生成英文页。\n\n不带参数时写入用户的 man 目录：设置了 XDG_DATA_HOME 就用\n$XDG_DATA_HOME/man/man1，否则用 ~/.local/share/man/man1。\nman-db 会把 PATH 中每一项的兄弟目录 share/man 纳入搜索，\n而 svc 自己的软链所在的 ~/.local/bin 正是这样一项，所以 'man svc' 找得到。\nmacOS 27 的 man 默认也搜索它（27.3 实测）；更老的 macOS 需要把它的上级目录\n加进 MANPATH，或按路径阅读（'man ./svc.1'）。Windows 根本没有 man(1)，在那里请显式指定目录。\n\n除你指定的目录外不会动任何文件，也不改动 SVC 状态，因此不取操作锁。\n'svc init' 与 'svc version' 早于命令树存在，它们的说明在 svc(1) 页里。"
         },
         "manual": "用户命令",
         "name": "名称",
@@ -347,7 +347,7 @@
         "exitBusy": "忙——有其他 SVC 进程持有操作锁，且传了 --no-wait",
         "noDefaultDir": "本平台没有默认的 man 目录，请指定一个，例如 'svc man ./man'",
         "wrote": "已写入 {{count}} 个手册页到 {{dir}}",
-        "manpathHint": "用 'man svc' 阅读。若 man 找不到，把 {{manpath}} 加进 MANPATH，或按路径阅读：'man {{dir}}/svc.1'。"
+        "manpathHint": "用 'man svc' 阅读。Linux 的 man-db 与 macOS 27 默认都会搜索这个目录；若 man 找不到，把 {{manpath}} 加进 MANPATH，或按路径阅读：'man {{dir}}/svc.1'。"
       },
     "clean": {
       "clean": {
