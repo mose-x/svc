@@ -1,0 +1,143 @@
+package sdk
+
+import (
+	"maps"
+	"runtime"
+	"slices"
+	"testing"
+
+	"svc/internal/config"
+)
+
+// TestLayoutResolvesPerPlatform walks the platform-dependent layouts on every
+// host. The accessors take goos as a parameter precisely so this table does not
+// need three CI machines to be meaningful.
+func TestLayoutResolvesPerPlatform(t *testing.T) {
+	c := DefaultCatalog()
+	for _, tc := range []struct {
+		name    string
+		sdk     SdkType
+		goos    string
+		binDirs []string
+		env     map[string]string
+		command string
+		args    []string
+		strip   bool
+	}{
+		{"node on unix", NodeJS, "linux", []string{"bin"}, nil, "node", []string{"--version"}, true},
+		{"node on windows is the archive root", NodeJS, "windows", []string{""}, nil, "node", []string{"--version"}, true},
+		{"jdk on linux", JDK, "linux", []string{"bin"}, map[string]string{"JAVA_HOME": ""}, "java", []string{"-version"}, true},
+		{"jdk on macos is a bundle", JDK, "darwin", []string{"Contents/Home/bin"}, map[string]string{"JAVA_HOME": "Contents/Home"}, "java", []string{"-version"}, true},
+		{"python on unix verifies python3", Python, "linux", []string{"python/bin"}, nil, "python3", []string{"--version"}, false},
+		{"python on windows verifies python", Python, "windows", []string{"python"}, nil, "python", []string{"--version"}, false},
+		{"perl on windows has two bin dirs", Perl, "windows", []string{"perl/bin", "c/bin"}, nil, "perl", []string{"--version"}, false},
+		{"perl on unix strips the top dir", Perl, "linux", []string{"bin"}, nil, "perl", []string{"--version"}, true},
+		{"php strips only on windows", PHP, "windows", []string{""}, nil, "php", []string{"--version"}, true},
+		{"php keeps the top dir on unix", PHP, "linux", []string{""}, nil, "php", []string{"--version"}, false},
+		{"go keeps its go/ layer", Golang, "linux", []string{"go/bin"}, map[string]string{"GOROOT": "go"}, "go", []string{"version"}, false},
+		{"rust lists every component", Rust, "linux", []string{"cargo/bin", "rustc/bin", "rustfmt-preview/bin", "clippy-preview/bin", "rust-analyzer-preview/bin"}, nil, "rustc", []string{"--version"}, true},
+		{"android keeps cmdline-tools", Android, "linux", []string{"cmdline-tools/bin", "platform-tools", "emulator"}, map[string]string{"ANDROID_HOME": "", "ANDROID_SDK_ROOT": ""}, "sdkmanager", []string{"--version"}, false},
+		{"dart keeps dart-sdk", Dart, "darwin", []string{"dart-sdk/bin"}, nil, "dart", []string{"--version"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := c.BinDirs(tc.sdk, tc.goos); !slices.Equal(got, tc.binDirs) {
+				t.Errorf("BinDirs(%s, %s) = %v, want %v", tc.sdk, tc.goos, got, tc.binDirs)
+			}
+			if got := c.EnvVars(tc.sdk, tc.goos); !maps.Equal(got, tc.env) {
+				t.Errorf("EnvVars(%s, %s) = %v, want %v", tc.sdk, tc.goos, got, tc.env)
+			}
+			command, args := c.VerifyCommand(tc.sdk, tc.goos)
+			if command != tc.command || !slices.Equal(args, tc.args) {
+				t.Errorf("VerifyCommand(%s, %s) = %q %v, want %q %v", tc.sdk, tc.goos, command, args, tc.command, tc.args)
+			}
+			if got := c.StripArchiveTopDir(tc.sdk, tc.goos); got != tc.strip {
+				t.Errorf("StripArchiveTopDir(%s, %s) = %v, want %v", tc.sdk, tc.goos, got, tc.strip)
+			}
+		})
+	}
+}
+
+// TestLayoutFallsBackToTheDefault is the rule that keeps a new SDK describable
+// with one entry: a platform nobody named gets the default, not an empty layout.
+func TestLayoutFallsBackToTheDefault(t *testing.T) {
+	c := DefaultCatalog()
+	for _, goos := range []string{"linux", "darwin", "windows", "freebsd"} {
+		dirs := c.BinDirs(Ruby, goos)
+		if !slices.Equal(dirs, []string{"bin"}) {
+			t.Errorf("BinDirs(ruby, %s) = %v, want the default [bin]", goos, dirs)
+		}
+	}
+}
+
+func TestLayoutAccessorsReturnCopies(t *testing.T) {
+	c := DefaultCatalog()
+
+	dirs := c.BinDirs(Rust, "linux")
+	dirs[0] = "tampered"
+	if c.BinDirs(Rust, "linux")[0] == "tampered" {
+		t.Error("BinDirs handed out the shared slice")
+	}
+
+	env := c.EnvVars(JDK, "linux")
+	env["JAVA_HOME"] = "tampered"
+	if c.EnvVars(JDK, "linux")["JAVA_HOME"] == "tampered" {
+		t.Error("EnvVars handed out the shared map")
+	}
+
+	_, args := c.VerifyCommand(NodeJS, "linux")
+	args[0] = "tampered"
+	if _, again := c.VerifyCommand(NodeJS, "linux"); again[0] == "tampered" {
+		t.Error("VerifyCommand handed out the shared args slice")
+	}
+}
+
+func TestLayoutOfAnUnknownSdkIsEmpty(t *testing.T) {
+	c := DefaultCatalog()
+	unknown := SdkType("not-an-sdk")
+	if got := c.BinDirs(unknown, "linux"); got != nil {
+		t.Errorf("BinDirs of an unknown SDK = %v, want nil", got)
+	}
+	if got := c.EnvVars(unknown, "linux"); got != nil {
+		t.Errorf("EnvVars of an unknown SDK = %v, want nil", got)
+	}
+	if command, args := c.VerifyCommand(unknown, "linux"); command != "" || args != nil {
+		t.Errorf("VerifyCommand of an unknown SDK = %q %v, want empty", command, args)
+	}
+	if c.StripArchiveTopDir(unknown, "linux") {
+		t.Error("StripArchiveTopDir of an unknown SDK = true, want false")
+	}
+}
+
+// TestFetchersDelegateToTheLayout is the drift guard for the delegation itself:
+// every fetcher must answer with what the data says for the host it runs on. A
+// fetcher that grew its own if-runtime.GOOS again would pass its own unit test
+// and fail here.
+func TestFetchersDelegateToTheLayout(t *testing.T) {
+	cfg, err := config.NewConfig()
+	if err != nil {
+		t.Fatalf("config: %v", err)
+	}
+	home := t.TempDir()
+	cfg.SetHomeDir(home)
+	cfg.SetSvcDir(home + "/.svc")
+
+	c := DefaultCatalog()
+	goos := runtime.GOOS
+	for _, f := range NewRegistry(cfg, nil).All() {
+		kind := f.Type()
+		if got, want := f.GetBinDirs(), c.BinDirs(kind, goos); !slices.Equal(got, want) {
+			t.Errorf("%s.GetBinDirs() = %v, want the registry's %v", kind, got, want)
+		}
+		if got, want := f.GetExtraEnvVars(), c.EnvVars(kind, goos); !maps.Equal(got, want) {
+			t.Errorf("%s.GetExtraEnvVars() = %v, want the registry's %v", kind, got, want)
+		}
+		gotCmd, gotArgs := f.VerifyCommand()
+		wantCmd, wantArgs := c.VerifyCommand(kind, goos)
+		if gotCmd != wantCmd || !slices.Equal(gotArgs, wantArgs) {
+			t.Errorf("%s.VerifyCommand() = %q %v, want the registry's %q %v", kind, gotCmd, gotArgs, wantCmd, wantArgs)
+		}
+		if got, want := f.StripArchiveTopDir(), c.StripArchiveTopDir(kind, goos); got != want {
+			t.Errorf("%s.StripArchiveTopDir() = %v, want the registry's %v", kind, got, want)
+		}
+	}
+}

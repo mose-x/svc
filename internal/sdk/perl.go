@@ -44,7 +44,9 @@ func (f *PerlFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client
 //   - Unix: true — skaji/relocatable-perl tarball extracts to
 //     `perl-{os}-{arch}/` which must be stripped so `bin/` lands at the
 //     version-dir root.
-func (f *PerlFetcher) StripArchiveTopDir() bool { return runtime.GOOS != "windows" }
+func (f *PerlFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Perl, runtime.GOOS)
+}
 
 func (f *PerlFetcher) useEndpoint(defaultURL string) string {
 	// applyGithubEndpoint mirrors both api.github.com and github.com; Perl
@@ -71,14 +73,15 @@ func (f *PerlFetcher) Type() SdkType { return Perl }
 //     prove, perldoc, cpanm, ...) in a single bin/ dir after the top-level
 //     `perl-{os}-{arch}/` folder is stripped.
 func (f *PerlFetcher) GetBinDirs() []string {
-	if runtime.GOOS == "windows" {
-		return []string{"perl/bin", "c/bin"}
-	}
-	return []string{"bin"}
+	return DefaultCatalog().BinDirs(Perl, runtime.GOOS)
 }
 
-func (f *PerlFetcher) GetExtraEnvVars() map[string]string { return nil }
-func (f *PerlFetcher) VerifyCommand() (string, []string)  { return "perl", []string{"--version"} }
+func (f *PerlFetcher) GetExtraEnvVars() map[string]string {
+	return DefaultCatalog().EnvVars(Perl, runtime.GOOS)
+}
+func (f *PerlFetcher) VerifyCommand() (string, []string) {
+	return DefaultCatalog().VerifyCommand(Perl, runtime.GOOS)
+}
 
 // ----- Windows: Strawberry Perl portable -----
 

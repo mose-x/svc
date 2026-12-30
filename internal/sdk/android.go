@@ -24,7 +24,9 @@ func NewAndroidFetcher(cfg *config.Config, sm *config.SettingsManager) *AndroidF
 }
 
 func (f *AndroidFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *AndroidFetcher) StripArchiveTopDir() bool          { return false }
+func (f *AndroidFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Android, runtime.GOOS)
+}
 
 func (f *AndroidFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -41,13 +43,13 @@ func (f *AndroidFetcher) GetBinDirs() []string {
 	// The cmdline-tools zip extracts to cmdline-tools/bin/ directly — there is
 	// no "latest/" layer inside the archive. StripArchiveTopDir()=false keeps
 	// the cmdline-tools/ top dir so this path resolves.
-	return []string{"cmdline-tools/bin", "platform-tools", "emulator"}
+	return DefaultCatalog().BinDirs(Android, runtime.GOOS)
 }
 func (f *AndroidFetcher) GetExtraEnvVars() map[string]string {
-	return map[string]string{"ANDROID_HOME": "", "ANDROID_SDK_ROOT": ""}
+	return DefaultCatalog().EnvVars(Android, runtime.GOOS)
 }
 func (f *AndroidFetcher) VerifyCommand() (string, []string) {
-	return "sdkmanager", []string{"--version"}
+	return DefaultCatalog().VerifyCommand(Android, runtime.GOOS)
 }
 
 // Android repository XML structure

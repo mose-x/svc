@@ -1,6 +1,7 @@
 package sdk
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -52,43 +53,123 @@ func TestCatalogOrderIsTheCategoryConcatenation(t *testing.T) {
 	}
 }
 
+// registryDoc builds a well-formed one-SDK document. The bad-document cases
+// below each break exactly one thing about it, so a failure names the rule that
+// was supposed to catch it rather than the first rule the parser happens to
+// reach.
+func registryDoc() map[string]any {
+	return map[string]any{
+		"categories": []any{map[string]any{"key": "runtime", "sdks": []any{"a"}}},
+		"sdks": map[string]any{
+			"a": map[string]any{
+				"displayName": "A",
+				"color":       "#123abc",
+				"endpoint":    "https://a.example",
+				"layout": map[string]any{
+					"binDirs":     map[string]any{"default": []any{"bin"}},
+					"env":         map[string]any{},
+					"verify":      map[string]any{"default": map[string]any{"command": "a", "args": []any{"--version"}}},
+					"stripTopDir": map[string]any{"default": true},
+				},
+			},
+		},
+		"mirrors": map[string]any{"a.example": "https://mirror.example"},
+	}
+}
+
+func sdkEntry(doc map[string]any) map[string]any {
+	return doc["sdks"].(map[string]any)["a"].(map[string]any)
+}
+
+func layoutEntry(doc map[string]any) map[string]any {
+	return sdkEntry(doc)["layout"].(map[string]any)
+}
+
 func TestLoadCatalogRejectsBadDocuments(t *testing.T) {
-	good := `{"categories":[{"key":"runtime","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#123abc","endpoint":"https://a.example"}},"mirrors":{"a.example":"https://mirror.example"}}`
 	for _, c := range []struct {
-		name string
-		raw  string
-		want string
+		name   string
+		break_ func(doc map[string]any)
+		want   string
 	}{
-		{"not JSON", `{`, "parse the registry"},
-		{"no categories", `{"categories":[],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"https://a"}}}`, "no categories"},
-		{"no SDKs", `{"categories":[{"key":"k","sdks":["a"]}],"sdks":{}}`, "no SDKs"},
-		{"empty category key", `{"categories":[{"key":"","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"https://a"}}}`, "empty key"},
-		{"duplicate category", `{"categories":[{"key":"k","sdks":["a"]},{"key":"k","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"https://a"}}}`, "duplicate category"},
-		{"empty category", `{"categories":[{"key":"k","sdks":[]}],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"https://a"}}}`, "is empty"},
-		{"category names an unknown SDK", `{"categories":[{"key":"k","sdks":["ghost"]}],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"https://a"}}}`, "no definition"},
-		{"SDK in two categories", `{"categories":[{"key":"k","sdks":["a"]},{"key":"j","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"https://a"}}}`, "both category"},
-		{"defined but uncategorised", `{"categories":[{"key":"k","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"https://a"},"b":{"displayName":"B","color":"#123456","endpoint":"https://b"}}}`, "no category"},
-		{"no display name", `{"categories":[{"key":"k","sdks":["a"]}],"sdks":{"a":{"color":"#123456","endpoint":"https://a"}}}`, "no display name"},
-		{"three-digit colour", `{"categories":[{"key":"k","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#abc","endpoint":"https://a"}}}`, "want #rrggbb"},
-		{"named colour", `{"categories":[{"key":"k","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"green","endpoint":"https://a"}}}`, "want #rrggbb"},
-		{"non-hex colour", `{"categories":[{"key":"k","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#12345g","endpoint":"https://a"}}}`, "want #rrggbb"},
-		{"endpoint without https", `{"categories":[{"key":"k","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"http://a"}}}`, "want an https URL"},
-		{"mirror key is a URL", `{"categories":[{"key":"k","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"https://a"}},"mirrors":{"https://a/x":"https://m"}}`, "not a hostname"},
-		{"mirror without https", `{"categories":[{"key":"k","sdks":["a"]}],"sdks":{"a":{"displayName":"A","color":"#123456","endpoint":"https://a"}},"mirrors":{"a":"http://m"}}`, "must be an https URL"},
+		{"no categories", func(d map[string]any) { d["categories"] = []any{} }, "no categories"},
+		{"no SDKs", func(d map[string]any) { d["sdks"] = map[string]any{} }, "no SDKs"},
+		{"empty category key", func(d map[string]any) {
+			d["categories"].([]any)[0].(map[string]any)["key"] = ""
+		}, "empty key"},
+		{"duplicate category", func(d map[string]any) {
+			d["categories"] = append(d["categories"].([]any), d["categories"].([]any)[0])
+		}, "duplicate category"},
+		{"empty category", func(d map[string]any) {
+			d["categories"].([]any)[0].(map[string]any)["sdks"] = []any{}
+		}, "is empty"},
+		{"category names an unknown SDK", func(d map[string]any) {
+			d["categories"].([]any)[0].(map[string]any)["sdks"] = []any{"ghost"}
+		}, "no definition"},
+		{"SDK in two categories", func(d map[string]any) {
+			d["categories"] = append(d["categories"].([]any), map[string]any{"key": "build", "sdks": []any{"a"}})
+		}, "both category"},
+		{"defined but uncategorised", func(d map[string]any) {
+			d["sdks"].(map[string]any)["b"] = sdkEntry(d)
+		}, "no category"},
+		{"no display name", func(d map[string]any) { delete(sdkEntry(d), "displayName") }, "no display name"},
+		{"three-digit colour", func(d map[string]any) { sdkEntry(d)["color"] = "#abc" }, "want #rrggbb"},
+		{"named colour", func(d map[string]any) { sdkEntry(d)["color"] = "green" }, "want #rrggbb"},
+		{"non-hex colour", func(d map[string]any) { sdkEntry(d)["color"] = "#12345g" }, "want #rrggbb"},
+		{"endpoint without https", func(d map[string]any) { sdkEntry(d)["endpoint"] = "http://a" }, "want an https URL"},
+		{"no bin directories", func(d map[string]any) { delete(layoutEntry(d), "binDirs") }, "no bin directories"},
+		{"no default bin directories", func(d map[string]any) {
+			layoutEntry(d)["binDirs"] = map[string]any{"windows": []any{""}}
+		}, "no default bin directories"},
+		{"no default verify", func(d map[string]any) {
+			layoutEntry(d)["verify"] = map[string]any{"windows": map[string]any{"command": "a"}}
+		}, "no default verify command"},
+		{"empty verify command", func(d map[string]any) {
+			layoutEntry(d)["verify"].(map[string]any)["default"].(map[string]any)["command"] = ""
+		}, "no default verify command"},
+		{"no default stripTopDir", func(d map[string]any) {
+			layoutEntry(d)["stripTopDir"] = map[string]any{"windows": true}
+		}, "no default stripTopDir"},
+		{"unknown platform", func(d map[string]any) {
+			layoutEntry(d)["binDirs"].(map[string]any)["window"] = []string{""}
+		}, `unknown platform "window"`},
+		{"mirror key is a URL", func(d map[string]any) {
+			d["mirrors"] = map[string]any{"https://a/x": "https://m.example"}
+		}, "not a hostname"},
+		{"mirror without https", func(d map[string]any) {
+			d["mirrors"] = map[string]any{"a.example": "http://m.example"}
+		}, "must be an https URL"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := LoadCatalog([]byte(c.raw))
+			doc := registryDoc()
+			c.break_(doc)
+			raw, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatalf("marshal the case: %v", err)
+			}
+			_, err = LoadCatalog(raw)
 			if err == nil {
-				t.Fatalf("LoadCatalog accepted %s", c.raw)
+				t.Fatalf("LoadCatalog accepted a document with %s", c.name)
 			}
 			if !strings.Contains(err.Error(), c.want) {
 				t.Errorf("error = %q, want it to mention %q", err, c.want)
 			}
 		})
 	}
-	if _, err := LoadCatalog([]byte(good)); err != nil {
-		t.Fatalf("the well-formed document was rejected: %v", err)
-	}
+
+	t.Run("not JSON", func(t *testing.T) {
+		if _, err := LoadCatalog([]byte(`{`)); err == nil || !strings.Contains(err.Error(), "parse the registry") {
+			t.Errorf("error = %v, want a parse failure", err)
+		}
+	})
+	t.Run("well-formed", func(t *testing.T) {
+		raw, err := json.Marshal(registryDoc())
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		if _, err := LoadCatalog(raw); err != nil {
+			t.Fatalf("the well-formed document was rejected: %v", err)
+		}
+	})
 }
 
 // TestCatalogAccessorsReturnCopies is what makes a Catalog safe to share: a

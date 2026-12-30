@@ -46,7 +46,9 @@ func (f *PHPFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client 
 //   - Unix: false — the static-php-cli archive extracts to a single `php` file
 //     (no enclosing directory); StripTopDir is a no-op for single-file extracts
 //     but we return false to reflect the actual layout.
-func (f *PHPFetcher) StripArchiveTopDir() bool { return runtime.GOOS == "windows" }
+func (f *PHPFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(PHP, runtime.GOOS)
+}
 
 func (f *PHPFetcher) useEndpoint(defaultURL string) string {
 	// applyGithubEndpoint mirrors both api.github.com and github.com; PHP
@@ -71,10 +73,16 @@ func (f *PHPFetcher) Type() SdkType { return PHP }
 //   - Windows: [""]  — php.exe sits at the version-dir root after stripping.
 //   - Unix:    [""]  — static-php-cli archive extracts to a single `php` file
 //     at the version-dir root (no bin/ folder).
-func (f *PHPFetcher) GetBinDirs() []string { return []string{""} }
+func (f *PHPFetcher) GetBinDirs() []string {
+	return DefaultCatalog().BinDirs(PHP, runtime.GOOS)
+}
 
-func (f *PHPFetcher) GetExtraEnvVars() map[string]string { return nil }
-func (f *PHPFetcher) VerifyCommand() (string, []string)  { return "php", []string{"--version"} }
+func (f *PHPFetcher) GetExtraEnvVars() map[string]string {
+	return DefaultCatalog().EnvVars(PHP, runtime.GOOS)
+}
+func (f *PHPFetcher) VerifyCommand() (string, []string) {
+	return DefaultCatalog().VerifyCommand(PHP, runtime.GOOS)
+}
 
 // phpArchWarned guards warnPHPRunningOnWindowsArm64 so the warning is logged
 // only once per process. Atomic because GetDownloadURL/FetchRemoteVersions

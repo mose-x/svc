@@ -35,7 +35,9 @@ func (f *PythonFetcher) SetHTTPClient(client *http.Client) { f.httpClient = clie
 // install_only archive extracts to a top-level `python/` directory whose
 // name is part of GetBinDirs() (e.g. "python/bin"). Stripping would break
 // the bin path resolution.
-func (f *PythonFetcher) StripArchiveTopDir() bool { return false }
+func (f *PythonFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Python, runtime.GOOS)
+}
 
 func (f *PythonFetcher) useEndpoint(defaultURL string) string {
 	return applyGithubEndpoint(f.sm, Python, defaultURL)
@@ -51,14 +53,11 @@ func (f *PythonFetcher) Type() SdkType {
 //   - Windows: python/   (python.exe, pythonw.exe directly in root; Scripts/
 //     is empty in install_only archive — pip is usable via `python -m pip`)
 func (f *PythonFetcher) GetBinDirs() []string {
-	if config.IsWindows() {
-		return []string{"python"}
-	}
-	return []string{"python/bin"}
+	return DefaultCatalog().BinDirs(Python, runtime.GOOS)
 }
 
 func (f *PythonFetcher) GetExtraEnvVars() map[string]string {
-	return nil
+	return DefaultCatalog().EnvVars(Python, runtime.GOOS)
 }
 
 func (f *PythonFetcher) VerifyCommand() (string, []string) {
@@ -68,10 +67,7 @@ func (f *PythonFetcher) VerifyCommand() (string, []string) {
 	// system copy and an app-installed copy. Windows keeps `python`:
 	// python-build-standalone Windows archives ship python.exe only, and
 	// Windows users expect `python` (not python3.exe).
-	if runtime.GOOS == "windows" {
-		return "python", []string{"--version"}
-	}
-	return "python3", []string{"--version"}
+	return DefaultCatalog().VerifyCommand(Python, runtime.GOOS)
 }
 
 // IsSystemPythonPath reports whether binPath points at a system-managed Python

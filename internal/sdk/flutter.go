@@ -28,7 +28,9 @@ func NewFlutterFetcher(cfg *config.Config, sm *config.SettingsManager) *FlutterF
 }
 
 func (f *FlutterFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
-func (f *FlutterFetcher) StripArchiveTopDir() bool          { return true }
+func (f *FlutterFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(Flutter, runtime.GOOS)
+}
 
 func (f *FlutterFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
@@ -40,12 +42,16 @@ func (f *FlutterFetcher) useEndpoint(defaultURL string) string {
 	}
 	return strings.Replace(defaultURL, "https://storage.googleapis.com", custom, -1)
 }
-func (f *FlutterFetcher) Type() SdkType        { return Flutter }
-func (f *FlutterFetcher) GetBinDirs() []string { return []string{"bin"} }
-func (f *FlutterFetcher) GetExtraEnvVars() map[string]string {
-	return map[string]string{"FLUTTER_ROOT": ""}
+func (f *FlutterFetcher) Type() SdkType { return Flutter }
+func (f *FlutterFetcher) GetBinDirs() []string {
+	return DefaultCatalog().BinDirs(Flutter, runtime.GOOS)
 }
-func (f *FlutterFetcher) VerifyCommand() (string, []string) { return "flutter", []string{"--version"} }
+func (f *FlutterFetcher) GetExtraEnvVars() map[string]string {
+	return DefaultCatalog().EnvVars(Flutter, runtime.GOOS)
+}
+func (f *FlutterFetcher) VerifyCommand() (string, []string) {
+	return DefaultCatalog().VerifyCommand(Flutter, runtime.GOOS)
+}
 
 // flutterArchWarned guards warnFlutterUnsupportedArm64 so the warning is
 // logged only once per process (avoids spamming on every GetDownloadURL

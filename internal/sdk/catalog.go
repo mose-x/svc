@@ -45,6 +45,9 @@ type Definition struct {
 	Color string `json:"color"`
 	// Endpoint is the default download endpoint, scheme and host only.
 	Endpoint string `json:"endpoint"`
+	// Layout is where the SDK's commands live after extraction and how an
+	// install is verified. See layout.go.
+	Layout Layout `json:"layout"`
 }
 
 // Category groups SDKs for display. The concatenation of the categories' SDK
@@ -117,6 +120,9 @@ func LoadCatalog(raw []byte) (*Catalog, error) {
 			}
 			def.ID = id
 			if err := validateDefinition(def); err != nil {
+				return nil, err
+			}
+			if err := validateLayout(def.ID, def.Layout); err != nil {
 				return nil, err
 			}
 			c.defs[id] = def
