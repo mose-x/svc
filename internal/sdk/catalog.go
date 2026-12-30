@@ -51,6 +51,9 @@ type Definition struct {
 	// GlobalToolDirs are the user-global tool directories this SDK's own
 	// installers write into, outside the version tree. See layout.go.
 	GlobalToolDirs []GlobalToolDir `json:"globalToolDirs,omitempty"`
+	// Backend, when present, describes how the version list is fetched and
+	// the download URL built, so the SDK needs no Go fetcher. See backend.go.
+	Backend BackendSpec `json:"backend,omitempty"`
 }
 
 // Category groups SDKs for display. The concatenation of the categories' SDK
@@ -126,6 +129,9 @@ func LoadCatalog(raw []byte) (*Catalog, error) {
 				return nil, err
 			}
 			if err := validateLayout(def.ID, def.Layout); err != nil {
+				return nil, err
+			}
+			if err := validateBackend(def.ID, def.Backend); err != nil {
 				return nil, err
 			}
 			for _, dir := range def.GlobalToolDirs {
@@ -230,3 +236,29 @@ func (c *Catalog) DisplayName(t SdkType) string {
 // Mirrors maps a download hostname to its China mirror. Data only: nothing is
 // rewritten automatically.
 func (c *Catalog) Mirrors() map[string]string { return maps.Clone(c.mirrors) }
+
+// validateBackend checks a declarative fetch spec. An empty spec is fine (the
+// SDK still has a Go fetcher); a present one must be complete enough to run.
+func validateBackend(id SdkType, b BackendSpec) error {
+	if b.Kind == "" {
+		return nil
+	}
+	switch b.Kind {
+	case "json-index", "html-listing":
+	default:
+		return fmt.Errorf("sdk: %q has unknown backend kind %q", id, b.Kind)
+	}
+	if b.URL == "" {
+		return fmt.Errorf("sdk: %q backend has no url", id)
+	}
+	if b.URLTemplate == "" && b.DownloadURLField == "" {
+		return fmt.Errorf("sdk: %q backend needs urlTemplate or downloadUrlField", id)
+	}
+	if b.Kind == "json-index" && b.VersionField == "" {
+		return fmt.Errorf("sdk: %q json-index backend has no versionField", id)
+	}
+	if b.Kind == "html-listing" && b.Selector == "" {
+		return fmt.Errorf("sdk: %q html-listing backend has no selector", id)
+	}
+	return nil
+}
