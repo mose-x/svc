@@ -1,0 +1,110 @@
+{
+  "categories": [
+    {
+      "key": "runtime",
+      "sdks": [
+        "nodejs",
+        "jdk",
+        "go",
+        "python",
+        "rust",
+        "ruby",
+        "dotnet",
+        "php",
+        "perl"
+      ]
+    },
+    {
+      "key": "build",
+      "sdks": [
+        "maven",
+        "gradle"
+      ]
+    },
+    {
+      "key": "mobile",
+      "sdks": [
+        "flutter",
+        "android",
+        "dart"
+      ]
+    }
+  ],
+  "sdks": {
+    "nodejs": {
+      "displayName": "Node.js",
+      "color": "#339933",
+      "endpoint": "https://nodejs.org"
+    },
+    "jdk": {
+      "displayName": "JDK",
+      "color": "#f89820",
+      "endpoint": "https://api.adoptium.net"
+    },
+    "go": {
+      "displayName": "Go",
+      "color": "#00ADD8",
+      "endpoint": "https://go.dev"
+    },
+    "python": {
+      "displayName": "Python",
+      "color": "#3776AB",
+      "endpoint": "https://www.python.org"
+    },
+    "rust": {
+      "displayName": "Rust",
+      "color": "#CE422B",
+      "endpoint": "https://static.rust-lang.org"
+    },
+    "ruby": {
+      "displayName": "Ruby",
+      "color": "#CC342D",
+      "endpoint": "https://github.com"
+    },
+    "dotnet": {
+      "displayName": ".NET",
+      "color": "#512BD4",
+      "endpoint": "https://dotnetcli.blob.core.windows.net"
+    },
+    "php": {
+      "displayName": "PHP",
+      "color": "#777BB4",
+      "endpoint": "https://windows.php.net"
+    },
+    "perl": {
+      "displayName": "Perl",
+      "color": "#39457E",
+      "endpoint": "https://strawberryperl.com"
+    },
+    "maven": {
+      "displayName": "Maven",
+      "color": "#C71A36",
+      "endpoint": "https://archive.apache.org"
+    },
+    "gradle": {
+      "displayName": "Gradle",
+      "color": "#02303A",
+      "endpoint": "https://services.gradle.org"
+    },
+    "flutter": {
+      "displayName": "Flutter",
+      "color": "#02569B",
+      "endpoint": "https://storage.googleapis.com"
+    },
+    "android": {
+      "displayName": "Android",
+      "color": "#3DDC84",
+      "endpoint": "https://dl.google.com"
+    },
+    "dart": {
+      "displayName": "Dart",
+      "color": "#0175C2",
+      "endpoint": "https://storage.googleapis.com"
+    }
+  },
+  "mirrors": {
+    "storage.googleapis.com": "https://storage.flutter-io.cn",
+    "dl.google.com": "https://mirrors.tuna.tsinghua.edu.cn",
+    "go.dev": "https://golang.google.cn"
+  }
+}
