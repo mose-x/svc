@@ -156,3 +156,47 @@ func (c *Catalog) StripArchiveTopDir(t SdkType, goos string) bool {
 	strip, _ := platformValue(def.Layout.StripTopDir, goos)
 	return strip
 }
+
+// GlobalToolDir is a user-global directory an SDK's own installers write tools
+// into, OUTSIDE the version tree: go install -> GOPATH/bin, cargo install ->
+// CARGO_HOME/bin, dotnet tool install -g -> ~/.dotnet/tools, pub global activate
+// -> ~/.pub-cache/bin, composer global require -> COMPOSER_HOME/vendor/bin.
+//
+// These are cross-version by design, so shimmanager gives them plain PATH
+// entries while the SDK is active and never shims (which route per version).
+// The rendering stays in shimmanager; the facts live here.
+type GlobalToolDir struct {
+	// Env is the optional override variable POSIX shells honour.
+	Env string `json:"env,omitempty"`
+	// Fallback is the POSIX default, $HOME-relative.
+	Fallback string `json:"fallback"`
+	// Suffix is appended to Env/Fallback.
+	Suffix string `json:"suffix"`
+	// Windows is the literal REG_EXPAND_SZ entry.
+	Windows string `json:"windows"`
+}
+
+// GlobalToolDirs lists one SDK's global tool directories, empty for the SDKs
+// whose installers never write outside the version tree.
+func (c *Catalog) GlobalToolDirs(t SdkType) []GlobalToolDir {
+	def, ok := c.defs[t]
+	if !ok {
+		return nil
+	}
+	return slices.Clone(def.GlobalToolDirs)
+}
+
+// GlobalDirSdkTypes enumerates every SDK with global tool directories, sorted,
+// so the Windows PATH reconcile can drop entries of SDKs that are no longer
+// active (or no longer known). It is derived from the data rather than listed a
+// second time, which is how the list used to drift from the switch above it.
+func (c *Catalog) GlobalDirSdkTypes() []string {
+	var out []string
+	for _, id := range c.order {
+		if len(c.defs[id].GlobalToolDirs) > 0 {
+			out = append(out, string(id))
+		}
+	}
+	slices.Sort(out)
+	return out
+}

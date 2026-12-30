@@ -3,6 +3,8 @@ package shimmanager
 import (
 	"fmt"
 	"sort"
+
+	"svc/internal/sdk"
 )
 
 // globalToolDir is a user-global directory an SDK's own installers write
@@ -19,28 +21,29 @@ type globalToolDir struct {
 	windows  string // literal REG_EXPAND_SZ entry
 }
 
-// globalToolDirs lists the global tool directories of one SDK, empty for
-// SDKs whose installers never write outside the version tree.
+// globalToolDirs lists the global tool directories of one SDK, empty for SDKs
+// whose installers never write outside the version tree.
+//
+// The facts live in internal/sdk/registry.json, next to the SDK's name, endpoint
+// and install layout, so adding an SDK is one edit in one file. The rendering
+// below stays here: it is shell syntax, not SDK data.
 func globalToolDirs(sdkType string) []globalToolDir {
-	switch sdkType {
-	case "go":
-		return []globalToolDir{{env: "GOPATH", fallback: "$HOME/go", suffix: "/bin", windows: `%USERPROFILE%\go\bin`}}
-	case "rust":
-		return []globalToolDir{{env: "CARGO_HOME", fallback: "$HOME/.cargo", suffix: "/bin", windows: `%USERPROFILE%\.cargo\bin`}}
-	case "dotnet":
-		return []globalToolDir{{fallback: "$HOME/.dotnet", suffix: "/tools", windows: `%USERPROFILE%\.dotnet\tools`}}
-	case "dart", "flutter":
-		return []globalToolDir{{fallback: "$HOME/.pub-cache", suffix: "/bin", windows: `%LOCALAPPDATA%\Pub\Cache\bin`}}
-	case "php":
-		return []globalToolDir{{env: "COMPOSER_HOME", fallback: "$HOME/.config/composer", suffix: "/vendor/bin", windows: `%APPDATA%\Composer\vendor\bin`}}
+	dirs := sdk.DefaultCatalog().GlobalToolDirs(sdk.SdkType(sdkType))
+	if len(dirs) == 0 {
+		return nil
 	}
-	return nil
+	out := make([]globalToolDir, 0, len(dirs))
+	for _, d := range dirs {
+		out = append(out, globalToolDir{env: d.Env, fallback: d.Fallback, suffix: d.Suffix, windows: d.Windows})
+	}
+	return out
 }
 
 // globalDirSdkTypes enumerates every SDK with global tool directories, so
 // the Windows PATH reconcile can drop entries of SDKs that are no longer
-// active (or no longer known).
-var globalDirSdkTypes = []string{"dart", "dotnet", "flutter", "go", "php", "rust"}
+// active (or no longer known). Derived from the registry rather than listed a
+// second time.
+var globalDirSdkTypes = sdk.DefaultCatalog().GlobalDirSdkTypes()
 
 // unixPathLine renders the POSIX export line. The ${VAR:-default} form stays
 // inside double quotes so the shell expands it at source time, honouring a

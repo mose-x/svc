@@ -141,3 +141,41 @@ func TestFetchersDelegateToTheLayout(t *testing.T) {
 		}
 	}
 }
+
+// TestGlobalToolDirsComeFromTheRegistry pins the last declarative fact that
+// used to be a switch in shimmanager: which SDKs write tools outside the version
+// tree, and where.
+func TestGlobalToolDirsComeFromTheRegistry(t *testing.T) {
+	c := DefaultCatalog()
+
+	got := c.GlobalToolDirs(Golang)
+	if len(got) != 1 {
+		t.Fatalf("go has %d global tool dirs, want 1", len(got))
+	}
+	want := GlobalToolDir{Env: "GOPATH", Fallback: "$HOME/go", Suffix: "/bin", Windows: `%USERPROFILE%\go\bin`}
+	if got[0] != want {
+		t.Errorf("go's global tool dir = %+v, want %+v", got[0], want)
+	}
+
+	// Dart and Flutter share the pub cache; both must list it, or activating one
+	// of them would drop the other's tools from PATH.
+	if !slices.Equal(c.GlobalToolDirs(Dart), c.GlobalToolDirs(Flutter)) {
+		t.Error("dart and flutter disagree about the pub cache")
+	}
+	if len(c.GlobalToolDirs(NodeJS)) != 0 {
+		t.Error("nodejs has global tool dirs; npm's global prefix is inside the version tree")
+	}
+	if got := c.GlobalToolDirs(SdkType("not-an-sdk")); got != nil {
+		t.Errorf("an unknown SDK has global tool dirs %v, want nil", got)
+	}
+
+	if want := []string{"dart", "dotnet", "flutter", "go", "php", "rust"}; !slices.Equal(c.GlobalDirSdkTypes(), want) {
+		t.Errorf("GlobalDirSdkTypes() = %v, want %v", c.GlobalDirSdkTypes(), want)
+	}
+
+	dirs := c.GlobalToolDirs(Golang)
+	dirs[0].Env = "tampered"
+	if c.GlobalToolDirs(Golang)[0].Env == "tampered" {
+		t.Error("GlobalToolDirs handed out the shared slice")
+	}
+}

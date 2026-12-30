@@ -48,6 +48,9 @@ type Definition struct {
 	// Layout is where the SDK's commands live after extraction and how an
 	// install is verified. See layout.go.
 	Layout Layout `json:"layout"`
+	// GlobalToolDirs are the user-global tool directories this SDK's own
+	// installers write into, outside the version tree. See layout.go.
+	GlobalToolDirs []GlobalToolDir `json:"globalToolDirs,omitempty"`
 }
 
 // Category groups SDKs for display. The concatenation of the categories' SDK
@@ -124,6 +127,11 @@ func LoadCatalog(raw []byte) (*Catalog, error) {
 			}
 			if err := validateLayout(def.ID, def.Layout); err != nil {
 				return nil, err
+			}
+			for _, dir := range def.GlobalToolDirs {
+				if dir.Fallback == "" || dir.Suffix == "" || dir.Windows == "" {
+					return nil, fmt.Errorf("sdk: %q has an incomplete global tool directory %+v", def.ID, dir)
+				}
 			}
 			c.defs[id] = def
 			c.order = append(c.order, id)
