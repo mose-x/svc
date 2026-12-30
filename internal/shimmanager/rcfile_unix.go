@@ -148,6 +148,17 @@ func (m *Manager) ensurePathEntry() error {
 		logger.Warn("Could not add source line to any shell config file")
 	}
 
+	// The source line above points at ~/.svc.rc, so that file has to exist
+	// before the user opens the next terminal -- otherwise the fresh shell
+	// sources nothing, the shims dir never reaches PATH, and `svc doctor`
+	// answers "Shims dir on PATH: Broken -- please reopen your terminal",
+	// advice that cannot work. It used to be written only by the first SDK
+	// install (updateRcFile from ConfigureSdk), which left `svc init` and the
+	// GUI's startup setup claiming a file that was not there (e2e found it).
+	if err := m.updateRcFile(); err != nil {
+		logger.Warn("Failed to write the rc file: %v", err)
+	}
+
 	return nil
 }
 

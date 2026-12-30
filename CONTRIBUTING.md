@@ -47,6 +47,7 @@ Every new function, bug fix and behavior change ships with tests covering the ha
 - Tests are platform-aware wherever the code is (`.exe` vs bare name, hardlink vs `.cmd` wrapper), so they pass on all three CI operating systems.
 - Architecture-dependent logic is extracted into pure functions taking `(goos, goarch string)`, which makes all six platform combos testable on any host.
 - Shell script changes get at least a syntax check (`bash -n`) and keep LF line endings (`.gitattributes` forces it).
+- The end-to-end suite (`go test -tags e2e ./e2e/...`) compiles the real binary and drives it against a throwaway HOME: real shims, real shell rc edits, real argv[0] dispatch, real cross-process lock. Unit tests inject those seams on purpose, so anything that only breaks across a process boundary belongs there. It runs on all three CI systems.
 - A PR that changes code without changing tests will not be merged.
 
 ### Before You Push
@@ -57,6 +58,7 @@ go vet ./...
 go build ./...
 go test ./...
 cd frontend && npm run lint && npm run build
+go test -tags e2e ./e2e/...   # needs frontend/dist, so build the frontend first
 ```
 
 ### i18n Parity

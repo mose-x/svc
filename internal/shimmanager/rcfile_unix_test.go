@@ -489,3 +489,32 @@ func TestGenerateRcContent_PathByOS(t *testing.T) {
 		t.Errorf("%s rc must keep the shims-only PATH line:\n%s", runtime.GOOS, content)
 	}
 }
+
+// TestEnsurePathEntryWritesTheRcFile pins the gap the e2e suite found: svc init
+// (EnsureSetup -> ensurePathEntry) added the source line to ~/.bashrc and
+// printed "RC file: ~/.svc.rc", while the file itself was written only by the
+// first SDK install. A terminal opened in between sourced a file that was not
+// there, so the shims dir never reached PATH and `svc doctor` blamed the user
+// with "please reopen your terminal" -- advice that could not work.
+func TestEnsurePathEntryWritesTheRcFile(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("SHELL", "/bin/bash")
+	cfg, err := config.NewConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := New(cfg)
+
+	if err := m.ensurePathEntry(); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := os.ReadFile(cfg.RcFilePath())
+	if err != nil {
+		t.Fatalf("ensurePathEntry did not write the rc file: %v", err)
+	}
+	if !strings.Contains(string(data), "$SVC_HOME/shims") {
+		t.Errorf("the rc file does not put the shims dir on PATH:\n%s", data)
+	}
+}

@@ -47,6 +47,7 @@ Wails v2 不能交叉编译 Linux（CGO 链接 webkit2gtk/gtk），所以 Linux 
 - 代码在哪区分平台，测试就在哪区分平台（`.exe` 与裸名、硬链接与 `.cmd` 包装），这样三个 CI 操作系统上都能过。
 - 与架构相关的逻辑要抽成接收 `(goos, goarch string)` 的纯函数，于是 6 种平台组合在任何一台机器上都可测。
 - 改 shell 脚本至少要做语法检查（`bash -n`），并保持 LF 行尾（`.gitattributes` 已强制）。
+- 端到端套件（`go test -tags e2e ./e2e/...`）会编译出真实二进制，对着一次性的 HOME 驱动它：真实的 shim、真实的 shell rc 编辑、真实的 argv[0] 分发、真实的跨进程锁。单元测试是**有意**注入这些缝的，所以只在跨进程时才暴露的问题归那里管。三个 CI 系统都跑。
 - 只改代码不改测试的 PR 不会被合并。
 
 ### 推之前
@@ -57,6 +58,7 @@ go vet ./...
 go build ./...
 go test ./...
 cd frontend && npm run lint && npm run build
+go test -tags e2e ./e2e/...   # 依赖 frontend/dist，先把前端构建出来
 ```
 
 ### 双语文案对齐
