@@ -100,6 +100,8 @@ Two guarantees hold for every command:
 
 `svc <command> --help` prints the full description, arguments and exit codes of any command.
 
+`svc man` writes the same text as roff manual pages, so `man svc` and `man svc-install` work too. With no argument they go to `~/.local/share/man/man1` (or `$XDG_DATA_HOME/man/man1`), which man-db searches because `~/.local/bin` is on PATH; macOS has no default user manpath, so add that directory's parent to `MANPATH` or read a page by path.
+
 Shims follow what the SDK's bin directories actually hold, not just the install-time snapshot: tools installed afterwards (`pip install ruff`, `npm install -g yarn`, `gem install ...`) gain shims on the next write-level startup, on `svc doctor`, on a same-version `svc switch`, and right after `svc pkg install/update/uninstall`. Stale entries (a tool uninstalled, a version dir reset) are cleaned the same way. Separately, the user-global tool directories of the active SDKs — `GOPATH/bin`, `CARGO_HOME/bin`, `~/.dotnet/tools`, `~/.pub-cache/bin`, `COMPOSER_HOME/vendor/bin` — are plain PATH entries in `~/.svc.rc` (and the registry PATH on Windows), never shims: they are cross-version by design. Android's `platform-tools` and `emulator` are part of the shim scan, so `sdkmanager` installs become reachable too. An argv0 that names no registered shim command is refused with exit 1 and a `svc doctor` hint — it never falls through to the svc CLI, so a liveness probe like `ruff --version` cannot fake success with svc's version.
 
 On Windows, `svc` in a terminal resolves to a console-subsystem shim in `~/.svc/shims` (the app adds that directory to PATH on first launch or `svc init`). The app binary itself is GUI-subsystem: cmd.exe does not wait for it and its interactive output is invisible, so the shim forwards the whole invocation to the app binary, relays stdio and exits with the app's exit code. Pipes, `svc ... && ...` and `%ERRORLEVEL%` behave exactly like a native CLI tool. The app records its own path in `settings.json` (`appPath`) so the shim keeps working after the install folder moves.
@@ -237,6 +239,7 @@ The group is named `pkg` rather than `npm`: a subcommand may not share a name wi
 | `svc self check` | Whether a newer SVC release is published |
 | `svc self update` | Download it, verify its checksum, and hand the running binary to a swap script |
 | `svc self rollback` | Restore the `<exe>.bak` the previous update left behind |
+| `svc man [<directory>]` | Write roff manual pages for every command, in the language of the run. Defaults to `$XDG_DATA_HOME/man/man1` or `~/.local/share/man/man1`; Windows has no man(1) and needs a directory |
 | `svc mcp` | Run the MCP server: an AI assistant launches it as a child process and calls read-only tools (`svc_list`, `svc_status`, `svc_current`, `svc_versions`, `svc_doctor`, `svc_about`) over stdin/stdout |
 
 ### Concurrency
