@@ -118,7 +118,15 @@
         "stripTopDir": {
           "default": false
         }
-      }
+      },
+      "globalToolDirs": [
+        {
+          "env": "GOPATH",
+          "fallback": "$HOME/go",
+          "suffix": "/bin",
+          "windows": "%USERPROFILE%\\go\\bin"
+        }
+      ]
     },
     "python": {
       "displayName": "Python",
@@ -179,7 +187,15 @@
         "stripTopDir": {
           "default": true
         }
-      }
+      },
+      "globalToolDirs": [
+        {
+          "env": "CARGO_HOME",
+          "fallback": "$HOME/.cargo",
+          "suffix": "/bin",
+          "windows": "%USERPROFILE%\\.cargo\\bin"
+        }
+      ]
     },
     "ruby": {
       "displayName": "Ruby",
@@ -231,7 +247,14 @@
         "stripTopDir": {
           "default": true
         }
-      }
+      },
+      "globalToolDirs": [
+        {
+          "fallback": "$HOME/.dotnet",
+          "suffix": "/tools",
+          "windows": "%USERPROFILE%\\.dotnet\\tools"
+        }
+      ]
     },
     "php": {
       "displayName": "PHP",
@@ -256,7 +279,15 @@
           "default": false,
           "windows": true
         }
-      }
+      },
+      "globalToolDirs": [
+        {
+          "env": "COMPOSER_HOME",
+          "fallback": "$HOME/.config/composer",
+          "suffix": "/vendor/bin",
+          "windows": "%APPDATA%\\Composer\\vendor\\bin"
+        }
+      ]
     },
     "perl": {
       "displayName": "Perl",
@@ -369,7 +400,14 @@
         "stripTopDir": {
           "default": true
         }
-      }
+      },
+      "globalToolDirs": [
+        {
+          "fallback": "$HOME/.pub-cache",
+          "suffix": "/bin",
+          "windows": "%LOCALAPPDATA%\\Pub\\Cache\\bin"
+        }
+      ]
     },
     "android": {
       "displayName": "Android",
@@ -424,7 +462,14 @@
         "stripTopDir": {
           "default": false
         }
-      }
+      },
+      "globalToolDirs": [
+        {
+          "fallback": "$HOME/.pub-cache",
+          "suffix": "/bin",
+          "windows": "%LOCALAPPDATA%\\Pub\\Cache\\bin"
+        }
+      ]
     }
   },
   "mirrors": {
