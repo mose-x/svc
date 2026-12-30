@@ -155,49 +155,19 @@ const (
 	Dart    SdkType = "dart"
 )
 
-// AllSdkTypes returns all supported SDK types (in display order)
+// AllSdkTypes returns all supported SDK types in display order.
+//
+// The order is the registry's: the concatenation of its categories. It used to
+// be a literal list here, which was a second copy of the frontend's category
+// grouping and drifted from it silently.
 func AllSdkTypes() []SdkType {
-	return []SdkType{
-		NodeJS, JDK, Golang, Python, Rust, Ruby, DotNet, PHP, Perl,
-		Maven, Gradle,
-		Flutter, Android, Dart,
-	}
+	return DefaultCatalog().Order()
 }
 
-// SdkDisplayName returns the display name of an SDK
+// SdkDisplayName returns the display name of an SDK, from the same registry the
+// frontend derives its own name map from.
 func SdkDisplayName(t SdkType) string {
-	switch t {
-	case NodeJS:
-		return "Node.js"
-	case JDK:
-		return "JDK"
-	case Golang:
-		return "Go"
-	case Python:
-		return "Python"
-	case Rust:
-		return "Rust"
-	case Ruby:
-		return "Ruby"
-	case DotNet:
-		return ".NET"
-	case PHP:
-		return "PHP"
-	case Perl:
-		return "Perl"
-	case Maven:
-		return "Maven"
-	case Gradle:
-		return "Gradle"
-	case Flutter:
-		return "Flutter"
-	case Android:
-		return "Android"
-	case Dart:
-		return "Dart"
-	default:
-		return string(t)
-	}
+	return DefaultCatalog().DisplayName(t)
 }
 
 // VersionInfo describes an available remote version
