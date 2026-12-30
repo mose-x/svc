@@ -237,6 +237,7 @@ The group is named `pkg` rather than `npm`: a subcommand may not share a name wi
 | `svc self check` | Whether a newer SVC release is published |
 | `svc self update` | Download it, verify its checksum, and hand the running binary to a swap script |
 | `svc self rollback` | Restore the `<exe>.bak` the previous update left behind |
+| `svc mcp` | Run the MCP server: an AI assistant launches it as a child process and calls read-only tools (`svc_list`, `svc_status`, `svc_current`, `svc_versions`, `svc_doctor`, `svc_about`) over stdin/stdout |
 
 ### Concurrency
 

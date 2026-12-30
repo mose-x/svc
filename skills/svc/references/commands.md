@@ -102,6 +102,7 @@ tree, backs the old one up to the desktop and re-runs the shim setup.
 | `svc self check` | Whether a newer release is published |
 | `svc self update` | **writes** — download it, verify its checksum, hand the running binary to a swap script and exit 0 |
 | `svc self rollback` | **writes** — restore the `<exe>.bak` the previous update left behind |
+| `svc mcp` | Run the MCP server on stdin/stdout: an AI assistant starts it as a child process and calls six read-only tools (`svc_list`, `svc_status`, `svc_current`, `svc_versions`, `svc_doctor`, `svc_about`). Nothing here mutates |
 
 Nothing is relaunched. The new version is there the next time `svc` runs.
 
