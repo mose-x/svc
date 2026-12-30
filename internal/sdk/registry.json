@@ -344,6 +344,27 @@
         "stripTopDir": {
           "default": true
         }
+      },
+      "backend": {
+        "kind": "html-listing",
+        "url": "https://archive.apache.org/dist/maven/maven-3/",
+        "mirrorHost": "archive.apache.org",
+        "selector": "pre a",
+        "trimSuffix": "/",
+        "excludeNames": [
+          "",
+          "..",
+          "source"
+        ],
+        "excludeContains": [
+          "alpha",
+          "beta",
+          "rc",
+          "RC"
+        ],
+        "minMajor": 3,
+        "urlTemplate": "https://archive.apache.org/dist/maven/maven-3/{{version}}/binaries/apache-maven-{{version}}-bin.zip",
+        "fileNameTemplate": "apache-maven-{{version}}-bin.zip"
       }
     },
     "gradle": {
@@ -372,6 +393,20 @@
         "stripTopDir": {
           "default": true
         }
+      },
+      "backend": {
+        "kind": "json-index",
+        "url": "https://services.gradle.org/versions/all",
+        "mirrorHost": "services.gradle.org",
+        "versionField": "version",
+        "require": {
+          "released": true
+        },
+        "exclude": {
+          "snapshot": true
+        },
+        "downloadUrlField": "downloadUrl",
+        "fileNameTemplate": "gradle-{{version}}-bin.zip"
       }
     },
     "flutter": {
