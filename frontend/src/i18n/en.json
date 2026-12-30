@@ -394,6 +394,12 @@
         "from-path": "import the copy the SDK's command resolves to on the system PATH"
       }
     },
+    "mcp": {
+      "mcp": {
+        "short": "Run the MCP server an AI assistant drives over stdin/stdout",
+        "long": "Start a Model Context Protocol server on stdin/stdout. An assistant (Claude, Codex,\nCursor, ...) launches `svc mcp` as a child process and calls the tools it lists:\n\n  svc_list      every SDK: active version, installed count, PATH state, conflicts\n  svc_status    one SDK in full\n  svc_current   the active version of one SDK, or of all of them\n  svc_versions  the installable versions of one SDK\n  svc_doctor    svc's own self-check\n  svc_about     svc's version, license and repository\n\nEvery tool is read-only and forwards to the CLI command that already answers the\nquestion in JSON, so the fields, the wording and the exit codes are the CLI's.\nNothing here installs, switches or deletes anything: those need your consent,\nand a protocol an assistant can call without a prompt is the wrong place to hand\nthat out.\n\nAdd it to a client's mcpServers configuration as a stdio server with the command\n`svc` and the argument `mcp`. Nothing listens on a port; the process exits when\nits stdin closes."
+      }
+    },
     "mutate": {
       "install": {
         "short": "Download, install and activate one SDK version",

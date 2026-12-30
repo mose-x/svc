@@ -237,6 +237,7 @@ shim 跟随 SDK bin 目录的实际内容，而不只是安装时的快照：之
 | `svc self check` | 是否已发布更新的 SVC 版本 |
 | `svc self update` | 下载新版本、校验其校验和，并把运行中的二进制交给替换脚本 |
 | `svc self rollback` | 恢复上次升级留下的 `<exe>.bak` |
+| `svc mcp` | 跑 MCP 服务器：AI 助手把它作为子进程拉起，通过 stdin/stdout 调用只读工具（`svc_list`、`svc_status`、`svc_current`、`svc_versions`、`svc_doctor`、`svc_about`） |
 
 ### 并发
 

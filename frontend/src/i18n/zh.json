@@ -394,6 +394,12 @@
         "from-path": "导入该 SDK 命令在系统 PATH 上解析到的副本"
       }
     },
+    "mcp": {
+      "mcp": {
+        "short": "启动供 AI 助手通过 stdin/stdout 驱动的 MCP 服务器",
+        "long": "在 stdin/stdout 上启动 Model Context Protocol 服务器。助手（Claude、Codex、Cursor\n等）把 `svc mcp` 作为子进程拉起，调用它列出的工具：\n\n  svc_list      每个 SDK：激活版本、已装数量、PATH 状态、冲突\n  svc_status    单个 SDK 的完整状态\n  svc_current   某个 SDK（或全部）的激活版本\n  svc_versions  某个 SDK 可安装的版本列表\n  svc_doctor    svc 自检\n  svc_about     svc 的版本、许可证与仓库\n\n所有工具都是只读的，并且转发给 CLI 里那个已经用 JSON 回答同样问题的命令，所以\n字段、措辞和退出码都是 CLI 的。这里不会安装、切换或删除任何东西：这些操作需要\n你本人确认，而一个助手不用问就能调用的协议，不是发放这种权限的地方。\n\n在客户端的 mcpServers 配置里把它加成 stdio 服务器，命令 `svc`、参数 `mcp`。没有\n任何端口在监听；stdin 关闭时进程即退出。"
+      }
+    },
     "mutate": {
       "install": {
         "short": "下载、安装并激活一个 SDK 版本",
