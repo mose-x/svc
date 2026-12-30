@@ -801,3 +801,42 @@ func TestLogsRemoveOffAPipeNeedsYes(t *testing.T) {
 		t.Errorf("svc logs rm off a pipe without --yes = exit %d, want %d", code, ExitUsage)
 	}
 }
+
+// TestCleanTmpOnAFreshHomeIsSuccess pins the rule the four-VM matrix found
+// missing: a home that never downloaded anything has no tmp directory, and
+// cleaning it is success with nothing removed. The old code surfaced the
+// os.ReadDir failure as exit 1, so `svc --install-path <fresh> clean tmp` told
+// the user the cache was broken when there was simply nothing there.
+func TestCleanTmpOnAFreshHomeIsSuccess(t *testing.T) {
+	home := t.TempDir() // deliberately no seedTmpCache: the tmp dir is absent
+	if _, err := os.Stat(filepath.Join(home, ".svc", "tmp")); !os.IsNotExist(err) {
+		t.Fatalf("the fixture must start without a tmp dir (stat err = %v)", err)
+	}
+	code, s := runHome(t, home, "--json", "clean", "tmp")
+	if code != ExitOK {
+		t.Fatalf("svc clean tmp on a fresh home = exit %d, want %d; stderr:\n%s", code, ExitOK, s.stderr)
+	}
+	var result CleanResult
+	decodeJSON(t, s, &result)
+	want := CleanResult{Target: cleanTargetTmp, Removed: 0, FreedBytes: 0}
+	if result != want {
+		t.Errorf("the document is %+v, want %+v", result, want)
+	}
+}
+
+// TestCleanInactiveOnANeverInstalledSdkIsSuccess is the same rule for an SDK
+// with no directory in this home.
+func TestCleanInactiveOnANeverInstalledSdkIsSuccess(t *testing.T) {
+	skipOnWindowsRegistryWrites(t)
+	home := t.TempDir()
+	code, s := runHome(t, home, "--json", "clean", "inactive", "rust", "--yes")
+	if code != ExitOK {
+		t.Fatalf("svc clean inactive rust on a fresh home = exit %d, want %d; stderr:\n%s", code, ExitOK, s.stderr)
+	}
+	var result CleanResult
+	decodeJSON(t, s, &result)
+	want := CleanResult{Target: cleanTargetInactive, SdkType: "rust", Removed: 0}
+	if result != want {
+		t.Errorf("the document is %+v, want %+v", result, want)
+	}
+}

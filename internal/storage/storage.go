@@ -204,6 +204,15 @@ func (m *Manager) GetTmpCacheSize() int64 {
 func (m *Manager) CleanTmpCache() error {
 	tmpDir := m.cfg.TmpDir()
 	entries, err := os.ReadDir(tmpDir)
+	if os.IsNotExist(err) {
+		// Nothing was ever downloaded into this home, so there is nothing to
+		// reclaim. That is success, not a failure: a fresh install running
+		// `svc clean tmp` (or clicking the window's clean button) must not be
+		// told the cache is broken. A read error that is NOT "absent" -- a
+		// permission denial, an I/O fault -- still surfaces below.
+		logger.Info("Temporary cache does not exist yet, nothing to clean: %s", tmpDir)
+		return nil
+	}
 	if err != nil {
 		logger.Error("Failed to read cache directory %s: %v", tmpDir, err)
 		return fmt.Errorf("failed to read cache directory: %w", err)
@@ -233,6 +242,13 @@ func (m *Manager) CleanInactiveVersions(sdkType string) error {
 	active := m.cfg.GetActiveVersion(sdkType)
 	sdkDir := m.cfg.SdkDir(sdkType)
 	entries, err := os.ReadDir(sdkDir)
+	if os.IsNotExist(err) {
+		// The SDK was never installed in this home. Cleaning its inactive
+		// versions is a no-op success for the same reason as the tmp cache:
+		// there is nothing to remove, and the caller asked for removal.
+		logger.Info("No directory for %s, nothing to clean: %s", sdkType, sdkDir)
+		return nil
+	}
 	if err != nil {
 		logger.Error("Failed to read directory %s: %v", sdkDir, err)
 		return fmt.Errorf("failed to read directory: %w", err)
