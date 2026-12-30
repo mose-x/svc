@@ -36,6 +36,7 @@ Wails v2 不能交叉编译 Linux（CGO 链接 webkit2gtk/gtk），所以 Linux 
 - **根包只允许**有 `main.go`（入口装配）和 `i18n_embed.go` + `i18n_embed_test.go`（`go:embed` 胶水）。embed 够不到自己所在目录树之外的文件，而 `frontend/` 和 `about.json` 就在仓库根目录，所以这三个文件物理上搬不走。其余每一个 Go 文件都属于 `internal/<pkg>`，紧挨着它服务的那个包——新加的根目录 `.go` 文件会被 `internal/packaging/repo_layout_test.go` 按名字拦下来。
 - `internal/gui` 是 Wails 绑定门面，`internal/cli` 是命令树，`internal/sdk` 是各 SDK 的版本获取与安装逻辑，`internal/shim` + `internal/shimmanager` 是 shim 执行器与其安装，`internal/update` 是自更新。
 - `frontend/` 是 React + TypeScript 应用。`frontend/src/i18n/en.json` 与 `zh.json` 是**唯一**的文案目录：CLI 读的就是这两个文件，因此不存在第二份需要同步的副本。
+- `internal/sdk/registry.json` 是「一个 SDK 是什么」的**唯一**来源：标识符、显示名、标识色、分类与默认端点。Go 侧通过 `internal/sdk/catalog.go` 嵌入它；`frontend/src/constants/sdk.ts` 从同一个文件派生自己的映射。新增 SDK 从这里开始，任何一侧留下第二份副本都会被 `internal/sdk/catalog_test.go` 拦下来。
 
 ## 一个改动要满足的规则
 

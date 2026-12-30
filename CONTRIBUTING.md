@@ -36,6 +36,7 @@ Wails v2 cannot cross-compile Linux (CGO links webkit2gtk/gtk), so Linux ARM64 n
 - The **root package holds only** `main.go` (entry wiring) and `i18n_embed.go` + `i18n_embed_test.go` (the `go:embed` glue). An embed cannot reach outside its own directory tree, and `frontend/` and `about.json` sit at the repo root, so those three files physically cannot move. Every other Go file belongs under `internal/<pkg>`, next to the package it serves — `internal/packaging/repo_layout_test.go` fails a new root `.go` file by name.
 - `internal/gui` is the Wails binding facade, `internal/cli` the command tree, `internal/sdk` the per-SDK fetch and install logic, `internal/shim` + `internal/shimmanager` the shim executor and its installation, `internal/update` the self-updater.
 - `frontend/` is the React + TypeScript app. `frontend/src/i18n/en.json` and `zh.json` are the **single** catalog source: the CLI reads the same two files, so there is no second copy to keep in sync.
+- `internal/sdk/registry.json` is the **single** source for what an SDK is: identifier, display name, identity colour, category and default endpoint. The Go side embeds it (`internal/sdk/catalog.go`); `frontend/src/constants/sdk.ts` derives its maps from the same file. Adding an SDK starts there, and `internal/sdk/catalog_test.go` fails if either shell keeps a second copy.
 
 ## Rules a Change Has to Satisfy
 
