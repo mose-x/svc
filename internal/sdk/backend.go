@@ -63,6 +63,13 @@ type BackendSpec struct {
 	// DownloadURLField names a record field holding the download URL. When
 	// set it wins over URLTemplate (Gradle's feed carries the URL).
 	DownloadURLField string `json:"downloadUrlField,omitempty"`
+	// AssetArrayField names a nested array of per-platform archives on each
+	// record (go.dev's "files"); AssetMatch selects one by equality, with
+	// {{os}}/{{arch}} substituted, and AssetNameField names its file name.
+	AssetArrayField    string            `json:"assetArrayField,omitempty"`
+	AssetMatch         map[string]string `json:"assetMatch,omitempty"`
+	AssetNameField     string            `json:"assetNameField,omitempty"`
+	AssetChecksumField string            `json:"assetChecksumField,omitempty"`
 
 	// --- html-listing ---
 	// Selector is the goquery selector for version links.
@@ -217,6 +224,9 @@ func (f *genericFetcher) FetchChecksum(version string) (string, error) {
 	if spec.ChecksumURL != "" && spec.ChecksumField != "" {
 		return f.checksumFromJSONFeed(spec, version)
 	}
+	if spec.AssetArrayField != "" && spec.AssetChecksumField != "" {
+		return f.checksumFromNestedAsset(spec, version)
+	}
 	if spec.ChecksumURLTemplate == "" {
 		return "", nil
 	}
@@ -297,7 +307,7 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 	var versions []VersionInfo
 	switch spec.Kind {
 	case "json-index":
-		versions, err = parseJSONIndex(spec, body)
+		versions, err = parseJSONIndex(spec, body, runtime.GOOS, runtime.GOARCH)
 	case "html-listing":
 		versions, err = parseHTMLListing(spec, body)
 	case "regex-listing":
@@ -310,9 +320,10 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 	}
 	kept := versions[:0]
 	for _, v := range versions {
-		if spec.Kind == "regex-listing" {
-			// The regex parser already filled the templates, including the
-			// capture-group placeholders; re-rendering here would clobber them.
+		if spec.Kind == "regex-listing" || spec.AssetArrayField != "" {
+			// These parsers already filled the templates (capture groups /
+			// the selected nested archive); re-rendering here would clobber
+			// them with placeholders this loop cannot resolve.
 			v.DownloadURL = f.useEndpoint(v.DownloadURL)
 			kept = append(kept, v)
 			continue
@@ -343,7 +354,7 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 
 func (f *genericFetcher) GetDownloadURL(version string) (string, string, error) {
 	spec := f.spec()
-	if spec.URLTemplate != "" {
+	if spec.URLTemplate != "" && spec.AssetArrayField == "" {
 		url, name := f.renderTemplates(version, runtime.GOOS, runtime.GOARCH)
 		if url == "" {
 			return "", "", fmt.Errorf("%s version %s has no archive for this platform", f.def.ID, version)
@@ -374,17 +385,20 @@ func (f *genericFetcher) renderTemplates(version, goos, goarch string) (string, 
 	} else if len(spec.Platforms) > 0 {
 		return "", ""
 	}
-	fill := func(t string) string {
+	fill := func(t, asset string) string {
 		t = strings.ReplaceAll(t, "{{version}}", version)
 		t = strings.ReplaceAll(t, "{{platform}}", platform)
 		t = strings.ReplaceAll(t, "{{ext}}", ext)
+		t = strings.ReplaceAll(t, "{{os}}", goos)
+		t = strings.ReplaceAll(t, "{{arch}}", goarch)
+		t = strings.ReplaceAll(t, "{{asset}}", asset)
 		return t
 	}
-	return fill(spec.URLTemplate), fill(spec.FileNameTemplate)
+	return fill(spec.URLTemplate, ""), fill(spec.FileNameTemplate, "")
 }
 
 // parseJSONIndex turns a JSON array of records into VersionInfos per the spec.
-func parseJSONIndex(spec BackendSpec, body []byte) ([]VersionInfo, error) {
+func parseJSONIndex(spec BackendSpec, body []byte, goos, goarch string) ([]VersionInfo, error) {
 	var raw []map[string]any
 	if err := json.Unmarshal(body, &raw); err != nil {
 		return nil, err
@@ -414,6 +428,15 @@ func parseJSONIndex(spec BackendSpec, body []byte) ([]VersionInfo, error) {
 		}
 		if spec.DownloadURLField != "" {
 			info.DownloadURL, _ = lookupField(rec, spec.DownloadURLField).(string)
+		}
+		if spec.AssetArrayField != "" {
+			asset, ok := pickNestedAsset(rec, spec, goos, goarch)
+			if !ok {
+				continue
+			}
+			name, _ := asset[spec.AssetNameField].(string)
+			info.DownloadURL = renderWithAsset(spec.URLTemplate, ver, name, goos, goarch)
+			info.FileName = renderWithAsset(spec.FileNameTemplate, ver, name, goos, goarch)
 		}
 		if spec.DownloadURLSuffix != "" && !strings.HasSuffix(strings.ToLower(info.DownloadURL), strings.ToLower(spec.DownloadURLSuffix)) {
 			continue
@@ -584,4 +607,69 @@ func parseRegexListing(spec BackendSpec, body []byte) ([]VersionInfo, error) {
 		})
 	}
 	return out, nil
+}
+
+// pickNestedAsset selects the per-platform archive from a record's nested
+// array (go.dev's files), matching AssetMatch with {{os}}/{{arch}} filled.
+func pickNestedAsset(rec map[string]any, spec BackendSpec, goos, goarch string) (map[string]any, bool) {
+	arr, _ := lookupField(rec, spec.AssetArrayField).([]any)
+	for _, item := range arr {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		match := true
+		for k, want := range spec.AssetMatch {
+			want = strings.ReplaceAll(want, "{{os}}", goos)
+			want = strings.ReplaceAll(want, "{{arch}}", goarch)
+			if got, _ := m[k].(string); got != want {
+				match = false
+				break
+			}
+		}
+		if match {
+			return m, true
+		}
+	}
+	return nil, false
+}
+
+// renderWithAsset fills a template including the selected archive name.
+func renderWithAsset(tmpl, version, asset, goos, goarch string) string {
+	tmpl = strings.ReplaceAll(tmpl, "{{version}}", version)
+	tmpl = strings.ReplaceAll(tmpl, "{{asset}}", asset)
+	tmpl = strings.ReplaceAll(tmpl, "{{os}}", goos)
+	tmpl = strings.ReplaceAll(tmpl, "{{arch}}", goarch)
+	return tmpl
+}
+
+// checksumFromNestedAsset reads the sha256 off the selected per-platform
+// archive in the feed (go.dev publishes one per file).
+func (f *genericFetcher) checksumFromNestedAsset(spec BackendSpec, version string) (string, error) {
+	resp, err := f.httpClient.Get(f.useEndpoint(spec.URL))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("checksum fetch failed: HTTP %d", resp.StatusCode)
+	}
+	var raw []map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return "", err
+	}
+	for _, rec := range raw {
+		ver, _ := lookupField(rec, spec.VersionField).(string)
+		ver = strings.TrimPrefix(ver, spec.VersionPrefix)
+		if ver != version {
+			continue
+		}
+		asset, ok := pickNestedAsset(rec, spec, runtime.GOOS, runtime.GOARCH)
+		if !ok {
+			return "", nil
+		}
+		sum, _ := asset[spec.AssetChecksumField].(string)
+		return sum, nil
+	}
+	return "", nil
 }

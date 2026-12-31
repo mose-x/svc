@@ -44,7 +44,6 @@ func newRegistryFromCatalog(cfg *config.Config, sm *config.SettingsManager, cata
 // the honest inventory of what is not data-driven yet.
 var concreteFetchers = map[SdkType]func(*config.Config, *config.SettingsManager) VersionFetcher{
 	JDK:     func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewJdkFetcher(c, s) },
-	Golang:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewGolangFetcher(c, s) },
 	Rust:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewRustFetcher(c, s) },
 	DotNet:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewDotNetFetcher(c, s) },
 	Flutter: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewFlutterFetcher(c, s) },
