@@ -10,8 +10,7 @@
 # 24 = webkit 4.1 / Ubuntu 24.04 noble, which dropped 4.0):
 #   svc-<ver>-linux-<x64|arm64>-<22|24>      (bare binary, self-update)
 #   svc-<ver>-linux-<x64|arm64>-<22|24>.deb  (first-install)
-#   svc-<ver>-linux-<x64|arm64>.rpm          (webkit 4.0 variant only;
-#                                             rpm distros still ship 4.0)
+#   svc-<ver>-linux-<x64|arm64>-<40|41>.rpm   (one per WebKit ABI, like the deb)
 #
 # Prereqs: Go 1.25+, Node 18+, Wails CLI, jq, fpm (ruby gem),
 #   libgtk-3-dev libwebkit2gtk-<4.0|4.1>-dev libayatana-appindicator3-dev
@@ -44,6 +43,15 @@ if [ "$ARCH" = "amd64" ]; then
   RPM_ARCH="x86_64"
 else
   RPM_ARCH="aarch64"
+fi
+# The rpm carries the same ABI suffix the deb does: Fedora 42+ ships only
+# webkit2gtk4.1, so a single 4.0 rpm installs but cannot start there (the
+# binary links libwebkit2gtk-4.0.so.37, which is absent) -- which is how the
+# dock ended up with no SVC icon on a "successfully installed" package.
+RPM_ABI_SUFFIX="4${WEBKIT#4.}"
+RPM_WEBKIT_DEP="webkit2gtk3"
+if [ "$WEBKIT" = "4.1" ]; then
+  RPM_WEBKIT_DEP="webkit2gtk4.1"
 fi
 
 # WebKit ABI variant. Wails v2.12 selects the pkg-config module via the
@@ -95,7 +103,7 @@ chmod 0755 "build/bin/${ASSET_NAME}"
 # --- Build .deb and .rpm with a .desktop entry + hicolor icons so the app
 # shows up in application launchers with a proper icon.
 DEB_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${ABI_SUFFIX}.deb"
-RPM_NAME="svc-${VERSION}-linux-${ASSET_ARCH}.rpm"
+RPM_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${RPM_ABI_SUFFIX}.rpm"
 STAGING="$(mktemp -d)"
 mkdir -p "$STAGING/share/applications"
 cat > "$STAGING/share/applications/sdkversioncontrol.desktop" <<'DESKTOP'
@@ -135,30 +143,23 @@ fpm -s dir -t deb \
   "build/bin/${ASSET_NAME}=/usr/bin/svc" \
   "$STAGING/share/=/usr/share/"
 
-# RPM: only the 4.0 variant. Fedora/RHEL ship webkit2gtk4.0 (the webkit2gtk3
-# package name is a virtual provides of it), and the 4.0 binary runs there;
-# a 4.1 rpm would need a different dependency name (webkit2gtk4.1) and buys
-# nothing today. If that changes, the dep must be webkit2gtk4.1, not
-# webkit2gtk3.
-if [ "$WEBKIT" = "4.0" ]; then
-  fpm -s dir -t rpm \
-    -n svc -v "${PKG_VER}" -a "${RPM_ARCH}" \
-    --depends gtk3 \
-    --depends webkit2gtk3 \
-    --depends libayatana-appindicator3 \
-    --depends librsvg2 \
-    --description "SVC" \
-    --url "https://github.com/mose-x/svc" \
-    --maintainer "mose-x <602187256@qq.com>" \
-    -p "build/bin/${RPM_NAME}" \
-    "build/bin/${ASSET_NAME}=/usr/bin/svc" \
-    "$STAGING/share/=/usr/share/"
-fi
+# RPM: one per WebKit ABI, mirroring the deb. RHEL9 and Fedora <=41 take -40
+# (webkit2gtk3), Fedora 42+ takes -41 (webkit2gtk4.1).
+fpm -s dir -t rpm \
+  -n svc -v "${PKG_VER}" -a "${RPM_ARCH}" \
+  --depends gtk3 \
+  --depends "$RPM_WEBKIT_DEP" \
+  --depends libayatana-appindicator3 \
+  --depends librsvg2 \
+  --description "SVC" \
+  --url "https://github.com/mose-x/svc" \
+  --maintainer "mose-x <602187256@qq.com>" \
+  -p "build/bin/${RPM_NAME}" \
+  "build/bin/${ASSET_NAME}=/usr/bin/svc" \
+  "$STAGING/share/=/usr/share/"
 
 echo
 echo "Built:"
 echo "  build/bin/${ASSET_NAME}"
 echo "  build/bin/${DEB_NAME}"
-if [ "$WEBKIT" = "4.0" ]; then
-  echo "  build/bin/${RPM_NAME}"
-fi
+echo "  build/bin/${RPM_NAME}"
