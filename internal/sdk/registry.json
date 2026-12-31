@@ -647,7 +647,80 @@
           "suffix": "/bin",
           "windows": "%LOCALAPPDATA%\\Pub\\Cache\\bin"
         }
-      ]
+      ],
+      "backend": {
+        "kind": "json-index",
+        "url": "https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json",
+        "mirrorHost": "storage.googleapis.com",
+        "recordsField": "releases",
+        "baseURLField": "base_url",
+        "require": {
+          "channel": "stable"
+        },
+        "versionField": "version",
+        "dateField": "release_date",
+        "dateRFC3339": true,
+        "assetField": "archive",
+        "urlTemplate": "{{base}}/{{asset}}",
+        "fileNameFromURL": true,
+        "targets": {
+          "darwin/arm64": "arm64",
+          "default": "x64"
+        },
+        "dedupPreferMatch": {
+          "dart_sdk_arch": "{{target}}"
+        },
+        "checksumField": "sha256",
+        "checksumURL": "https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json",
+        "platforms": {
+          "darwin/amd64": {
+            "platform": "macos",
+            "ext": "zip",
+            "os": "macos"
+          },
+          "darwin/arm64": {
+            "platform": "macos_arm64",
+            "ext": "zip",
+            "os": "macos"
+          },
+          "linux/amd64": {
+            "platform": "linux",
+            "ext": "tar.xz",
+            "os": "linux"
+          },
+          "linux/arm64": {
+            "platform": "linux",
+            "ext": "tar.xz",
+            "os": "linux"
+          },
+          "windows/amd64": {
+            "platform": "windows",
+            "ext": "zip",
+            "os": "windows"
+          },
+          "windows/arm64": {
+            "platform": "windows",
+            "ext": "zip",
+            "os": "windows"
+          }
+        },
+        "fallbackURLTemplate": "https://storage.googleapis.com/flutter_infra_release/releases/stable/{{os}}/flutter_{{platform}}_{{version}}-stable.{{ext}}",
+        "fallbackFileNameTemplate": "flutter_{{platform}}_{{version}}-stable.{{ext}}",
+        "warnings": {
+          "linux/arm64": "Flutter does not publish arm64-specific builds for Windows or Linux; the x64 build is installed and runs via emulation",
+          "windows/arm64": "Flutter does not publish arm64-specific builds for Windows or Linux; the x64 build is installed and runs via emulation"
+        },
+        "overrides": {
+          "darwin": {
+            "url": "https://storage.googleapis.com/flutter_infra_release/releases/releases_macos.json",
+            "checksumURL": "https://storage.googleapis.com/flutter_infra_release/releases/releases_macos.json"
+          },
+          "windows": {
+            "url": "https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json",
+            "checksumURL": "https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json"
+          }
+        }
+      }
     },
     "android": {
       "displayName": "Android",
@@ -709,7 +782,48 @@
           "suffix": "/bin",
           "windows": "%LOCALAPPDATA%\\Pub\\Cache\\bin"
         }
-      ]
+      ],
+      "backend": {
+        "kind": "gcs-prefix-list",
+        "url": "https://storage.googleapis.com/storage/v1/b/dart-archive/o?prefix=channels/stable/release/&delimiter=/&maxResults=200",
+        "mirrorHost": "storage.googleapis.com",
+        "prefixesField": "prefixes",
+        "pageTokenField": "nextPageToken",
+        "versionSegment": 3,
+        "prefixSkip": [
+          "latest"
+        ],
+        "minParts": 2,
+        "maxPages": 100,
+        "urlTemplate": "https://storage.googleapis.com/dart-archive/channels/stable/release/{{version}}/sdk/dartsdk-{{os}}-{{arch}}-release.zip",
+        "fileNameTemplate": "dartsdk-{{os}}-{{arch}}-{{version}}-release.zip",
+        "platforms": {
+          "darwin/amd64": {
+            "platform": "x64",
+            "os": "macos"
+          },
+          "darwin/arm64": {
+            "platform": "arm64",
+            "os": "macos"
+          },
+          "linux/amd64": {
+            "platform": "x64",
+            "os": "linux"
+          },
+          "linux/arm64": {
+            "platform": "arm64",
+            "os": "linux"
+          },
+          "windows/amd64": {
+            "platform": "x64",
+            "os": "windows"
+          },
+          "windows/arm64": {
+            "platform": "arm64",
+            "os": "windows"
+          }
+        }
+      }
     }
   },
   "mirrors": {
