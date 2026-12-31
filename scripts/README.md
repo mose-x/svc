@@ -116,7 +116,7 @@ These scripts build and package svc for each platform. They are shared between C
 **Produces / 产出:**
 - `build/bin/svc-<version>-linux-x64` — bare binary (for self-update)
 - `build/bin/svc-<version>-linux-x64.deb` — Debian package
-- `build/bin/svc-<version>-linux-x64.rpm` — RPM package
+- `build/bin/svc-<version>-linux-x64-40.rpm` / `-41.rpm` — RPM packages, one per WebKit ABI
 
 **Notes / 注意:**
 - `arch` defaults to `$(go env GOARCH)`.

@@ -404,7 +404,8 @@ Download the latest release for your platform from [Releases](https://github.com
 | Linux x64 — Ubuntu 24.04 (WebKit 4.1) | `svc-{ver}-linux-x64-24.deb` |
 | Linux arm64 — Ubuntu 22.04 (WebKit 4.0) | `svc-{ver}-linux-arm64-22.deb` |
 | Linux arm64 — Ubuntu 24.04 (WebKit 4.1) | `svc-{ver}-linux-arm64-24.deb` |
-| Linux x64 / arm64 — Fedora / RHEL | `svc-{ver}-linux-x64.rpm` / `svc-{ver}-linux-arm64.rpm` |
+| Linux x64 / arm64 — Fedora ≤41 / RHEL (WebKit 4.0) | `svc-{ver}-linux-x64-40.rpm` / `svc-{ver}-linux-arm64-40.rpm` |
+| Linux x64 / arm64 — Fedora 42+ (WebKit 4.1) | `svc-{ver}-linux-x64-41.rpm` / `svc-{ver}-linux-arm64-41.rpm` |
 
 Verify integrity with the published checksums:
 
@@ -471,7 +472,7 @@ There is no manifest to fetch. The app queries the GitHub Releases API at the `u
 | --- | --- | --- |
 | Windows x64 / arm64 | `svc-<ver>-windows-x64.exe`, `svc-<ver>-windows-arm64.exe` | `*-installer.exe` — first-install only, and running it would need UAC |
 | macOS x64 / arm64 | `svc-<ver>-macos-x64.bin`, `svc-<ver>-macos-arm64.bin` | `.dmg` |
-| Linux x64 / arm64 | `svc-<ver>-linux-<arch>-22` (WebKit 4.0), `svc-<ver>-linux-<arch>-24` (WebKit 4.1) | `.deb`, `.rpm`, the other ABI's bare binary |
+| Linux x64 / arm64 | `svc-<ver>-linux-<arch>-22` (WebKit 4.0), `svc-<ver>-linux-<arch>-24` (WebKit 4.1) | `.deb`, `.rpm` (both ABIs), the other ABI's bare binary |
 
 > macOS uses the `.bin` (bare executable) for self-update because `ApplyUpdate` replaces the binary inside the `.app` bundle, not the bundle itself. The `.dmg` is for manual install only.
 

@@ -101,7 +101,7 @@ git push origin v1.2.3
 
 - **版本号取自 tag**（`refs/tags/v1.2.3` → `1.2.3`）。`workflow_dispatch` 触发时没有 tag，构建出来的版本是 `0.0.0-dev`，且什么都不发布：release job 只在 tag ref 上运行。
 - **预发布 tag**：带 `-rc`、`-beta`、`-alpha`、`-pre` 或 `-dev` 的 tag 会被发布为 GitHub pre-release，因此不会进入 `releases/latest`。客户端对应的保险是 `internal/update/update.go` 里那个「只认数字和点」的过滤器，所以老版本同样不会被推 rc。
-- **Linux 同时出两个 WebKit ABI**：`-22` 链接 webkit2gtk-4.0（在 `ubuntu-22.04` 上构建），`-24` 链接 webkit2gtk-4.1（在 `ubuntu-24.04` 上加 `-tags webkit2_41` 构建；24.04 已移除 4.0）。release 步骤里的产物 glob 是**有意排序**的——拆分之前的更新器会取匹配自己架构的*第一个* Linux 裸产物，所以 `-22` 必须排在 `-24` 前面。后缀请保持数字形式。
+- **Linux 同时出两个 WebKit ABI**：`-22` 链接 webkit2gtk-4.0（在 `ubuntu-22.04` 上构建），`-24` 链接 webkit2gtk-4.1（在 `ubuntu-24.04` 上加 `-tags webkit2_41` 构建；24.04 已移除 4.0）。`.deb` 与 `.rpm` 都跟随这个拆分（deb 用 `-22`/`-24`，rpm 用 `-40`/`-41`，依赖分别为 `webkit2gtk3` 与 `webkit2gtk4.1`）：Fedora 42+ 只有 4.1，单一 4.0 rpm 在那里装得上却起不来。release 步骤里的产物 glob 是**有意排序**的——拆分之前的更新器会取匹配自己架构的*第一个* Linux 裸产物，所以 `-22` 必须排在 `-24` 前面。后缀请保持数字形式。
 - **macOS 签名按架构分叉**：amd64 会扒掉 ad-hoc 签名（未签名 + 带隔离仍然给「右键 → 打开」旁路，而 ad-hoc + 带隔离会被判成「已损坏」且完全没有旁路）；arm64 保留 ad-hoc 签名，因为内核拒绝 exec 一个不带签名的 arm64 Mach-O。要真正签名就设置 `SVC_CODESIGN_IDENTITY`——Developer ID 加公证是严格 MDM 策略唯一接受的组合，详见 [docs/mdm-install.md](docs/mdm-install.md)。
 - **产物名是契约**：`svc-<ver>-<os>-<arch><ext>`，其中 `runtime.GOOS` 的 `darwin` 映射成 `macos`，`runtime.GOARCH` 的 `amd64` 映射成 `x64`。各平台自更新取哪个产物、又有意跳过哪些，README 的[自动更新机制](README.ZH_CN.md#自动更新机制)一章有表格。
 - **Homebrew**：cask 位于 [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap)，那边的定时任务每天按已发布的 release 资源重写版本号并重算全部 `sha256`——所以发版不需要手工改 tap。不要把 cask 副本提交进本仓库：它的哈希只有在产物发布之后才存在，副本只会过期，而且 `internal/cli/readme_test.go` 一旦发现它回来就会失败。
