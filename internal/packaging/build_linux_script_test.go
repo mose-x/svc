@@ -148,9 +148,10 @@ func TestBuildLinuxScriptIconResizeAvoidsShellInterpolation(t *testing.T) {
 
 // TestBuildLinuxScriptSupportsBothWebkitABIs pins the 22/24 split: Wails v2.12
 // links webkit2gtk-4.1 via -tags webkit2_41 (the old "4.1 is v3 only" comment
-// was wrong), noble's runtime package is libwebkit2gtk-4.1-0, and the rpm is
-// built only from the 4.0 variant. A regression here is what made the deb
-// uninstallable on Ubuntu 24.04.
+// was wrong), and noble's runtime package is libwebkit2gtk-4.1-0. A regression
+// here is what made the deb uninstallable on Ubuntu 24.04. The rpm follows the
+// same split (40/41): Fedora 42+ ships only webkit2gtk4.1, so a single 4.0 rpm
+// installed fine there and then could not start.
 func TestBuildLinuxScriptSupportsBothWebkitABIs(t *testing.T) {
 	root := findRepoRoot(t)
 	data, err := os.ReadFile(filepath.Join(root, "scripts", "build-linux.sh"))
@@ -168,16 +169,27 @@ func TestBuildLinuxScriptSupportsBothWebkitABIs(t *testing.T) {
 		`ASSET_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${ABI_SUFFIX}"`,
 		`DEB_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${ABI_SUFFIX}.deb"`,
 		`--depends "$DEB_WEBKIT_DEP"`,
-		`if [ "$WEBKIT" = "4.0" ]; then`,
 		`--url "https://github.com/mose-x/svc"`,
 	} {
 		if !strings.Contains(content, want) {
 			t.Errorf("build-linux.sh missing %q", want)
 		}
 	}
-	// The rpm name must stay unsuffixed: rpm distros get the single 4.0 build.
-	if !strings.Contains(content, `RPM_NAME="svc-${VERSION}-linux-${ASSET_ARCH}.rpm"`) {
-		t.Error("rpm asset name gained an ABI suffix; rpm is 4.0-only")
+	// The rpm carries the same ABI split as the deb, with the matching
+	// runtime dependency name per variant.
+	for _, want := range []string{
+		`RPM_ABI_SUFFIX="4${WEBKIT#4.}"`,
+		`RPM_NAME="svc-${VERSION}-linux-${ASSET_ARCH}-${RPM_ABI_SUFFIX}.rpm"`,
+		`--depends "$RPM_WEBKIT_DEP"`,
+		`RPM_WEBKIT_DEP="webkit2gtk4.1"`,
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("build-linux.sh missing %q", want)
+		}
+	}
+	if strings.Contains(content, `if [ "$WEBKIT" = "4.0" ]; then
+  fpm -s dir -t rpm`) {
+		t.Error("the rpm is gated to the 4.0 variant again; Fedora 42+ needs the 4.1 one")
 	}
 }
 

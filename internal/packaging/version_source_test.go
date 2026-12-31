@@ -2,6 +2,7 @@ package packaging
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -108,5 +109,34 @@ func TestPrettierIsPinnedAtTheRepoRoot(t *testing.T) {
 	ignore := readRoot(t, ".gitignore")
 	if !strings.Contains(ignore, "node_modules/") {
 		t.Error(".gitignore no longer covers node_modules/; the pin's install tree would leak into git")
+	}
+}
+
+// TestWindowsIconsAreThePinnedTiles keeps the exe/installer icon on the same
+// artwork every other platform ships: winres.json must reference the committed
+// tiles under winres/, not the wails-generated transparent chip under
+// build/windows/ (which is what made the Windows taskbar logo disagree with
+// the macOS Dock).
+func TestWindowsIconsAreThePinnedTiles(t *testing.T) {
+	var doc struct {
+		GroupIcon map[string]map[string]string `json:"RT_GROUP_ICON"`
+	}
+	if err := json.Unmarshal([]byte(readRoot(t, filepath.Join("winres", "winres.json"))), &doc); err != nil {
+		t.Fatalf("parse winres.json: %v", err)
+	}
+	seen := 0
+	for _, group := range doc.GroupIcon {
+		for _, path := range group {
+			seen++
+			if !strings.HasPrefix(path, "icon") || strings.Contains(path, "..") {
+				t.Errorf("winres.json icon %q must be a file committed next to it, not a wails-generated path", path)
+			}
+			if _, err := os.Stat(filepath.Join(findRepoRoot(t), "winres", path)); err != nil {
+				t.Errorf("winres.json references %q which is not committed: %v", path, err)
+			}
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("winres.json carries %d icon groups, want the two the exe embeds", seen)
 	}
 }
