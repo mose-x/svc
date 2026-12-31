@@ -2,13 +2,10 @@ package sdk
 
 import (
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -455,98 +452,29 @@ func isRustSharedLib(name string, goos string) bool {
 	return strings.HasPrefix(name, "lib") && strings.Contains(name, ".so")
 }
 
+// The remote-list half of Rust is data: the github-releases backend in
+// registry.json (rust-lang/rust tags, beta/nightly/alpha excluded, the
+// static.rust-lang.org tarball pattern and its .sha256 sidecar). Only the
+// layout healer below stays Go.
+func (f *RustFetcher) generic() *genericFetcher {
+	def, _ := DefaultCatalog().Definition(Rust)
+	g := newGenericFetcher(f.cfg, f.sm, def)
+	g.SetHTTPClient(f.httpClient)
+	return g
+}
+
 func (f *RustFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
-	var versions []VersionInfo
-	page := 1
-	for page <= 3 {
-		// Rust's per-SDK endpoint mirrors static.rust-lang.org (the download
-		// host), NOT github, so the releases API URL is passed unmirrored;
-		// fetchGithubReleasesPage still applies the GitHub token and the
-		// GithubMirror reverse-proxy fallback for rate-limit / reachability.
-		url := fmt.Sprintf("https://api.github.com/repos/rust-lang/rust/releases?per_page=30&page=%d", page)
-		var releases []ghRelease
-		if err := fetchGithubReleasesPage(f.sm, f.httpClient, url, &releases); err != nil {
-			return nil, fmt.Errorf("failed to fetch Rust version list (page %d): %w", page, err)
-		}
-		if len(releases) == 0 {
-			break
-		}
-
-		for _, r := range releases {
-			if r.Draft || r.Prerelease {
-				continue
-			}
-			tag := r.TagName
-			if strings.Contains(tag, "beta") || strings.Contains(tag, "nightly") || strings.Contains(tag, "alpha") {
-				continue
-			}
-			parts := strings.Split(strings.TrimPrefix(tag, "v"), ".")
-			major, _ := strconv.Atoi(parts[0])
-			date := ""
-			if t, err := time.Parse(time.RFC3339, r.PublishedAt); err == nil {
-				date = t.Format("2006-01-02")
-			}
-			versions = append(versions, VersionInfo{
-				Version:     strings.TrimPrefix(tag, "v"),
-				Major:       major,
-				ReleaseDate: date,
-				DownloadURL: f.buildDownloadURL(strings.TrimPrefix(tag, "v")),
-				FileName:    f.buildFileName(strings.TrimPrefix(tag, "v")),
-			})
-		}
-		page++
-	}
-
-	sort.Slice(versions, func(i, j int) bool {
-		return CompareVersions(versions[i].Version, versions[j].Version) > 0
-	})
-	return versions, nil
+	return f.generic().FetchRemoteVersions()
 }
 
 func (f *RustFetcher) GetDownloadURL(version string) (string, string, error) {
-	return f.buildDownloadURL(version), f.buildFileName(version), nil
+	return f.generic().GetDownloadURL(version)
 }
 
-func (f *RustFetcher) buildDownloadURL(version string) string {
-	target := rustTarget(runtime.GOOS, runtime.GOARCH)
-	return f.useEndpoint(fmt.Sprintf("https://static.rust-lang.org/dist/rust-%s-%s.tar.gz", version, target))
-}
-
-func (f *RustFetcher) buildFileName(version string) string {
-	target := rustTarget(runtime.GOOS, runtime.GOARCH)
-	return fmt.Sprintf("rust-%s-%s.tar.gz", version, target)
+func (f *RustFetcher) FetchChecksum(version string) (string, error) {
+	return f.generic().FetchChecksum(version)
 }
 
 func (f *RustFetcher) GetLocalStatus() (*SdkStatus, error) {
 	return baseLocalStatus(f.cfg, Rust, "rustc"), nil
-}
-
-// FetchChecksum returns the SHA256 of the Rust tarball for the given version.
-// Rust publishes .sha256 sidecar files alongside each download.
-func (f *RustFetcher) FetchChecksum(version string) (string, error) {
-	url, _, err := f.GetDownloadURL(version)
-	if err != nil {
-		return "", err
-	}
-	sumURL := url + ".sha256"
-	resp, err := f.httpClient.Get(sumURL)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("checksum fetch failed: HTTP %d", resp.StatusCode)
-	}
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-	// The .sha256 file format: "<hash>  <filename>" (or just the hash)
-	fields := strings.Fields(string(body))
-	if len(fields) > 0 {
-		return fields[0], nil
-	}
-	return "", nil
 }
