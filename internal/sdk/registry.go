@@ -9,29 +9,52 @@ type Registry struct {
 	fetchers map[SdkType]VersionFetcher
 }
 
-// NewRegistry creates and registers all SDK fetchers
+// NewRegistry creates and registers all SDK fetchers.
+//
+// The walk is over the registry data, not a hardcoded constructor list: an
+// entry carrying a `backend` block is served by the generic fetcher, so adding
+// an SDK is a data edit with no Go involved. The entries whose fetch logic is
+// still Go (GitHub releases, GCS, XML, TOML shapes) are looked up in
+// concreteFetchers below.
 func NewRegistry(cfg *config.Config, sm *config.SettingsManager) *Registry {
+	return newRegistryFromCatalog(cfg, sm, DefaultCatalog())
+}
+
+// newRegistryFromCatalog is NewRegistry over an explicit catalog, so a test can
+// prove that a catalog entry with a backend needs no Go constructor.
+func newRegistryFromCatalog(cfg *config.Config, sm *config.SettingsManager, catalog *Catalog) *Registry {
 	r := &Registry{
 		fetchers: make(map[SdkType]VersionFetcher),
 	}
-	// Runtimes & languages
-	r.Register(NewNodejsFetcher(cfg, sm))
-	r.Register(NewJdkFetcher(cfg, sm))
-	r.Register(NewGolangFetcher(cfg, sm))
-	r.Register(NewPythonFetcher(cfg, sm))
-	r.Register(NewRustFetcher(cfg, sm))
-	r.Register(NewRubyFetcher(cfg, sm))
-	r.Register(NewDotNetFetcher(cfg, sm))
-	r.Register(NewPHPFetcher(cfg, sm))
-	r.Register(NewPerlFetcher(cfg, sm))
-	// Build tools
-	r.Register(NewMavenFetcher(cfg, sm))
-	r.Register(NewGradleFetcher(cfg, sm))
-	// Mobile development
-	r.Register(NewFlutterFetcher(cfg, sm))
-	r.Register(NewAndroidFetcher(cfg, sm))
-	r.Register(NewDartFetcher(cfg, sm))
+	for _, id := range catalog.Order() {
+		def, ok := catalog.Definition(id)
+		if ok && def.Backend.Kind != "" {
+			r.Register(newGenericFetcher(cfg, sm, def))
+			continue
+		}
+		if ctor := concreteFetchers[id]; ctor != nil {
+			r.Register(ctor(cfg, sm))
+		}
+	}
 	return r
+}
+
+// concreteFetchers lists the SDKs whose remote-list parsing is still Go. Each
+// one leaves this map when its backend kind lands in backend.go; the map is
+// the honest inventory of what is not data-driven yet.
+var concreteFetchers = map[SdkType]func(*config.Config, *config.SettingsManager) VersionFetcher{
+	NodeJS:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewNodejsFetcher(c, s) },
+	JDK:     func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewJdkFetcher(c, s) },
+	Golang:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewGolangFetcher(c, s) },
+	Python:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewPythonFetcher(c, s) },
+	Rust:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewRustFetcher(c, s) },
+	Ruby:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewRubyFetcher(c, s) },
+	DotNet:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewDotNetFetcher(c, s) },
+	PHP:     func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewPHPFetcher(c, s) },
+	Perl:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewPerlFetcher(c, s) },
+	Flutter: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewFlutterFetcher(c, s) },
+	Android: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewAndroidFetcher(c, s) },
+	Dart:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewDartFetcher(c, s) },
 }
 
 // Register registers an SDK fetcher

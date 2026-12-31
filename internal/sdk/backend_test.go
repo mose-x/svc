@@ -1,0 +1,331 @@
+package sdk
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"svc/internal/config"
+)
+
+// backendDoc builds a one-SDK catalog document whose SDK is served entirely by
+// a backend spec. It is the fixture for "adding an SDK is a data edit".
+func backendDoc(id string, spec BackendSpec) map[string]any {
+	return map[string]any{
+		"categories": []any{map[string]any{"key": "runtime", "sdks": []any{id}}},
+		"sdks": map[string]any{
+			id: map[string]any{
+				"displayName": strings.ToUpper(id),
+				"color":       "#123456",
+				"endpoint":    "https://example.invalid",
+				"layout": map[string]any{
+					"binDirs":     map[string]any{"default": []any{"bin"}},
+					"env":         map[string]any{},
+					"verify":      map[string]any{"default": map[string]any{"command": id, "args": []any{"--version"}}},
+					"stripTopDir": map[string]any{"default": true},
+				},
+				"backend": spec,
+			},
+		},
+	}
+}
+
+func backendCatalog(t *testing.T, id string, spec BackendSpec) *Catalog {
+	t.Helper()
+	raw, err := json.Marshal(backendDoc(id, spec))
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	c, err := LoadCatalog(raw)
+	if err != nil {
+		t.Fatalf("LoadCatalog: %v", err)
+	}
+	return c
+}
+
+func backendFetcher(t *testing.T, id string, spec BackendSpec) *genericFetcher {
+	t.Helper()
+	c := backendCatalog(t, id, spec)
+	def, _ := c.Definition(SdkType(id))
+	cfg := &config.Config{}
+	cfg.SetSvcDir(t.TempDir())
+	return newGenericFetcher(cfg, config.NewSettingsManager(t.TempDir()), def)
+}
+
+// TestJSONIndexBackendMatchesTheGradleShape pins the generic json-index parser
+// against the exact feed shape Gradle's concrete fetcher used to parse: keep
+// released non-snapshots, take the URL from the record, name the archive from
+// the template, sort descending.
+func TestJSONIndexBackendMatchesTheGradleShape(t *testing.T) {
+	feed := `[
+	  {"version":"8.5","downloadUrl":"https://services.gradle.org/distributions/gradle-8.5-bin.zip","released":true,"snapshot":false},
+	  {"version":"8.6-rc-1","downloadUrl":"https://services.gradle.org/distributions/gradle-8.6-rc-1-bin.zip","released":false,"snapshot":false},
+	  {"version":"8.7","downloadUrl":"https://services.gradle.org/distributions/gradle-8.7-bin.zip","released":true,"snapshot":true},
+	  {"version":"7.6.4","downloadUrl":"https://services.gradle.org/distributions/gradle-7.6.4-bin.zip","released":true,"snapshot":false}
+	]`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, feed)
+	}))
+	defer srv.Close()
+
+	spec := BackendSpec{
+		Kind: "json-index", URL: srv.URL, MirrorHost: "services.gradle.org",
+		VersionField: "version", Require: map[string]any{"released": true},
+		Exclude: map[string]any{"snapshot": true}, DownloadURLField: "downloadUrl",
+		FileNameTemplate: "gradle-{{version}}-bin.zip",
+	}
+	f := backendFetcher(t, "gradle", spec)
+	versions, err := f.FetchRemoteVersions()
+	if err != nil {
+		t.Fatalf("FetchRemoteVersions: %v", err)
+	}
+	var got []string
+	for _, v := range versions {
+		got = append(got, v.Version)
+		if v.FileName != "gradle-"+v.Version+"-bin.zip" {
+			t.Errorf("fileName = %q", v.FileName)
+		}
+		if !strings.Contains(v.DownloadURL, "gradle-"+v.Version+"-bin.zip") {
+			t.Errorf("downloadUrl = %q", v.DownloadURL)
+		}
+	}
+	if want := []string{"8.5", "7.6.4"}; !slices.Equal(got, want) {
+		t.Errorf("versions = %v, want %v (rc and snapshot filtered, descending)", got, want)
+	}
+
+	url, name, err := f.GetDownloadURL("8.5")
+	if err != nil || !strings.HasSuffix(url, "gradle-8.5-bin.zip") || name != "gradle-8.5-bin.zip" {
+		t.Errorf("GetDownloadURL = %q %q %v", url, name, err)
+	}
+	if _, _, err := f.GetDownloadURL("9.9"); err == nil {
+		t.Error("an unknown version must not resolve")
+	}
+}
+
+// TestHTMLListingBackendMatchesTheMavenShape pins the Apache-directory parser:
+// link texts are versions, ".."/"source"/prereleases drop, minMajor applies,
+// and both templates render.
+func TestHTMLListingBackendMatchesTheMavenShape(t *testing.T) {
+	page := `<html><body><pre>
+<a href="../">../</a>
+<a href="3.8.8/">3.8.8/</a>
+<a href="3.9.6/">3.9.6/</a>
+<a href="4.0.0-alpha-1/">4.0.0-alpha-1/</a>
+<a href="4.0.0-rc-2/">4.0.0-rc-2/</a>
+<a href="2.2.1/">2.2.1/</a>
+<a href="source/">source/</a>
+</pre></body></html>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, page)
+	}))
+	defer srv.Close()
+
+	spec := BackendSpec{
+		Kind: "html-listing", URL: srv.URL, MirrorHost: "archive.apache.org",
+		Selector: "pre a", TrimSuffix: "/",
+		ExcludeNames: []string{"", "..", "source"}, ExcludeContains: []string{"alpha", "beta", "rc", "RC"},
+		MinMajor:         3,
+		URLTemplate:      "https://archive.apache.org/dist/maven/maven-3/{{version}}/binaries/apache-maven-{{version}}-bin.zip",
+		FileNameTemplate: "apache-maven-{{version}}-bin.zip",
+	}
+	f := backendFetcher(t, "maven", spec)
+	versions, err := f.FetchRemoteVersions()
+	if err != nil {
+		t.Fatalf("FetchRemoteVersions: %v", err)
+	}
+	var got []string
+	for _, v := range versions {
+		got = append(got, v.Version)
+		wantURL := "https://archive.apache.org/dist/maven/maven-3/" + v.Version + "/binaries/apache-maven-" + v.Version + "-bin.zip"
+		if v.DownloadURL != wantURL || v.FileName != "apache-maven-"+v.Version+"-bin.zip" {
+			t.Errorf("url/name = %q / %q", v.DownloadURL, v.FileName)
+		}
+	}
+	if want := []string{"3.9.6", "3.8.8"}; !slices.Equal(got, want) {
+		t.Errorf("versions = %v, want %v", got, want)
+	}
+	// Maven's URL is built, not read: GetDownloadURL must not need the feed.
+	url, name, err := f.GetDownloadURL("3.9.6")
+	if err != nil || !strings.Contains(url, "3.9.6/binaries") || name != "apache-maven-3.9.6-bin.zip" {
+		t.Errorf("GetDownloadURL = %q %q %v", url, name, err)
+	}
+}
+
+// TestPlatformTemplatesAcrossAllSixCombos exercises the per-platform archive
+// naming on any host, the same discipline the concrete fetchers' pure platform
+// functions follow.
+func TestPlatformTemplatesAcrossAllSixCombos(t *testing.T) {
+	spec := BackendSpec{
+		Kind: "json-index", URL: "https://example.invalid", VersionField: "version",
+		URLTemplate:      "https://nodejs.org/dist/v{{version}}/node-v{{version}}-{{platform}}.{{ext}}",
+		FileNameTemplate: "node-v{{version}}-{{platform}}.{{ext}}",
+		Platforms: map[string]PlatformAsset{
+			"windows/amd64": {"win-x64", "zip"},
+			"windows/arm64": {"win-arm64", "zip"},
+			"linux/amd64":   {"linux-x64", "tar.xz"},
+			"linux/arm64":   {"linux-arm64", "tar.xz"},
+			"darwin/amd64":  {"darwin-x64", "tar.gz"},
+			"darwin/arm64":  {"darwin-arm64", "tar.gz"},
+		},
+	}
+	f := backendFetcher(t, "nodejs", spec)
+	for _, c := range []struct{ goos, goarch, suffix, ext string }{
+		{"windows", "amd64", "win-x64", "zip"},
+		{"windows", "arm64", "win-arm64", "zip"},
+		{"linux", "amd64", "linux-x64", "tar.xz"},
+		{"linux", "arm64", "linux-arm64", "tar.xz"},
+		{"darwin", "amd64", "darwin-x64", "tar.gz"},
+		{"darwin", "arm64", "darwin-arm64", "tar.gz"},
+	} {
+		url, name := f.renderTemplates("22.11.0", c.goos, c.goarch)
+		want := "node-v22.11.0-" + c.suffix + "." + c.ext
+		if name != want || !strings.HasSuffix(url, want) {
+			t.Errorf("%s/%s: url=%q name=%q, want suffix %q", c.goos, c.goarch, url, name, want)
+		}
+	}
+	if url, _ := f.renderTemplates("22.11.0", "plan9", "amd64"); url != "" {
+		t.Errorf("an unmapped platform must render no URL, got %q", url)
+	}
+}
+
+// TestDataOnlySdkNeedsNoGoFetcher is the promise of the whole registry: a
+// catalog entry with a backend is registered and fetches without any Go
+// constructor existing for it.
+func TestDataOnlySdkNeedsNoGoFetcher(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `[{"version":"1.2.3","released":true},{"version":"1.10.0","released":true}]`)
+	}))
+	defer srv.Close()
+
+	spec := BackendSpec{
+		Kind: "json-index", URL: srv.URL, VersionField: "version",
+		Require:     map[string]any{"released": true},
+		URLTemplate: "https://example.invalid/zig-{{version}}.tar.xz", FileNameTemplate: "zig-{{version}}.tar.xz",
+	}
+	c := backendCatalog(t, "zig", spec)
+	if _, exists := concreteFetchers[SdkType("zig")]; exists {
+		t.Fatal("the fixture must be an SDK with no Go fetcher")
+	}
+	cfg := &config.Config{}
+	cfg.SetSvcDir(t.TempDir())
+	r := newRegistryFromCatalog(cfg, config.NewSettingsManager(t.TempDir()), c)
+	f := r.Get(SdkType("zig"))
+	if f == nil {
+		t.Fatal("a data-only SDK was not registered")
+	}
+	versions, err := f.FetchRemoteVersions()
+	if err != nil {
+		t.Fatalf("FetchRemoteVersions: %v", err)
+	}
+	if len(versions) != 2 || versions[0].Version != "1.10.0" {
+		t.Errorf("versions = %+v, want 1.10.0 first (semantic descending)", versions)
+	}
+	if versions[0].DownloadURL != "https://example.invalid/zig-1.10.0.tar.xz" {
+		t.Errorf("url = %q", versions[0].DownloadURL)
+	}
+}
+
+func TestBackendMirrorsTheCustomEndpoint(t *testing.T) {
+	var listPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		listPath = r.URL.Path
+		fmt.Fprint(w, `[{"version":"8.5","downloadUrl":"https://services.gradle.org/distributions/gradle-8.5-bin.zip","released":true}]`)
+	}))
+	defer srv.Close()
+
+	spec := BackendSpec{
+		Kind: "json-index", URL: srv.URL + "/versions/all", MirrorHost: "services.gradle.org",
+		VersionField: "version", Require: map[string]any{"released": true},
+		DownloadURLField: "downloadUrl", FileNameTemplate: "gradle-{{version}}-bin.zip",
+	}
+	c := backendCatalog(t, "gradle", spec)
+	def, _ := c.Definition("gradle")
+	cfg := &config.Config{}
+	cfg.SetSvcDir(t.TempDir())
+	home := t.TempDir()
+	sm := config.NewSettingsManager(home)
+	cur := sm.Get()
+	cur.Endpoints = map[string]string{"gradle": srv.URL}
+	if err := sm.Update(cur); err != nil {
+		t.Fatalf("settings: %v", err)
+	}
+	f := newGenericFetcher(cfg, sm, def)
+	versions, err := f.FetchRemoteVersions()
+	if err != nil {
+		t.Fatalf("FetchRemoteVersions: %v", err)
+	}
+	if listPath != "/versions/all" {
+		t.Errorf("the list request went to %q, want the mirrored path", listPath)
+	}
+	if len(versions) != 1 || !strings.HasPrefix(versions[0].DownloadURL, srv.URL) {
+		t.Errorf("the download URL was not mirrored: %+v", versions)
+	}
+}
+
+func TestBackendErrorPaths(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "boom") {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprint(w, `not json`)
+	}))
+	defer srv.Close()
+
+	t.Run("http failure", func(t *testing.T) {
+		f := backendFetcher(t, "x", BackendSpec{Kind: "json-index", URL: srv.URL + "/boom", VersionField: "version", URLTemplate: "u"})
+		if _, err := f.FetchRemoteVersions(); err == nil || !strings.Contains(err.Error(), "HTTP 500") {
+			t.Errorf("err = %v, want an HTTP 500 failure", err)
+		}
+	})
+	t.Run("bad json", func(t *testing.T) {
+		f := backendFetcher(t, "x", BackendSpec{Kind: "json-index", URL: srv.URL, VersionField: "version", URLTemplate: "u"})
+		if _, err := f.FetchRemoteVersions(); err == nil || !strings.Contains(err.Error(), "parse") {
+			t.Errorf("err = %v, want a parse failure", err)
+		}
+	})
+	t.Run("unknown kind is rejected by validation", func(t *testing.T) {
+		raw, _ := json.Marshal(backendDoc("x", BackendSpec{Kind: "telepathy", URL: srv.URL, URLTemplate: "u"}))
+		if _, err := LoadCatalog(raw); err == nil || !strings.Contains(err.Error(), "unknown backend kind") {
+			t.Errorf("err = %v, want validation to reject the kind", err)
+		}
+	})
+	t.Run("unknown kind at fetch time", func(t *testing.T) {
+		// A hand-built definition bypasses catalog validation, so the fetch
+		// path's own default branch is exercised too.
+		cfg := &config.Config{}
+		cfg.SetSvcDir(t.TempDir())
+		f := newGenericFetcher(cfg, nil, Definition{ID: "x", Backend: BackendSpec{Kind: "telepathy", URL: srv.URL}})
+		if _, err := f.FetchRemoteVersions(); err == nil || !strings.Contains(err.Error(), "unknown backend kind") {
+			t.Errorf("err = %v, want an unknown-kind failure", err)
+		}
+	})
+}
+
+func TestValidateBackendRejectsIncompleteSpecs(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		spec BackendSpec
+		want string
+	}{
+		{"unknown kind", BackendSpec{Kind: "nope", URL: "https://x", URLTemplate: "u"}, "unknown backend kind"},
+		{"no url", BackendSpec{Kind: "json-index", URLTemplate: "u"}, "no url"},
+		{"no url source", BackendSpec{Kind: "json-index", URL: "https://x", VersionField: "v"}, "urlTemplate or downloadUrlField"},
+		{"json without versionField", BackendSpec{Kind: "json-index", URL: "https://x", URLTemplate: "u"}, "no versionField"},
+		{"html without selector", BackendSpec{Kind: "html-listing", URL: "https://x", URLTemplate: "u"}, "no selector"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			err := validateBackend("x", c.spec)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("err = %v, want it to mention %q", err, c.want)
+			}
+		})
+	}
+	if err := validateBackend("x", BackendSpec{}); err != nil {
+		t.Errorf("an absent backend is fine (Go fetcher), got %v", err)
+	}
+}

@@ -1,0 +1,321 @@
+package sdk
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/PuerkitoBio/goquery"
+
+	"svc/internal/config"
+)
+
+// A backend is the declarative description of how an SDK's version list is
+// fetched and how a download URL is built. With one in registry.json, an SDK
+// needs no Go fetcher at all: newGenericFetcher reads the spec and implements
+// VersionFetcher over it. That is the point of the whole registry exercise --
+// adding an SDK becomes a data edit.
+//
+// Two kinds exist today, chosen because they cover the shapes the shipped
+// fetchers actually use:
+//
+//   - json-index: a JSON array of records (nodejs.org/dist/index.json,
+//     services.gradle.org/versions/all). Fields name the version, the date,
+//     the LTS marker and optionally the download URL; require/exclude filter
+//     records by equality.
+//   - html-listing: an Apache-style directory page (archive.apache.org). A
+//     goquery selector yields link texts that are version directories.
+//
+// What is deliberately NOT generic yet: GitHub releases (pagination, mirrors,
+// per-platform repos and asset-name matching) and the GCS/XML/TOML shapes.
+// Those fetchers stay in Go until their backend kind lands.
+type BackendSpec struct {
+	// Kind selects the parser: "json-index" or "html-listing".
+	Kind string `json:"kind"`
+	// URL is the version-list endpoint.
+	URL string `json:"url"`
+	// MirrorHost is the hostname a per-SDK custom endpoint replaces, in both
+	// the list URL and any download URL taken from the response.
+	MirrorHost string `json:"mirrorHost,omitempty"`
+
+	// --- json-index ---
+	// VersionField names the record field holding the version.
+	VersionField string `json:"versionField,omitempty"`
+	// VersionPrefix is stripped from the version (Node's "v").
+	VersionPrefix string `json:"versionPrefix,omitempty"`
+	// DateField names the release-date field, when the feed carries one.
+	DateField string `json:"dateField,omitempty"`
+	// LTSField names a field whose non-empty string value marks an LTS.
+	LTSField string `json:"ltsField,omitempty"`
+	// Require keeps only records whose fields equal these values.
+	Require map[string]any `json:"require,omitempty"`
+	// Exclude drops records whose fields equal these values.
+	Exclude map[string]any `json:"exclude,omitempty"`
+	// DownloadURLField names a record field holding the download URL. When
+	// set it wins over URLTemplate (Gradle's feed carries the URL).
+	DownloadURLField string `json:"downloadUrlField,omitempty"`
+
+	// --- html-listing ---
+	// Selector is the goquery selector for version links.
+	Selector string `json:"selector,omitempty"`
+	// TrimSuffix is stripped from each link text (Apache's trailing "/").
+	TrimSuffix string `json:"trimSuffix,omitempty"`
+	// ExcludeNames drops exact link texts ("", "..", "source").
+	ExcludeNames []string `json:"excludeNames,omitempty"`
+	// ExcludeContains drops link texts containing any of these (alpha/rc).
+	ExcludeContains []string `json:"excludeContains,omitempty"`
+
+	// --- shared ---
+	// MinMajor drops versions whose first numeric component is below it.
+	MinMajor int `json:"minMajor,omitempty"`
+	// URLTemplate builds the download URL. Placeholders: {{version}},
+	// {{platform}}, {{ext}}.
+	URLTemplate string `json:"urlTemplate,omitempty"`
+	// FileNameTemplate builds the archive file name ({{version}} etc.).
+	FileNameTemplate string `json:"fileNameTemplate,omitempty"`
+	// Platforms maps "goos/goarch" to the archive's platform token and
+	// extension, for feeds whose URL is built rather than read.
+	Platforms map[string]PlatformAsset `json:"platforms,omitempty"`
+}
+
+// PlatformAsset is one platform's archive naming.
+type PlatformAsset struct {
+	Platform string `json:"platform"`
+	Ext      string `json:"ext"`
+}
+
+// genericFetcher is a VersionFetcher driven entirely by a BackendSpec.
+type genericFetcher struct {
+	cfg        *config.Config
+	sm         *config.SettingsManager
+	httpClient *http.Client
+	def        Definition
+}
+
+func newGenericFetcher(cfg *config.Config, sm *config.SettingsManager, def Definition) *genericFetcher {
+	return &genericFetcher{cfg: cfg, sm: sm, httpClient: &http.Client{Timeout: 30 * time.Second}, def: def}
+}
+
+func (f *genericFetcher) SetHTTPClient(client *http.Client) { f.httpClient = client }
+func (f *genericFetcher) Type() SdkType                     { return f.def.ID }
+
+func (f *genericFetcher) GetBinDirs() []string {
+	return DefaultCatalog().BinDirs(f.def.ID, runtime.GOOS)
+}
+func (f *genericFetcher) GetExtraEnvVars() map[string]string {
+	return DefaultCatalog().EnvVars(f.def.ID, runtime.GOOS)
+}
+func (f *genericFetcher) VerifyCommand() (string, []string) {
+	return DefaultCatalog().VerifyCommand(f.def.ID, runtime.GOOS)
+}
+func (f *genericFetcher) StripArchiveTopDir() bool {
+	return DefaultCatalog().StripArchiveTopDir(f.def.ID, runtime.GOOS)
+}
+func (f *genericFetcher) GetLocalStatus() (*SdkStatus, error) {
+	cmd, _ := DefaultCatalog().VerifyCommand(f.def.ID, runtime.GOOS)
+	return baseLocalStatus(f.cfg, f.def.ID, cmd), nil
+}
+
+// useEndpoint mirrors the spec's host when the user configured a custom
+// endpoint for this SDK, exactly as the concrete fetchers do.
+func (f *genericFetcher) useEndpoint(raw string) string {
+	if f.sm == nil || f.spec().MirrorHost == "" {
+		return raw
+	}
+	custom := f.sm.Get().Endpoints[string(f.def.ID)]
+	if custom == "" {
+		return raw
+	}
+	return strings.ReplaceAll(raw, "https://"+f.spec().MirrorHost, custom)
+}
+
+func (f *genericFetcher) spec() BackendSpec { return f.def.Backend }
+
+func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
+	spec := f.spec()
+	resp, err := f.httpClient.Get(f.useEndpoint(spec.URL))
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch %s version list: %w", f.def.ID, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("failed to fetch %s versions: HTTP %d", f.def.ID, resp.StatusCode)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read %s version list: %w", f.def.ID, err)
+	}
+
+	var versions []VersionInfo
+	switch spec.Kind {
+	case "json-index":
+		versions, err = parseJSONIndex(spec, body)
+	case "html-listing":
+		versions, err = parseHTMLListing(spec, body)
+	default:
+		return nil, fmt.Errorf("sdk %s: unknown backend kind %q", f.def.ID, spec.Kind)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse %s version data: %w", f.def.ID, err)
+	}
+	for i := range versions {
+		if spec.URLTemplate != "" {
+			url, _ := f.renderTemplates(versions[i].Version, runtime.GOOS, runtime.GOARCH)
+			versions[i].DownloadURL = url
+		}
+		if spec.FileNameTemplate != "" {
+			_, name := f.renderTemplates(versions[i].Version, runtime.GOOS, runtime.GOARCH)
+			versions[i].FileName = name
+		}
+		versions[i].DownloadURL = f.useEndpoint(versions[i].DownloadURL)
+	}
+	sort.Slice(versions, func(i, j int) bool {
+		return CompareVersions(versions[i].Version, versions[j].Version) > 0
+	})
+	return versions, nil
+}
+
+func (f *genericFetcher) GetDownloadURL(version string) (string, string, error) {
+	spec := f.spec()
+	if spec.URLTemplate != "" {
+		url, name := f.renderTemplates(version, runtime.GOOS, runtime.GOARCH)
+		if url == "" {
+			return "", "", fmt.Errorf("%s version %s has no archive for this platform", f.def.ID, version)
+		}
+		return f.useEndpoint(url), name, nil
+	}
+	// The URL lives in the feed (Gradle): find the record.
+	versions, err := f.FetchRemoteVersions()
+	if err != nil {
+		return "", "", err
+	}
+	for _, v := range versions {
+		if v.Version == version {
+			return v.DownloadURL, v.FileName, nil
+		}
+	}
+	return "", "", fmt.Errorf("%s version not found: %s", f.def.DisplayName, version)
+}
+
+// renderTemplates fills {{version}}/{{platform}}/{{ext}}. Plain replacement,
+// not text/template: the placeholders are a fixed vocabulary and a data file
+// must not be able to execute anything.
+func (f *genericFetcher) renderTemplates(version, goos, goarch string) (string, string) {
+	spec := f.spec()
+	platform, ext := "", ""
+	if asset, ok := spec.Platforms[goos+"/"+goarch]; ok {
+		platform, ext = asset.Platform, asset.Ext
+	} else if len(spec.Platforms) > 0 {
+		return "", ""
+	}
+	fill := func(t string) string {
+		t = strings.ReplaceAll(t, "{{version}}", version)
+		t = strings.ReplaceAll(t, "{{platform}}", platform)
+		t = strings.ReplaceAll(t, "{{ext}}", ext)
+		return t
+	}
+	return fill(spec.URLTemplate), fill(spec.FileNameTemplate)
+}
+
+// parseJSONIndex turns a JSON array of records into VersionInfos per the spec.
+func parseJSONIndex(spec BackendSpec, body []byte) ([]VersionInfo, error) {
+	var raw []map[string]any
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, err
+	}
+	var out []VersionInfo
+	for _, rec := range raw {
+		if !recordMatches(rec, spec.Require, spec.Exclude) {
+			continue
+		}
+		ver, _ := rec[spec.VersionField].(string)
+		ver = strings.TrimPrefix(ver, spec.VersionPrefix)
+		if ver == "" {
+			continue
+		}
+		major := majorOf(ver)
+		if spec.MinMajor > 0 && major < spec.MinMajor {
+			continue
+		}
+		info := VersionInfo{Version: ver, Major: major}
+		if spec.DateField != "" {
+			info.ReleaseDate, _ = rec[spec.DateField].(string)
+		}
+		if spec.LTSField != "" {
+			if s, ok := rec[spec.LTSField].(string); ok && s != "" {
+				info.IsLTS = true
+			}
+		}
+		if spec.DownloadURLField != "" {
+			info.DownloadURL, _ = rec[spec.DownloadURLField].(string)
+		}
+		out = append(out, info)
+	}
+	return out, nil
+}
+
+// recordMatches applies the equality filters. A missing field never equals a
+// required value, and never equals an excluded one either.
+func recordMatches(rec map[string]any, require, exclude map[string]any) bool {
+	for k, want := range require {
+		if !jsonEqual(rec[k], want) {
+			return false
+		}
+	}
+	for k, unwanted := range exclude {
+		if jsonEqual(rec[k], unwanted) {
+			return false
+		}
+	}
+	return true
+}
+
+// jsonEqual compares a decoded JSON value with a spec value. Numbers decode as
+// float64 on both sides, so equality is exact for the booleans and strings the
+// specs use.
+func jsonEqual(a, b any) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return fmt.Sprintf("%v", a) == fmt.Sprintf("%v", b)
+}
+
+// parseHTMLListing extracts version directories from an Apache-style page.
+func parseHTMLListing(spec BackendSpec, body []byte) ([]VersionInfo, error) {
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(string(body)))
+	if err != nil {
+		return nil, err
+	}
+	var out []VersionInfo
+	doc.Find(spec.Selector).Each(func(_ int, s *goquery.Selection) {
+		href := strings.TrimSuffix(s.Text(), spec.TrimSuffix)
+		for _, name := range spec.ExcludeNames {
+			if href == name {
+				return
+			}
+		}
+		for _, frag := range spec.ExcludeContains {
+			if strings.Contains(href, frag) {
+				return
+			}
+		}
+		major := majorOf(href)
+		if spec.MinMajor > 0 && major < spec.MinMajor {
+			return
+		}
+		out = append(out, VersionInfo{Version: href, Major: major})
+	})
+	return out, nil
+}
+
+func majorOf(ver string) int {
+	parts := strings.Split(ver, ".")
+	major, _ := strconv.Atoi(parts[0])
+	return major
+}
