@@ -3,6 +3,7 @@ package packaging
 import (
 	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -69,5 +70,43 @@ func TestViteConfigSplitsVendorChunks(t *testing.T) {
 	}
 	if strings.Contains(cfg, "chunkSizeWarningLimit") {
 		t.Error("chunkSizeWarningLimit hides the size warning instead of fixing the split")
+	}
+}
+
+// TestPrettierIsPinnedAtTheRepoRoot keeps the hook's formatter deterministic.
+// The hooks run `npx prettier` from the repository root; without a local pin
+// that resolves to whatever prettier is newest on the machine, and a newer
+// formatter disagreeing with committed files turns an unrelated commit red.
+// The pin is an exact version in package.json, mirrored by the lockfile, and
+// node_modules stays out of git.
+func TestPrettierIsPinnedAtTheRepoRoot(t *testing.T) {
+	exact := regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+
+	var pkg struct {
+		DevDependencies map[string]string `json:"devDependencies"`
+	}
+	if err := json.Unmarshal([]byte(readRoot(t, "package.json")), &pkg); err != nil {
+		t.Fatalf("parse package.json: %v", err)
+	}
+	pin := pkg.DevDependencies["prettier"]
+	if !exact.MatchString(pin) {
+		t.Errorf("package.json pins prettier as %q, want an exact version (no ^ or ~)", pin)
+	}
+
+	var lock struct {
+		Packages map[string]struct {
+			Version string `json:"version"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal([]byte(readRoot(t, "package-lock.json")), &lock); err != nil {
+		t.Fatalf("parse package-lock.json: %v", err)
+	}
+	if got := lock.Packages["node_modules/prettier"].Version; got != pin {
+		t.Errorf("the lockfile resolves prettier %q, want the pinned %q", got, pin)
+	}
+
+	ignore := readRoot(t, ".gitignore")
+	if !strings.Contains(ignore, "node_modules/") {
+		t.Error(".gitignore no longer covers node_modules/; the pin's install tree would leak into git")
 	}
 }

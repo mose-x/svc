@@ -18,6 +18,7 @@ Thank you for your interest in SVC. This file covers the development setup, the 
 - Wails CLI v2: `go install github.com/wailsapp/wails/v2/cmd/wails@latest`
 - Linux only: `libgtk-3-dev libwebkit2gtk-4.0-dev libayatana-appindicator3-dev librsvg2-dev`
 - `jq`, if you intend to run the packaging scripts
+- At the repo root, `npm install` once: it installs the pinned prettier the git hooks format-check with. `package.json` pins it to an exact version, so `npx prettier` at the root can never drift to a newer formatter that disagrees with the committed files. The app's own dependencies live in `frontend/`.
 
 ### Run and Build
 
