@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -327,5 +328,77 @@ func TestValidateBackendRejectsIncompleteSpecs(t *testing.T) {
 	}
 	if err := validateBackend("x", BackendSpec{}); err != nil {
 		t.Errorf("an absent backend is fine (Go fetcher), got %v", err)
+	}
+}
+
+// TestJSONIndexBackendMatchesTheNodeShape pins the Node migration: the "v"
+// prefix stripped, majors below 16 dropped, LTS read from a polymorphic field,
+// the date carried, and the archive named per platform from the data's map.
+func TestJSONIndexBackendMatchesTheNodeShape(t *testing.T) {
+	feed := `[
+	  {"version":"v22.11.0","date":"2024-10-29","lts":"Jod"},
+	  {"version":"v23.1.0","date":"2024-10-24","lts":false},
+	  {"version":"v15.14.0","date":"2021-04-06","lts":false},
+	  {"version":"v18.20.4","date":"2024-07-08","lts":"Hydrogen"}
+	]`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, feed)
+	}))
+	defer srv.Close()
+
+	def, _ := DefaultCatalog().Definition(NodeJS)
+	spec := def.Backend
+	spec.URL = srv.URL
+	f := backendFetcher(t, "nodejs", spec)
+	versions, err := f.FetchRemoteVersions()
+	if err != nil {
+		t.Fatalf("FetchRemoteVersions: %v", err)
+	}
+	var got []string
+	for _, v := range versions {
+		got = append(got, v.Version)
+	}
+	if want := []string{"23.1.0", "22.11.0", "18.20.4"}; !slices.Equal(got, want) {
+		t.Fatalf("versions = %v, want %v (v15 dropped, descending)", got, want)
+	}
+	byVer := map[string]VersionInfo{}
+	for _, v := range versions {
+		byVer[v.Version] = v
+	}
+	if !byVer["22.11.0"].IsLTS || byVer["23.1.0"].IsLTS {
+		t.Errorf("LTS flags wrong: %+v", byVer)
+	}
+	if byVer["22.11.0"].ReleaseDate != "2024-10-29" {
+		t.Errorf("date = %q", byVer["22.11.0"].ReleaseDate)
+	}
+	// The archive name must carry this host's platform token from the data.
+	asset := spec.Platforms[runtime.GOOS+"/"+runtime.GOARCH]
+	wantName := "node-v22.11.0-" + asset.Platform + "." + asset.Ext
+	if byVer["22.11.0"].FileName != wantName {
+		t.Errorf("fileName = %q, want %q", byVer["22.11.0"].FileName, wantName)
+	}
+}
+
+// TestNodeChecksumFromShasums pins the ChecksumFetcher the generic backend
+// gained for Node: fetch SHASUMS256.txt and match the archive's file name.
+func TestNodeChecksumFromShasums(t *testing.T) {
+	def, _ := DefaultCatalog().Definition(NodeJS)
+	asset := def.Backend.Platforms[runtime.GOOS+"/"+runtime.GOARCH]
+	archive := "node-v22.11.0-" + asset.Platform + "." + asset.Ext
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "aaaa1111  %s\nbbbb2222  node-v22.11.0-other.tar.gz\n", archive)
+	}))
+	defer srv.Close()
+
+	spec := def.Backend
+	spec.ChecksumURLTemplate = srv.URL + "/v{{version}}/SHASUMS256.txt"
+	f := backendFetcher(t, "nodejs", spec)
+	sum, err := f.FetchChecksum("22.11.0")
+	if err != nil || sum != "aaaa1111" {
+		t.Errorf("FetchChecksum = %q %v, want aaaa1111", sum, err)
+	}
+	// A version with no matching line yields no checksum, not an error.
+	if sum, err := f.FetchChecksum("99.0.0"); err != nil || sum != "" {
+		t.Errorf("unknown version checksum = %q %v, want empty", sum, err)
 	}
 }
