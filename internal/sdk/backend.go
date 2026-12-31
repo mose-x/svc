@@ -86,6 +86,57 @@ type BackendSpec struct {
 	// ("<hash>  <filename>" per line); the generic fetcher then implements
 	// ChecksumFetcher by matching the archive's file name.
 	ChecksumURLTemplate string `json:"checksumURLTemplate,omitempty"`
+	// ChecksumURL + ChecksumField read a checksum from a JSON feed instead of
+	// a SHASUMS manifest (Strawberry Perl publishes sha256 per release).
+	ChecksumURL   string `json:"checksumURL,omitempty"`
+	ChecksumField string `json:"checksumField,omitempty"`
+	// DownloadURLSuffix keeps only records whose download URL ends with it
+	// (Strawberry Perl's "portable" field sometimes holds an .msi).
+	DownloadURLSuffix string `json:"downloadURLSuffix,omitempty"`
+	// FileNameFromURL takes the archive name from the URL's last path segment
+	// instead of a template.
+	FileNameFromURL bool `json:"fileNameFromURL,omitempty"`
+	// Overrides replaces the whole spec on one GOOS, for SDKs whose Windows
+	// feed is a different shape entirely (Perl/PHP: a JSON index, not GitHub).
+	Overrides map[string]BackendSpec `json:"overrides,omitempty"`
+
+	// --- github-releases ---
+	// Repos maps GOOS (and "default") to "owner/repo".
+	Repos map[string]string `json:"repos,omitempty"`
+	// Pages / PerPage bound the release pagination.
+	Pages   int `json:"pages,omitempty"`
+	PerPage int `json:"perPage,omitempty"`
+	// ConcurrentPages fetches the pages in parallel and tolerates a failed
+	// page as long as some page produced versions (python-build-standalone).
+	ConcurrentPages bool `json:"concurrentPages,omitempty"`
+	// TagPrefixes are stripped from the tag in order; TagCutAt then keeps the
+	// part before the first occurrence (RubyInstaller's "3.2.2-1" -> "3.2.2").
+	TagPrefixes []string `json:"tagPrefixes,omitempty"`
+	TagCutAt    string   `json:"tagCutAt,omitempty"`
+	// MinParts drops tags with fewer dot-separated components.
+	MinParts int `json:"minParts,omitempty"`
+	// IncludeDrafts / IncludePrereleases opt back IN; drafts and prereleases
+	// are skipped by default, as every concrete GitHub fetcher did.
+	IncludeDrafts      bool `json:"includeDrafts,omitempty"`
+	IncludePrereleases bool `json:"includePrereleases,omitempty"`
+	// DateFromPublished reads published_at (RFC3339) as the release date.
+	DateFromPublished bool `json:"dateFromPublished,omitempty"`
+	// Targets maps "goos/goarch" to the token used in asset names.
+	Targets map[string]string `json:"targets,omitempty"`
+	// AssetSuffixes maps GOOS (and "default") to a PRIORITY list of asset-name
+	// suffix templates ({{target}}); the first suffix that matches an asset
+	// wins, which is how Ruby prefers the YJIT build over no_yjit.
+	AssetSuffixes map[string][]string `json:"assetSuffixes,omitempty"`
+	// AssetRegex extracts the version from an ASSET name (python-build-
+	// standalone tags are dates, not versions). {{suffix}} is replaced with
+	// target + AssetSuffix. With DedupByVersion the newest page wins.
+	AssetRegex     string `json:"assetRegex,omitempty"`
+	AssetSuffix    string `json:"assetSuffix,omitempty"`
+	DedupByVersion bool   `json:"dedupByVersion,omitempty"`
+	// FallbackURLTemplate / FallbackFileNameTemplate build the archive when a
+	// release carries no matching asset (RubyInstaller's constructed URL).
+	FallbackURLTemplate      string `json:"fallbackURLTemplate,omitempty"`
+	FallbackFileNameTemplate string `json:"fallbackFileNameTemplate,omitempty"`
 }
 
 // PlatformAsset is one platform's archive naming.
@@ -143,6 +194,9 @@ func (f *genericFetcher) GetLocalStatus() (*SdkStatus, error) {
 // SHASUMS256-style manifest next to the archives.
 func (f *genericFetcher) FetchChecksum(version string) (string, error) {
 	spec := f.spec()
+	if spec.ChecksumURL != "" && spec.ChecksumField != "" {
+		return f.checksumFromJSONFeed(spec, version)
+	}
 	if spec.ChecksumURLTemplate == "" {
 		return "", nil
 	}
@@ -175,6 +229,9 @@ func (f *genericFetcher) FetchChecksum(version string) (string, error) {
 // useEndpoint mirrors the spec's host when the user configured a custom
 // endpoint for this SDK, exactly as the concrete fetchers do.
 func (f *genericFetcher) useEndpoint(raw string) string {
+	if f.spec().Kind == "github-releases" {
+		return applyGithubEndpoint(f.sm, f.def.ID, raw)
+	}
 	if f.sm == nil || f.spec().MirrorHost == "" {
 		return raw
 	}
@@ -185,10 +242,24 @@ func (f *genericFetcher) useEndpoint(raw string) string {
 	return strings.ReplaceAll(raw, "https://"+f.spec().MirrorHost, custom)
 }
 
-func (f *genericFetcher) spec() BackendSpec { return f.def.Backend }
+func (f *genericFetcher) spec() BackendSpec { return f.specFor(runtime.GOOS) }
+
+// specFor resolves the per-GOOS override, so a SDK whose Windows feed is a
+// different shape is still one data entry.
+func (f *genericFetcher) specFor(goos string) BackendSpec {
+	if ov, ok := f.def.Backend.Overrides[goos]; ok {
+		return ov
+	}
+	return f.def.Backend
+}
 
 func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 	spec := f.spec()
+	if spec.Kind == "github-releases" {
+		// The GitHub backend paginates through the shared mirror/token chain
+		// instead of one GET on spec.URL (which it does not have).
+		return f.fetchGithubReleases(spec)
+	}
 	resp, err := f.httpClient.Get(f.useEndpoint(spec.URL))
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch %s version list: %w", f.def.ID, err)
@@ -293,7 +364,7 @@ func parseJSONIndex(spec BackendSpec, body []byte) ([]VersionInfo, error) {
 		if !recordMatches(rec, spec.Require, spec.Exclude) {
 			continue
 		}
-		ver, _ := rec[spec.VersionField].(string)
+		ver, _ := lookupField(rec, spec.VersionField).(string)
 		ver = strings.TrimPrefix(ver, spec.VersionPrefix)
 		if ver == "" {
 			continue
@@ -304,15 +375,22 @@ func parseJSONIndex(spec BackendSpec, body []byte) ([]VersionInfo, error) {
 		}
 		info := VersionInfo{Version: ver, Major: major}
 		if spec.DateField != "" {
-			info.ReleaseDate, _ = rec[spec.DateField].(string)
+			info.ReleaseDate, _ = lookupField(rec, spec.DateField).(string)
 		}
 		if spec.LTSField != "" {
-			if s, ok := rec[spec.LTSField].(string); ok && s != "" {
+			if s, ok := lookupField(rec, spec.LTSField).(string); ok && s != "" {
 				info.IsLTS = true
 			}
 		}
 		if spec.DownloadURLField != "" {
-			info.DownloadURL, _ = rec[spec.DownloadURLField].(string)
+			info.DownloadURL, _ = lookupField(rec, spec.DownloadURLField).(string)
+		}
+		if spec.DownloadURLSuffix != "" && !strings.HasSuffix(strings.ToLower(info.DownloadURL), strings.ToLower(spec.DownloadURLSuffix)) {
+			continue
+		}
+		if spec.FileNameFromURL {
+			segs := strings.Split(info.DownloadURL, "/")
+			info.FileName = segs[len(segs)-1]
 		}
 		out = append(out, info)
 	}
@@ -377,4 +455,48 @@ func majorOf(ver string) int {
 	parts := strings.Split(ver, ".")
 	major, _ := strconv.Atoi(parts[0])
 	return major
+}
+
+// lookupField resolves a dotted path ("edition.portable.url") through a
+// decoded JSON record, so a feed's nested fields are addressable from data.
+func lookupField(rec map[string]any, path string) any {
+	if path == "" {
+		return nil
+	}
+	var cur any = rec
+	for _, seg := range strings.Split(path, ".") {
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return nil
+		}
+		cur, ok = m[seg]
+		if !ok {
+			return nil
+		}
+	}
+	return cur
+}
+
+// checksumFromJSONFeed finds the record for version in a JSON array and reads
+// the dotted checksum field (Strawberry Perl's edition.portable.sha256).
+func (f *genericFetcher) checksumFromJSONFeed(spec BackendSpec, version string) (string, error) {
+	resp, err := f.httpClient.Get(f.useEndpoint(spec.ChecksumURL))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("checksum fetch failed: HTTP %d", resp.StatusCode)
+	}
+	var raw []map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return "", err
+	}
+	for _, rec := range raw {
+		if v, _ := lookupField(rec, spec.VersionField).(string); v == version {
+			sum, _ := lookupField(rec, spec.ChecksumField).(string)
+			return sum, nil
+		}
+	}
+	return "", nil
 }

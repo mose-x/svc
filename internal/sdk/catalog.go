@@ -245,6 +245,16 @@ func validateBackend(id SdkType, b BackendSpec) error {
 	}
 	switch b.Kind {
 	case "json-index", "html-listing":
+	case "github-releases":
+		if b.Repos["default"] == "" {
+			return fmt.Errorf("sdk: %q github backend has no default repo", id)
+		}
+		for _, ov := range b.Overrides {
+			if err := validateBackend(id, ov); err != nil {
+				return err
+			}
+		}
+		return nil
 	default:
 		return fmt.Errorf("sdk: %q has unknown backend kind %q", id, b.Kind)
 	}
