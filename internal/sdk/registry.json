@@ -165,7 +165,27 @@
           "suffix": "/bin",
           "windows": "%USERPROFILE%\\go\\bin"
         }
-      ]
+      ],
+      "backend": {
+        "kind": "json-index",
+        "url": "https://go.dev/dl/?mode=json&include=all",
+        "mirrorHost": "go.dev",
+        "versionField": "version",
+        "versionPrefix": "go",
+        "require": {
+          "stable": true
+        },
+        "assetArrayField": "files",
+        "assetMatch": {
+          "kind": "archive",
+          "os": "{{os}}",
+          "arch": "{{arch}}"
+        },
+        "assetNameField": "filename",
+        "assetChecksumField": "sha256",
+        "urlTemplate": "https://go.dev/dl/{{asset}}",
+        "fileNameTemplate": "{{asset}}"
+      }
     },
     "python": {
       "displayName": "Python",
