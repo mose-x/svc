@@ -477,7 +477,12 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 
 func (f *genericFetcher) GetDownloadURL(version string) (string, string, error) {
 	spec := f.spec()
-	feedBacked := spec.AssetArrayField != "" || spec.AssetField != "" || spec.RecordsField != "" || spec.DownloadURLField != "" || spec.Kind == "adoptium" || spec.Kind == "android-repository"
+	// Any mode whose URL can only be produced by reading the feed must go
+	// through FetchRemoteVersions: an asset name, a capture group, an object
+	// field. Templating {{version}}/{{platform}} alone cannot name the file.
+	feedBacked := spec.AssetArrayField != "" || spec.AssetField != "" || spec.RecordsField != "" ||
+		spec.DownloadURLField != "" || spec.Kind == "adoptium" || spec.Kind == "android-repository" ||
+		spec.Kind == "regex-listing"
 	if spec.URLTemplate != "" && !feedBacked {
 		url, name := f.renderTemplates(version, runtime.GOOS, runtime.GOARCH)
 		if url == "" {

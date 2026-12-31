@@ -36,7 +36,7 @@ func (f *genericFetcher) fetchGithubReleases(spec BackendSpec) ([]VersionInfo, e
 	if repo == "" {
 		return nil, fmt.Errorf("sdk %s: github backend has no repo for this platform", f.def.ID)
 	}
-	if len(spec.Targets) > 0 && spec.Targets[runtime.GOOS+"/"+runtime.GOARCH] == "" {
+	if specNeedsTarget(spec) && spec.Targets[runtime.GOOS+"/"+runtime.GOARCH] == "" {
 		return nil, fmt.Errorf("%s prebuilt binaries are not available for %s/%s", f.def.DisplayName, runtime.GOOS, runtime.GOARCH)
 	}
 	pages, perPage := spec.Pages, spec.PerPage
@@ -223,4 +223,20 @@ func (f *genericFetcher) pickGithubAsset(spec BackendSpec, ver string, assets []
 		return fbURL, fbName, true
 	}
 	return "", "", false
+}
+
+// specNeedsTarget reports whether this spec's asset selection depends on the
+// per-platform token table. A spec whose suffix list never mentions
+// {{target}} (RubyInstaller's fixed "-x64.7z", built for every Windows host)
+// needs none, so an empty lookup is not "platform unavailable" -- that check
+// exists for platforms the feed genuinely does not build for.
+func specNeedsTarget(spec BackendSpec) bool {
+	for _, list := range spec.AssetSuffixes {
+		for _, suffix := range list {
+			if strings.Contains(suffix, "{{target}}") {
+				return true
+			}
+		}
+	}
+	return strings.Contains(spec.AssetRegex, "{{suffix}}") || strings.Contains(spec.URLTemplate, "{{platform}}")
 }

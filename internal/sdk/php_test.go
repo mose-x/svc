@@ -71,3 +71,23 @@ func TestPHPWindowsDedupsVersions(t *testing.T) {
 		t.Fatalf("versions = %+v %v, want 2 deduped", versions, err)
 	}
 }
+
+// TestPHPWindowsGetDownloadURLResolvesTheCaptureGroup is the regression the VM
+// run found: `svc url php 8.6.1` on Windows returned the raw template with
+// {{g2}} in it, because GetDownloadURL took the plain-template path instead of
+// reading the feed — only the listing carries the vs tag.
+func TestPHPWindowsGetDownloadURLResolvesTheCaptureGroup(t *testing.T) {
+	body := `<a href="php-8.4.24-nts-Win32-vs17-x64.zip">a</a>
+<a href="php-8.3.33-nts-Win32-vs16-x64.zip">b</a>`
+	f := phpWindowsFetcher(t, body)
+	url, name, err := f.GetDownloadURL("8.4.24")
+	if err != nil {
+		t.Fatalf("GetDownloadURL: %v", err)
+	}
+	if strings.Contains(url, "{{") || strings.Contains(name, "{{") {
+		t.Errorf("the template placeholder leaked: url=%q name=%q", url, name)
+	}
+	if !strings.Contains(url, "vs17") || name != "php-8.4.24-nts-Win32-vs17-x64.zip" {
+		t.Errorf("url=%q name=%q, want the vs17 archive", url, name)
+	}
+}
