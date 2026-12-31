@@ -254,3 +254,17 @@ func doGithubRequestOnce(client *http.Client, url, token string, target any) (in
 	}
 	return resp.StatusCode, nil
 }
+
+// ----- Shared GitHub release type -----
+
+type ghRelease struct {
+	TagName     string `json:"tag_name"`
+	Draft       bool   `json:"draft"`
+	Prerelease  bool   `json:"prerelease"`
+	PublishedAt string `json:"published_at"`
+}
+
+type ghAsset struct {
+	Name               string `json:"name"`
+	BrowserDownloadURL string `json:"browser_download_url"`
+}
