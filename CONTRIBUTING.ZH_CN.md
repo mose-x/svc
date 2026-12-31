@@ -107,6 +107,18 @@ git push origin v1.2.3
 - **tag 打错了**：在服务端把 release 和 tag 一起删掉（`gh release delete v1.2.3 --cleanup-tag`），再对着目标 commit 重新打 tag。`git push --delete` 和 force-push 都会被 `pre-push` hook 拒绝，所以这一步要走 GitHub API。
 - **同一 ref 上的构建串行执行，且不会被中途取消**——把一次发布构建掐断比让它跑完更糟。
 
+### Windows 代码签名（SignPath）
+
+Windows 发布资产通过 [SignPath Foundation](https://signpath.org) 做 Authenticode 签名，前提是且仅是仓库里配了流水线所门控的两项设置：`SIGNPATH_ORGANIZATION_ID` 变量与 `SIGNPATH_API_TOKEN` secret。缺了它们，`build.yml` 照旧发布未签名的 Windows 资产，因此 fork 或演练永远不会因为缺 secret 而失败。
+
+一次性配置（维护者）：
+
+1. 到 [signpath.org/apply](https://signpath.org/apply) 申请；他们条款要核对的正是 README 的「代码签名政策」一节。
+2. 在 SignPath 组织里创建项目，把 [.signpath/artifact-configuration.xml](.signpath/artifact-configuration.xml) 贴成它的 artifact configuration，并创建 `release-signing` 策略（人工批准）与用于演练的 `test-signing` 策略。
+3. 创建 API token，存为 `SIGNPATH_API_TOKEN` secret，组织 id 存为 `SIGNPATH_ORGANIZATION_ID` 变量。若项目将来改名，`SIGNPATH_PROJECT_SLUG` / `SIGNPATH_SIGNING_POLICY` 可覆盖默认值（`svc` / `release-signing`）。
+
+每次发布：Windows job 把 `app/` 与 `installer/` 打进 `signpath-unsigned.zip`，为每个架构提交一次签名请求并最多等一小时；维护者在 SignPath 界面批准后，签好名的二进制替换 `build/bin` 里的未签名件，release job 发布（并计算校验和）签名后的资产。该 job 会用 `Get-AuthenticodeSignature` 校验每个签过的 exe，非 `Valid` 直接让构建失败，因此「静默未签名」的 release 发不出去。
+
 ## License
 
 贡献即表示你同意，你的贡献将按 [MIT License](LICENSE) 授权。

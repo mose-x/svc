@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for the Windows release assets.
+
+  Paste this into the SignPath project's artifact configuration when the
+  project is created (SignPath stores it server-side; this copy is the source
+  of truth we review in PRs). build.yml uploads ONE artifact per Windows arch:
+  actions/upload-artifact wraps our signpath-unsigned.zip in another zip, hence
+  the nested zip-file elements -- the same shape mise's configuration uses.
+  Inside our zip the two binaries live in separate directories so the two
+  pe-file selectors cannot overlap.
+
+  What gets signed, and why these two and not more:
+    - the bare app exe is the self-update payload (`svc self update` swaps it in
+      place), so it is the file a long-lived install keeps trusting;
+    - the NSIS installer is the file a first-time install downloads, and it is
+      the one Windows SmartScreen judges on the Mark-of-the-Web.
+  The console-subsystem shim is NOT listed: it is embedded in the app exe as
+  bytes and only ever written to disk by the already-signed app, so it never
+  carries a Mark-of-the-Web and never faces a trust prompt of its own.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <zip-file path="signpath-unsigned.zip">
+      <directory path="app">
+        <pe-file path="svc-*.exe">
+          <authenticode-sign/>
+        </pe-file>
+      </directory>
+      <directory path="installer">
+        <pe-file path="svc-*.exe">
+          <authenticode-sign/>
+        </pe-file>
+      </directory>
+    </zip-file>
+  </zip-file>
+</artifact-configuration>

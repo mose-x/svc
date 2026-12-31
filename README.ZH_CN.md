@@ -477,6 +477,19 @@ Homebrew 7 会拒绝加载未信任第三方 tap 的**任何**条目，上面的
 
 > Linux 每个 WebKit ABI 各出一份裸二进制：`-22` 链接 webkit2gtk-4.0（Ubuntu 22.04），`-24` 链接 webkit2gtk-4.1（Ubuntu 24.04 已移除 4.0）。更新器读取 `/proc/self/maps` 确认当前进程实际加载的是哪个库，再选对应变体——不能只看系统装了什么，因为 Fedora 两个都装。拆分前的 release 只有不带后缀的名字（4.0），4.0 安装仍可正常更新；4.1 安装回滚到拆分前的 release 会被拒绝，而不是塞一个跑不起来的二进制。
 
+## 代码签名政策（Code signing policy）
+
+免费代码签名由 [SignPath.io](https://about.signpath.io) 提供，证书来自 [SignPath Foundation](https://signpath.org)。
+
+**签了什么。** 每个 Windows 发布资产——自更新可执行文件与 NSIS 安装包，x64 与 arm64 两种架构——都带有 SignPath Foundation 证书的 Authenticode 签名。发布流水线为每个架构提交一次签名请求并等待；维护者在 SignPath 网页界面上人工批准每一次请求之后二进制才会被签名，因此没有任何发布资产是未经人工决定就签出去的。macOS 与 Linux 资产不做 CA 签名：macOS 二进制以 ad-hoc 签名出厂（见[安装](#安装)），且每个 release 都附 `sha256sums.txt`，应用内更新器在任何平台上替换二进制之前都会先校验它。
+
+**团队角色。**
+
+- 提交者与评审者（Committers and reviewers）：[mose-x](https://github.com/mose-x)——仓库所有者；所有改动都通过 pull request 合入，且 CI 检查必须通过。
+- 批准者（Approvers）：[mose-x](https://github.com/mose-x)——同一位所有者批准每一次 SignPath 签名请求。
+
+**隐私政策。** 除非用户或安装、运行本程序的人明确要求，本程序不会向任何其他联网系统传输任何信息。SVC 主动发起的网络流量仅限于你所请求的内容：SDK 版本列表与下载发往该 SDK 的下载端点（或你配置的镜像/代理），`svc self check` 与设置页的「检查更新」按钮查询 GitHub Releases API，`svc settings check-proxy` 只探测你传入的 URL。没有遥测、没有统计、没有后台上报：启动时和定时任务里都不会拉取任何东西，后台的版本列表刷新只作为你执行的那次 `svc versions` 的一部分运行。
+
 ## 贡献
 
 欢迎提 issue 和 PR。[CONTRIBUTING.ZH_CN.md](CONTRIBUTING.ZH_CN.md) 里有开发环境搭建、一个改动合入前要满足的条件（测试、双语文案与文档对齐、提交信息格式），以及发布流程。
