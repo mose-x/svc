@@ -191,6 +191,12 @@ func TestBuildLinuxScriptSupportsBothWebkitABIs(t *testing.T) {
   fpm -s dir -t rpm`) {
 		t.Error("the rpm is gated to the 4.0 variant again; Fedora 42+ needs the 4.1 one")
 	}
+	// The suffix is derived from WEBKIT, so it must be computed AFTER the case
+	// block assigns it: under `set -u` a forward reference aborts the whole
+	// packaging run (it did, on all four linux jobs of the first v4.0.2 tag).
+	if strings.Index(content, `RPM_ABI_SUFFIX=`) < strings.Index(content, `WEBKIT="${3:-4.0}"`) {
+		t.Error("RPM_ABI_SUFFIX is derived before WEBKIT is assigned; set -u aborts the script")
+	}
 }
 
 // TestBuildYmlShipsFourLinuxVariants pins the CI matrix: one job per
