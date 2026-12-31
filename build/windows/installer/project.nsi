@@ -62,8 +62,8 @@ ManifestDPIAware true
 !include "WinMessages.nsh"
 ${Using:StrFunc} UnStrRep
 
-!define MUI_ICON "..\icon-white.ico"
-!define MUI_UNICON "..\icon-white.ico"
+!define MUI_ICON "..\..\..\winres\icon-white.ico"
+!define MUI_UNICON "..\..\..\winres\icon-white.ico"
 # !define MUI_WELCOMEFINISHPAGE_BITMAP "resources\leftimage.bmp" #Include this to add a bitmap on the left side of the Welcome Page. Must be a size of 164x314
 !define MUI_FINISHPAGE_NOAUTOCLOSE # Wait on the INSTFILES page so the user can take a look into the details of the installation steps
 !define MUI_ABORTWARNING # This will warn the user if they exit from the installer.
@@ -164,7 +164,7 @@ Section
     # icon file makes the desktop/Start Menu shortcut deterministically
     # white-plate, matching the macOS Dock/Launchpad appearance, while the
     # in-app window logo still loads the transparent #3 resource from the exe.
-    File "..\icon-white.ico"
+    File /oname=icon-white.ico "..\..\..\winres\icon-white.ico"
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" " --gui" "$INSTDIR\icon-white.ico"
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" " --gui" "$INSTDIR\icon-white.ico"

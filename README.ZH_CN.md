@@ -404,7 +404,8 @@ Wails v2 不支持交叉编译 Linux（CGO 链接 webkit2gtk/gtk），Linux ARM6
 | Linux x64 — Ubuntu 24.04（WebKit 4.1） | `svc-{ver}-linux-x64-24.deb` |
 | Linux arm64 — Ubuntu 22.04（WebKit 4.0） | `svc-{ver}-linux-arm64-22.deb` |
 | Linux arm64 — Ubuntu 24.04（WebKit 4.1） | `svc-{ver}-linux-arm64-24.deb` |
-| Linux x64 / arm64 — Fedora / RHEL | `svc-{ver}-linux-x64.rpm`、`svc-{ver}-linux-arm64.rpm` |
+| Linux x64 / arm64 — Fedora ≤41 / RHEL（WebKit 4.0） | `svc-{ver}-linux-x64-40.rpm`、`svc-{ver}-linux-arm64-40.rpm` |
+| Linux x64 / arm64 — Fedora 42+（WebKit 4.1） | `svc-{ver}-linux-x64-41.rpm`、`svc-{ver}-linux-arm64-41.rpm` |
 
 用发布的校验文件验证完整性：
 
@@ -471,7 +472,7 @@ Homebrew 7 会拒绝加载未信任第三方 tap 的**任何**条目，上面的
 | --- | --- | --- |
 | Windows x64 / arm64 | `svc-<ver>-windows-x64.exe`、`svc-<ver>-windows-arm64.exe` | `*-installer.exe` —— 仅用于首次安装，且运行它需要 UAC |
 | macOS x64 / arm64 | `svc-<ver>-macos-x64.bin`、`svc-<ver>-macos-arm64.bin` | `.dmg` |
-| Linux x64 / arm64 | `svc-<ver>-linux-<arch>-22`（WebKit 4.0）、`svc-<ver>-linux-<arch>-24`（WebKit 4.1） | `.deb`、`.rpm`、另一 ABI 的裸二进制 |
+| Linux x64 / arm64 | `svc-<ver>-linux-<arch>-22`（WebKit 4.0）、`svc-<ver>-linux-<arch>-24`（WebKit 4.1） | `.deb`、`.rpm`（两种 ABI 都有）、另一 ABI 的裸二进制 |
 
 > macOS 自更新用 `.bin`（裸二进制），因为 `ApplyUpdate` 替换的是 `.app` bundle 内的二进制，不是 bundle 本身。`.dmg` 仅用于手动安装。
 

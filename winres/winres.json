@@ -1,10 +1,10 @@
 {
   "RT_GROUP_ICON": {
     "#1": {
-      "0000": "../build/windows/icon-white.ico"
+      "0000": "icon-white.ico"
     },
     "#3": {
-      "0000": "../build/windows/icon.ico"
+      "0000": "icon.ico"
     }
   },
   "RT_VERSION": {

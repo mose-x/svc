@@ -246,3 +246,30 @@ func TestProjectNSI_UninstallCleansTheShimsPathEntry(t *testing.T) {
 		}
 	}
 }
+
+// TestProjectNSITakesItsIconsFromThePinnedWinresDir pins the four-platform
+// icon round: the installer's icons must come from winres/, whose .ico files
+// are committed tiles generated from the same rounded white-background PNG the
+// macOS bundle and the Linux hicolor icons use. build/windows/*.ico are
+// wails-generated from the transparent chip and would put a different logo on
+// the taskbar, the installer and the shortcuts than the one macOS shows.
+func TestProjectNSITakesItsIconsFromThePinnedWinresDir(t *testing.T) {
+	nsiPath := filepath.Join(findRepoRoot(t), "build", "windows", "installer", "project.nsi")
+	data, err := os.ReadFile(nsiPath)
+	if err != nil {
+		t.Skipf("project.nsi not found: %v", err)
+	}
+	content := string(data)
+	for _, want := range []string{
+		`!define MUI_ICON "..\..\..\winres\icon-white.ico"`,
+		`!define MUI_UNICON "..\..\..\winres\icon-white.ico"`,
+		`File /oname=icon-white.ico "..\..\..\winres\icon-white.ico"`,
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("project.nsi must take its icons from winres/: missing %s", want)
+		}
+	}
+	if strings.Contains(content, `MUI_ICON "..\icon-white.ico"`) {
+		t.Error("project.nsi still points MUI_ICON at the wails-generated build/windows icon")
+	}
+}
