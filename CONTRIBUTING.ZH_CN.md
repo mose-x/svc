@@ -18,6 +18,7 @@
 - Wails CLI v2：`go install github.com/wailsapp/wails/v2/cmd/wails@latest`
 - 仅 Linux：`libgtk-3-dev libwebkit2gtk-4.0-dev libayatana-appindicator3-dev librsvg2-dev`
 - 如果要跑打包脚本，还需要 `jq`
+- 在仓库根目录跑一次 `npm install`：装的是 git hook 做格式检查所用的、被钉住版本的 prettier。`package.json` 里是精确版本号，因此根目录的 `npx prettier` 不会漂到一个与已提交文件意见不合的新格式化器。应用自身的依赖在 `frontend/`。
 
 ### 运行与构建
 
