@@ -44,6 +44,16 @@ if [ "$ARCH" = "amd64" ]; then
 else
   RPM_ARCH="aarch64"
 fi
+# WebKit ABI variant. Wails v2.12 selects the pkg-config module via the
+# webkit2_41 build tag; the asset suffix tells the updater (and the user)
+# which ABI a binary is linked against. 4.0 -> 22 (jammy), 4.1 -> 24 (noble).
+WEBKIT="${3:-4.0}"
+case "$WEBKIT" in
+  4.0) ABI_SUFFIX="22"; WAILS_TAGS="";           DEB_WEBKIT_DEP="libwebkit2gtk-4.0-37" ;;
+  4.1) ABI_SUFFIX="24"; WAILS_TAGS="-tags webkit2_41"; DEB_WEBKIT_DEP="libwebkit2gtk-4.1-0" ;;
+  *) echo "unsupported webkit: $WEBKIT (want 4.0|4.1)" >&2; exit 1 ;;
+esac
+
 # The rpm carries the same ABI suffix the deb does: Fedora 42+ ships only
 # webkit2gtk4.1, so a single 4.0 rpm installs but cannot start there (the
 # binary links libwebkit2gtk-4.0.so.37, which is absent) -- which is how the
@@ -54,15 +64,6 @@ if [ "$WEBKIT" = "4.1" ]; then
   RPM_WEBKIT_DEP="webkit2gtk4.1"
 fi
 
-# WebKit ABI variant. Wails v2.12 selects the pkg-config module via the
-# webkit2_41 build tag; the asset suffix tells the updater (and the user)
-# which ABI a binary is linked against. 4.0 -> 22 (jammy), 4.1 -> 24 (noble).
-WEBKIT="${3:-4.0}"
-case "$WEBKIT" in
-  4.0) ABI_SUFFIX="22"; WAILS_TAGS="";           DEB_WEBKIT_DEP="libwebkit2gtk-4.0-37" ;;
-  4.1) ABI_SUFFIX="24"; WAILS_TAGS="-tags webkit2_41"; DEB_WEBKIT_DEP="libwebkit2gtk-4.1-0" ;;
-  *) echo "unsupported webkit: $WEBKIT (want 4.0|4.1)" >&2; exit 1 ;;
-esac
 
 # --- System dependencies (idempotent; safe to re-run). Requires sudo.
 if ! pkg-config --exists "webkit2gtk-$WEBKIT" 2>/dev/null; then
