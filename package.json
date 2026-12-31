@@ -1,8 +1,8 @@
 {
-  "name": "svc",
+  "name": "svc-dev-tools",
   "private": true,
-  "description": "Root package.json for code-hooks toolchain (npm test stage). Frontend code lives under frontend/.",
-  "scripts": {
-    "test": "echo \"no root tests; see frontend/ for the web app\" && exit 0"
+  "description": "Dev-time tooling pins for the git hooks. The app itself lives in frontend/; this package exists so `npx prettier` at the repo root resolves a pinned version instead of whatever is newest today.",
+  "devDependencies": {
+    "prettier": "3.10.3"
   }
 }
