@@ -198,6 +198,29 @@
         "stripTopDir": {
           "default": false
         }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "astral-sh/python-build-standalone"
+        },
+        "pages": 5,
+        "perPage": 10,
+        "concurrentPages": true,
+        "includeDrafts": true,
+        "includePrereleases": true,
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "x86_64-unknown-linux-gnu",
+          "linux/arm64": "aarch64-unknown-linux-gnu",
+          "darwin/amd64": "x86_64-apple-darwin",
+          "darwin/arm64": "aarch64-apple-darwin",
+          "windows/amd64": "x86_64-pc-windows-msvc",
+          "windows/arm64": "aarch64-pc-windows-msvc"
+        },
+        "assetRegex": "^cpython-(\\d+\\.\\d+\\.\\d+)\\+\\d+-{{suffix}}$",
+        "assetSuffix": "-install_only.tar.gz",
+        "dedupByVersion": true
       }
     },
     "rust": {
@@ -375,7 +398,45 @@
           "suffix": "/vendor/bin",
           "windows": "%APPDATA%\\Composer\\vendor\\bin"
         }
-      ]
+      ],
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "rodrigodotdev/php"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "minParts": 2,
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "linux-x86_64",
+          "linux/arm64": "linux-aarch64",
+          "darwin/amd64": "macos-x86_64",
+          "darwin/arm64": "macos-aarch64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "-{{target}}.tar.gz"
+          ]
+        },
+        "overrides": {
+          "windows": {
+            "kind": "regex-listing",
+            "url": "https://windows.php.net/downloads/releases/",
+            "mirrorHost": "windows.php.net",
+            "regex": "php-(\\d+\\.\\d+\\.\\d+)-nts-Win32-(vs\\d+)-x64\\.zip",
+            "versionGroup": 1,
+            "urlTemplate": "https://windows.php.net/downloads/releases/php-{{version}}-nts-Win32-{{g2}}-x64.zip",
+            "fileNameTemplate": "php-{{version}}-nts-Win32-{{g2}}-x64.zip",
+            "warnings": {
+              "windows/arm64": "PHP does not publish native Windows arm64 builds; the x64 build will be installed and runs via Windows-on-Arm emulation"
+            }
+          }
+        }
+      }
     },
     "perl": {
       "displayName": "Perl",
