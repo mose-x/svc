@@ -13,13 +13,13 @@ One binary, two shells: bare `svc` launches the desktop application, `svc <comma
 svc version
 ```
 
-The command tree only exists from **v3.0.0**. An older build knows just `init`, `setup`, `version` and `help`; for anything else it **opens a window and blocks forever**. If `svc version` prints below 3.0.0, stop and tell the user to update rather than running a command that will hang the session.
+The command tree only exists from **v3.0.0**. An older build knows just `init`, `setup`, `version` and `help`; for anything else it **opens a window and blocks forever**. If `svc version` prints a released version below 3.0.0, stop and tell the user to update rather than running a command that will hang the session. The one exception is the repository's dev sentinel: a source build (bare `go build`, `wails build`, a CI test binary) reports `svc 0.0.0-dev`, because the committed `about.json` carries that sentinel and only the packaging scripts stamp a real version from the git tag. `0.0.0-dev` is current main with the full command tree — proceed with it; only a _released_ number below 3.0.0 means an old install.
 
 On macOS the check itself can come back empty. A quarantined unsigned binary is SIGKILLed by Gatekeeper before it prints a byte, so `svc version` exits **137** with nothing on either stream — and Homebrew stamps `com.apple.quarantine` on every cask it installs, with no flag left to opt out, so a brew-installed `svc` starts out in exactly that state.
 
 What fixes it depends on the architecture, because the two ship differently. On Intel (`uname -m` prints `x86_64`) the app is unsigned and the user has to approve it once from Finder: right-click `svc` in `/Applications`, choose Open, then Open again. Nothing an agent can run substitutes for that click — report it and stop, do not retry, and do not read the silence as a broken build. The approval is recorded in the bundle's quarantine xattr (the user-approved bit), and `svc self update` only swaps the binary inside the bundle, so the bit survives the in-app update chain — once per machine there, not once per release. A fresh `brew install`, a reinstall or any re-download stamps a new quarantine attribute without the bit, so the one-time approval (Intel) or quarantine clear (arm64) above applies again in that case.
 
-On Apple Silicon (`arm64`) the app is ad-hoc signed instead — the kernel refuses to exec an arm64 binary with no signature at all — and Finder offers no approval for a signed quarantined app, it just says "damaged". There the fix *is* a command: `xattr -dr com.apple.quarantine /Applications/svc.app`. Ask the user before running it, since it drops Gatekeeper's assessment of that one app. arm64 assets from **v3.0.0 through v3.0.3** were shipped unsigned and cannot exec at all (launchd reports POSIX error 163), and their self-update payload is equally unsigned, so reinstall from a newer release instead of updating in place. A Mac under strict MDM management rejects ad-hoc signatures outright: on such a machine nothing here works and only a Developer ID signed build will.
+On Apple Silicon (`arm64`) the app is ad-hoc signed instead — the kernel refuses to exec an arm64 binary with no signature at all — and Finder offers no approval for a signed quarantined app, it just says "damaged". There the fix _is_ a command: `xattr -dr com.apple.quarantine /Applications/svc.app`. Ask the user before running it, since it drops Gatekeeper's assessment of that one app. arm64 assets from **v3.0.0 through v3.0.3** were shipped unsigned and cannot exec at all (launchd reports POSIX error 163), and their self-update payload is equally unsigned, so reinstall from a newer release instead of updating in place. A Mac under strict MDM management rejects ad-hoc signatures outright: on such a machine nothing here works and only a Developer ID signed build will.
 
 ## Hard rules
 
@@ -36,16 +36,16 @@ On Apple Silicon (`arm64`) the app is ad-hoc signed instead — the kernel refus
 
 Stable by contract, so key on the number rather than on a localized sentence.
 
-| Code | Meaning |
-|---|---|
-| 0 | Success |
-| 1 | Unclassified failure |
-| 2 | Usage error — missing argument, unknown command or flag, an operation the SDK layout forbids (including the Node.js refusal above) |
-| 3 | Not found — unknown SDK, missing path, missing version directory, no backup to roll back to |
-| 4 | Integrity — checksum mismatch, incomplete SDK tree, version mismatch |
-| 5 | Cancelled — SIGINT, or a declined confirmation prompt |
-| 6 | Network — HTTP status, proxy policy, disallowed scheme |
-| 7 | Busy — another `svc` process holds the operation lock and `--no-wait` was given |
+| Code | Meaning                                                                                                                            |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Success                                                                                                                            |
+| 1    | Unclassified failure                                                                                                               |
+| 2    | Usage error — missing argument, unknown command or flag, an operation the SDK layout forbids (including the Node.js refusal above) |
+| 3    | Not found — unknown SDK, missing path, missing version directory, no backup to roll back to                                        |
+| 4    | Integrity — checksum mismatch, incomplete SDK tree, version mismatch                                                               |
+| 5    | Cancelled — SIGINT, or a declined confirmation prompt                                                                              |
+| 6    | Network — HTTP status, proxy policy, disallowed scheme                                                                             |
+| 7    | Busy — another `svc` process holds the operation lock and `--no-wait` was given                                                    |
 
 ## Everyday commands
 

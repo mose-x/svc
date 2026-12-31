@@ -106,6 +106,7 @@ git push origin v1.2.3
 - **Homebrew**：cask 位于 [mose-x/homebrew-tap](https://github.com/mose-x/homebrew-tap)，那边的定时任务每天按已发布的 release 资源重写版本号并重算全部 `sha256`——所以发版不需要手工改 tap。不要把 cask 副本提交进本仓库：它的哈希只有在产物发布之后才存在，副本只会过期，而且 `internal/cli/readme_test.go` 一旦发现它回来就会失败。
 - **tag 打错了**：在服务端把 release 和 tag 一起删掉（`gh release delete v1.2.3 --cleanup-tag`），再对着目标 commit 重新打 tag。`git push --delete` 和 force-push 都会被 `pre-push` hook 拒绝，所以这一步要走 GitHub API。
 - **同一 ref 上的构建串行执行，且不会被中途取消**——把一次发布构建掐断比让它跑完更糟。
+- **committed 的版本源是 dev 哨兵而不是发布号**：`about.json` 为 `0.0.0-dev`、`wails.json` 为 `0.0.0`、`winres/winres.json` 为 `0.0.0.0`。打包脚本把 tag 的版本戳进这三处并在退出时还原，因此裸 `go build` / `wails build` 会自报 dev 构建，而不是报一个烂掉的发布号（后者曾触发 agent skill 的「低于 3.0.0 就停」规则）。若有人把真版本 commit 回来，`internal/packaging/version_source_test.go` 会失败。
 
 ### Windows 代码签名（SignPath）
 
