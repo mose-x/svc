@@ -165,12 +165,12 @@ func TestPlatformTemplatesAcrossAllSixCombos(t *testing.T) {
 		URLTemplate:      "https://nodejs.org/dist/v{{version}}/node-v{{version}}-{{platform}}.{{ext}}",
 		FileNameTemplate: "node-v{{version}}-{{platform}}.{{ext}}",
 		Platforms: map[string]PlatformAsset{
-			"windows/amd64": {"win-x64", "zip"},
-			"windows/arm64": {"win-arm64", "zip"},
-			"linux/amd64":   {"linux-x64", "tar.xz"},
-			"linux/arm64":   {"linux-arm64", "tar.xz"},
-			"darwin/amd64":  {"darwin-x64", "tar.gz"},
-			"darwin/arm64":  {"darwin-arm64", "tar.gz"},
+			"windows/amd64": {Platform: "win-x64", Ext: "zip"},
+			"windows/arm64": {Platform: "win-arm64", Ext: "zip"},
+			"linux/amd64":   {Platform: "linux-x64", Ext: "tar.xz"},
+			"linux/arm64":   {Platform: "linux-arm64", Ext: "tar.xz"},
+			"darwin/amd64":  {Platform: "darwin-x64", Ext: "tar.gz"},
+			"darwin/arm64":  {Platform: "darwin-arm64", Ext: "tar.gz"},
 		},
 	}
 	f := backendFetcher(t, "nodejs", spec)

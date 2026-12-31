@@ -46,9 +46,7 @@ var concreteFetchers = map[SdkType]func(*config.Config, *config.SettingsManager)
 	JDK:     func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewJdkFetcher(c, s) },
 	Rust:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewRustFetcher(c, s) },
 	DotNet:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewDotNetFetcher(c, s) },
-	Flutter: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewFlutterFetcher(c, s) },
 	Android: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewAndroidFetcher(c, s) },
-	Dart:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewDartFetcher(c, s) },
 }
 
 // Register registers an SDK fetcher
