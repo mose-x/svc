@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "0.0.0-dev",
   "goVersion": "1.25",
   "license": "MIT License",
   "repoUrl": "https://github.com/mose-x/svc",
