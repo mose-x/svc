@@ -55,6 +55,10 @@ func (m *Manager) EnsureSetup() error {
 	// ~/.local/bin/svc symlink to the running binary (no root needed).
 	m.ensureCliLink()
 
+	// Linux: a user-level .desktop entry + hicolor icons, so the dock shows the
+	// SVC tile however the binary got here (package, bare download, self-update).
+	m.ensureLinuxDesktopEntry()
+
 	return m.ensurePathEntry()
 }
 
@@ -92,6 +96,23 @@ func (m *Manager) ensureCliLink() {
 		return
 	}
 	logger.Info("svc CLI link ready: %s -> %s", link, exe)
+}
+
+// ensureLinuxDesktopEntry writes the user-level desktop entry and icons for
+// the running binary. No-op off Linux.
+func (m *Manager) ensureLinuxDesktopEntry() {
+	if runtime.GOOS != "linux" {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		logger.Warn("Cannot resolve app binary for the desktop entry: %v", err)
+		return
+	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	ensureLinuxDesktopEntry(runtime.GOOS, m.cfg.HomeDir(), exe)
 }
 
 // ensureSvcShimLink installs ~/.svc/shims/svc.exe on Windows as a hardlink to

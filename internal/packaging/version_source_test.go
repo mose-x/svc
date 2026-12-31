@@ -140,3 +140,15 @@ func TestWindowsIconsAreThePinnedTiles(t *testing.T) {
 		t.Fatalf("winres.json carries %d icon groups, want the two the exe embeds", seen)
 	}
 }
+
+// TestLinuxDesktopIconMatchesThePackagedTile keeps the two embedded copies of
+// the tile honest: the window/desktop-entry icon in internal/shimmanager and
+// the artwork the macOS and Linux packaging scripts resize. If they drift, the
+// dock and the bundle disagree about the logo again.
+func TestLinuxDesktopIconMatchesThePackagedTile(t *testing.T) {
+	a := readRoot(t, filepath.Join("internal", "shimmanager", "desktop-icon.png"))
+	b := readRoot(t, filepath.Join("build", "desktop-icons", "icon-white-bg.png"))
+	if a != b {
+		t.Error("internal/shimmanager/desktop-icon.png differs from build/desktop-icons/icon-white-bg.png; the dock icon and the packaged icon would disagree")
+	}
+}

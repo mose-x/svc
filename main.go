@@ -36,15 +36,15 @@ var assets embed.FS
 var aboutJSON []byte
 
 // appIconPNG is the icon the Linux window hands to GTK (options.Linux.Icon).
-// It is the SAME rounded white-background tile the macOS bundle and the Linux
-// .desktop/hicolor icons use, not the transparent chip: on a dark dock or
-// taskbar a transparent chip reads as "no icon", which is exactly the drift
-// the four-platform icon round fixed. Linux has no bundle resource to load it
-// from, so the window/taskbar icon must be handed to Wails explicitly;
-// without it the running window shows a generic icon even though the installed
-// .desktop entry has the right one.
+// It is the SAME rounded white-background tile the macOS bundle, the Linux
+// .desktop/hicolor icons, the Windows exe/installer icons and the user-level
+// desktop entry all use -- one artwork, embedded once here and once in
+// internal/shimmanager (a guard test compares the two bytes). Linux has no
+// bundle resource to load it from, so the window/taskbar icon must be handed
+// to Wails explicitly; without it the running window shows a generic icon even
+// though the installed .desktop entry has the right one.
 //
-//go:embed build/desktop-icons/icon-white-bg.png
+//go:embed internal/shimmanager/desktop-icon.png
 var appIconPNG []byte
 
 func main() {
