@@ -165,12 +165,12 @@ func TestPlatformTemplatesAcrossAllSixCombos(t *testing.T) {
 		URLTemplate:      "https://nodejs.org/dist/v{{version}}/node-v{{version}}-{{platform}}.{{ext}}",
 		FileNameTemplate: "node-v{{version}}-{{platform}}.{{ext}}",
 		Platforms: map[string]PlatformAsset{
-			"windows/amd64": {"win-x64", "zip"},
-			"windows/arm64": {"win-arm64", "zip"},
-			"linux/amd64":   {"linux-x64", "tar.xz"},
-			"linux/arm64":   {"linux-arm64", "tar.xz"},
-			"darwin/amd64":  {"darwin-x64", "tar.gz"},
-			"darwin/arm64":  {"darwin-arm64", "tar.gz"},
+			"windows/amd64": {Platform: "win-x64", Ext: "zip"},
+			"windows/arm64": {Platform: "win-arm64", Ext: "zip"},
+			"linux/amd64":   {Platform: "linux-x64", Ext: "tar.xz"},
+			"linux/arm64":   {Platform: "linux-arm64", Ext: "tar.xz"},
+			"darwin/amd64":  {Platform: "darwin-x64", Ext: "tar.gz"},
+			"darwin/arm64":  {Platform: "darwin-arm64", Ext: "tar.gz"},
 		},
 	}
 	f := backendFetcher(t, "nodejs", spec)
@@ -400,5 +400,56 @@ func TestNodeChecksumFromShasums(t *testing.T) {
 	// A version with no matching line yields no checksum, not an error.
 	if sum, err := f.FetchChecksum("99.0.0"); err != nil || sum != "" {
 		t.Errorf("unknown version checksum = %q %v, want empty", sum, err)
+	}
+}
+
+// TestJSONIndexNestedAssetsMatchesTheGoShape pins the go.dev migration: only
+// stable releases, the archive whose os/arch match this host, the file name
+// and URL taken from the selected file, and the sha256 read off it.
+func TestJSONIndexNestedAssetsMatchesTheGoShape(t *testing.T) {
+	feed := `[
+	  {"version":"go1.23.4","stable":true,"files":[
+	    {"filename":"go1.23.4.src.tar.gz","os":"","arch":"","kind":"source","sha256":"src"},
+	    {"filename":"go1.23.4.linux-amd64.tar.gz","os":"linux","arch":"amd64","kind":"archive","sha256":"lin64"},
+	    {"filename":"go1.23.4.darwin-arm64.tar.gz","os":"darwin","arch":"arm64","kind":"archive","sha256":"macarm"}]},
+	  {"version":"go1.24rc1","stable":false,"files":[
+	    {"filename":"go1.24rc1.linux-amd64.tar.gz","os":"linux","arch":"amd64","kind":"archive","sha256":"rc"}]},
+	  {"version":"go1.22.10","stable":true,"files":[
+	    {"filename":"go1.22.10.windows-amd64.zip","os":"windows","arch":"amd64","kind":"archive","sha256":"win"}]}
+	]`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, feed)
+	}))
+	defer srv.Close()
+
+	def, _ := DefaultCatalog().Definition(Golang)
+	spec := def.Backend
+	spec.URL = srv.URL
+	f := backendFetcher(t, "go", spec)
+	versions, err := f.FetchRemoteVersions()
+	if err != nil {
+		t.Fatalf("FetchRemoteVersions: %v", err)
+	}
+	// On a host with no matching archive the version is skipped, exactly as
+	// the concrete fetcher did; on linux/darwin/windows amd64/arm64 it is kept.
+	for _, v := range versions {
+		if v.Version == "1.24rc1" {
+			t.Error("a non-stable release must be filtered")
+		}
+		if !strings.Contains(v.FileName, v.Version) {
+			t.Errorf("fileName %q does not carry the version", v.FileName)
+		}
+		if v.DownloadURL != "https://go.dev/dl/"+v.FileName {
+			t.Errorf("url = %q, want the go.dev/dl prefix + file name", v.DownloadURL)
+		}
+	}
+	// The checksum comes off the selected file for this host.
+	sum, err := f.FetchChecksum("1.23.4")
+	if err != nil {
+		t.Fatalf("FetchChecksum: %v", err)
+	}
+	wantByHost := map[string]string{"linux/amd64": "lin64", "darwin/arm64": "macarm"}
+	if want, ok := wantByHost[runtime.GOOS+"/"+runtime.GOARCH]; ok && sum != want {
+		t.Errorf("checksum = %q, want %q", sum, want)
 	}
 }

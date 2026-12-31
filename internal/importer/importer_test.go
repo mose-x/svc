@@ -69,7 +69,7 @@ func TestAlignAndCheckCriticalFiles_FlatLayoutPassesAfterAlignment(t *testing.T)
 	}
 
 	// The fixed order: align first, then check — must pass.
-	binDirs := (&sdk.GolangFetcher{}).GetBinDirs()
+	binDirs := sdk.DefaultCatalog().BinDirs(sdk.Golang, runtime.GOOS)
 	if err := alignAndCheckCriticalFiles(dir, binDirs, sdk.Golang); err != nil {
 		t.Fatalf("alignAndCheckCriticalFiles on flat complete layout = %v; want nil", err)
 	}
@@ -88,7 +88,7 @@ func TestAlignAndCheckCriticalFiles_WrappedLayoutNoOp(t *testing.T) {
 	dir := t.TempDir()
 	writeWrappedGoLayout(t, dir)
 
-	binDirs := (&sdk.GolangFetcher{}).GetBinDirs()
+	binDirs := sdk.DefaultCatalog().BinDirs(sdk.Golang, runtime.GOOS)
 	if err := alignAndCheckCriticalFiles(dir, binDirs, sdk.Golang); err != nil {
 		t.Fatalf("alignAndCheckCriticalFiles on wrapped layout = %v; want nil", err)
 	}
@@ -113,7 +113,7 @@ func TestAlignAndCheckCriticalFiles_IncompleteStillRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	binDirs := (&sdk.GolangFetcher{}).GetBinDirs()
+	binDirs := sdk.DefaultCatalog().BinDirs(sdk.Golang, runtime.GOOS)
 	err := alignAndCheckCriticalFiles(dir, binDirs, sdk.Golang)
 	if err == nil {
 		t.Fatal("alignAndCheckCriticalFiles should reject an incomplete SDK")
@@ -132,7 +132,7 @@ func TestCopyToTargetAtomically_AlignsBeforeVerification(t *testing.T) {
 
 	base := t.TempDir()
 	target := filepath.Join(base, "go", "1.21.5")
-	binDirs := (&sdk.GolangFetcher{}).GetBinDirs()
+	binDirs := sdk.DefaultCatalog().BinDirs(sdk.Golang, runtime.GOOS)
 
 	var verifiedDir string
 	verify := func(dir string) error {
@@ -181,7 +181,7 @@ func TestCopyToTargetAtomically_RejectsIncompleteAfterAlignment(t *testing.T) {
 
 	base := t.TempDir()
 	target := filepath.Join(base, "go", "1.21.5")
-	binDirs := (&sdk.GolangFetcher{}).GetBinDirs()
+	binDirs := sdk.DefaultCatalog().BinDirs(sdk.Golang, runtime.GOOS)
 
 	err := copyToTargetAtomically(src, target, binDirs, sdk.Golang, func(string) error { return nil })
 	if err == nil {
@@ -214,7 +214,7 @@ func TestCopyToTargetAtomically_PreservesOldOnVerifyFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	binDirs := (&sdk.GolangFetcher{}).GetBinDirs()
+	binDirs := sdk.DefaultCatalog().BinDirs(sdk.Golang, runtime.GOOS)
 	err := copyToTargetAtomically(src, target, binDirs, sdk.Golang, func(string) error {
 		return fmt.Errorf("simulated verify failure")
 	})

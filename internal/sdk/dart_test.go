@@ -1,91 +1,124 @@
 package sdk
 
 import (
-	"runtime"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"svc/internal/config"
 )
 
-func TestDartArch(t *testing.T) {
-	// Dart provides arm64 builds for all platforms, so the result depends
-	// only on goarch (not goos). Exercise all 6 combos to confirm.
-	tests := []struct {
-		goos, goarch, want string
-	}{
+func dartDef(t *testing.T) Definition {
+	t.Helper()
+	def, ok := DefaultCatalog().Definition(Dart)
+	if !ok {
+		t.Fatal("dart missing from the registry")
+	}
+	return def
+}
+
+// TestDartArchNowLivesInTheData pins the six platform tokens: Dart ships arm64
+// for every OS, so the token depends only on goarch.
+func TestDartArchNowLivesInTheData(t *testing.T) {
+	def := dartDef(t)
+	for _, tt := range []struct{ goos, goarch, want string }{
 		{"windows", "amd64", "x64"},
 		{"windows", "arm64", "arm64"},
 		{"linux", "amd64", "x64"},
 		{"linux", "arm64", "arm64"},
 		{"darwin", "amd64", "x64"},
 		{"darwin", "arm64", "arm64"},
-	}
-	for _, tt := range tests {
+	} {
 		t.Run(tt.goos+"-"+tt.goarch, func(t *testing.T) {
-			got := dartArch(tt.goos, tt.goarch)
-			if got != tt.want {
-				t.Errorf("dartArch(%q, %q): expected %q, got %q", tt.goos, tt.goarch, tt.want, got)
+			a, ok := def.Backend.Platforms[tt.goos+"/"+tt.goarch]
+			if !ok || a.Platform != tt.want {
+				t.Errorf("platform token = %q, want %q", a.Platform, tt.want)
 			}
 		})
 	}
 }
 
-func TestDartOSName(t *testing.T) {
-	tests := []struct {
-		goos, want string
-	}{
+func TestDartOSNameNowLivesInTheData(t *testing.T) {
+	def := dartDef(t)
+	for _, tt := range []struct{ goos, want string }{
 		{"windows", "windows"},
 		{"linux", "linux"},
 		{"darwin", "macos"},
-		{"freebsd", "windows"}, // unknown OS falls back to the windows token
-	}
-	for _, tt := range tests {
-		t.Run(tt.goos, func(t *testing.T) {
-			if got := dartOSName(tt.goos); got != tt.want {
-				t.Errorf("dartOSName(%q) = %q; want %q", tt.goos, got, tt.want)
-			}
-		})
+	} {
+		a, ok := def.Backend.Platforms[tt.goos+"/amd64"]
+		if !ok || a.OS != tt.want {
+			t.Errorf("os token for %s = %q, want %q", tt.goos, a.OS, tt.want)
+		}
 	}
 }
 
-// TestDartFileNameIncludesVersion pins the versioned download file name: the
-// FileName is used as the temp file in TmpDir during install, and the old
-// version-less name made different versions collide on the same file.
+// TestDartFileNameIncludesVersion pins the versioned archive name: the
+// FileName is the temp file in TmpDir during install, and a version-less name
+// made different versions collide.
 func TestDartFileNameIncludesVersion(t *testing.T) {
-	tests := []struct {
-		osName, arch, version, want string
-	}{
-		{"windows", "x64", "3.5.0", "dartsdk-windows-x64-3.5.0-release.zip"},
+	def := dartDef(t)
+	cfg := &config.Config{}
+	cfg.SetSvcDir(t.TempDir())
+	f := newGenericFetcher(cfg, nil, def)
+	for _, tt := range []struct{ goos, goarch, version, want string }{
+		{"windows", "amd64", "3.5.0", "dartsdk-windows-x64-3.5.0-release.zip"},
 		{"linux", "arm64", "3.4.1", "dartsdk-linux-arm64-3.4.1-release.zip"},
-		{"macos", "x64", "2.19.6", "dartsdk-macos-x64-2.19.6-release.zip"},
-	}
-	for _, tt := range tests {
+		{"darwin", "amd64", "2.19.6", "dartsdk-macos-x64-2.19.6-release.zip"},
+	} {
 		t.Run(tt.want, func(t *testing.T) {
-			if got := dartFileName(tt.osName, tt.arch, tt.version); got != tt.want {
-				t.Errorf("dartFileName(%q, %q, %q) = %q; want %q", tt.osName, tt.arch, tt.version, got, tt.want)
+			_, name := f.renderTemplates(tt.version, tt.goos, tt.goarch)
+			if name != tt.want {
+				t.Errorf("name = %q, want %q", name, tt.want)
 			}
 		})
 	}
 }
 
-// TestDartGetDownloadURLVersionedFileName checks the public GetDownloadURL
-// returns a FileName containing the requested version on the current host.
 func TestDartGetDownloadURLVersionedFileName(t *testing.T) {
-	f := &DartFetcher{}
+	def := dartDef(t)
+	cfg := &config.Config{}
+	cfg.SetSvcDir(t.TempDir())
+	f := newGenericFetcher(cfg, nil, def)
 	url, fileName, err := f.GetDownloadURL("3.5.0")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !strings.Contains(fileName, "3.5.0") {
-		t.Errorf("FileName should contain the version, got %q", fileName)
-	}
-	if !strings.HasSuffix(fileName, "-release.zip") {
-		t.Errorf("FileName should keep the -release.zip suffix for the extractor, got %q", fileName)
+	if !strings.Contains(fileName, "3.5.0") || !strings.HasSuffix(fileName, "-release.zip") {
+		t.Errorf("fileName = %q", fileName)
 	}
 	if !strings.Contains(url, "/3.5.0/sdk/") {
-		t.Errorf("URL should keep the version in the path, got %q", url)
+		t.Errorf("url = %q", url)
 	}
-	wantName := dartFileName(dartOSName(runtime.GOOS), dartArch(runtime.GOOS, runtime.GOARCH), "3.5.0")
-	if fileName != wantName {
-		t.Errorf("FileName = %q; want %q", fileName, wantName)
+}
+
+// TestDartGCSPagination pins the prefix listing: versions come from the fourth
+// path segment, "latest" and prereleases drop, and a pageToken fetches more.
+func TestDartGCSPagination(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("pageToken") == "" {
+			fmt.Fprint(w, `{"prefixes":["channels/stable/release/3.6.0/","channels/stable/release/latest/","channels/stable/release/3.7.0-1.2.beta/"],"nextPageToken":"t2"}`)
+			return
+		}
+		fmt.Fprint(w, `{"prefixes":["channels/stable/release/3.5.4/"]}`)
+	}))
+	defer srv.Close()
+	def := dartDef(t)
+	spec := def.Backend
+	spec.URL = srv.URL + "?prefix=x"
+	cfg := &config.Config{}
+	cfg.SetSvcDir(t.TempDir())
+	f := newGenericFetcher(cfg, nil, defWithBackend(def, spec))
+	versions, err := f.FetchRemoteVersions()
+	if err != nil {
+		t.Fatalf("FetchRemoteVersions: %v", err)
+	}
+	var got []string
+	for _, v := range versions {
+		got = append(got, v.Version)
+	}
+	if len(got) != 2 || got[0] != "3.6.0" || got[1] != "3.5.4" {
+		t.Errorf("versions = %v, want [3.6.0 3.5.4] (latest/beta dropped, both pages read)", got)
 	}
 }

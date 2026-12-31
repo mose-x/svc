@@ -249,6 +249,20 @@ func validateBackend(id SdkType, b BackendSpec) error {
 		if b.Regex == "" {
 			return fmt.Errorf("sdk: %q regex-listing backend has no regex", id)
 		}
+	case "gcs-prefix-list":
+		if b.URLTemplate == "" {
+			return fmt.Errorf("sdk: %q gcs-prefix-list backend has no urlTemplate", id)
+		}
+	case "adoptium":
+		if b.URL == "" || b.MajorURLTemplate == "" {
+			return fmt.Errorf("sdk: %q adoptium backend needs url and majorURLTemplate", id)
+		}
+		return nil
+	case "android-repository":
+		if b.URL == "" || b.PathPrefix == "" || b.URLPrefix == "" {
+			return fmt.Errorf("sdk: %q android-repository backend needs url, pathPrefix and urlPrefix", id)
+		}
+		return nil
 	case "github-releases":
 		if b.Repos["default"] == "" {
 			return fmt.Errorf("sdk: %q github backend has no default repo", id)

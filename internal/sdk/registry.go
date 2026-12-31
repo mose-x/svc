@@ -27,13 +27,15 @@ func newRegistryFromCatalog(cfg *config.Config, sm *config.SettingsManager, cata
 		fetchers: make(map[SdkType]VersionFetcher),
 	}
 	for _, id := range catalog.Order() {
-		def, ok := catalog.Definition(id)
-		if ok && def.Backend.Kind != "" {
-			r.Register(newGenericFetcher(cfg, sm, def))
-			continue
-		}
+		// A concrete constructor wins: some SDKs keep a Go shell for behaviour
+		// that is not fetching (Rust's layout healer) while their version list
+		// comes from the data backend the shell delegates to.
 		if ctor := concreteFetchers[id]; ctor != nil {
 			r.Register(ctor(cfg, sm))
+			continue
+		}
+		if def, ok := catalog.Definition(id); ok && def.Backend.Kind != "" {
+			r.Register(newGenericFetcher(cfg, sm, def))
 		}
 	}
 	return r
@@ -43,13 +45,7 @@ func newRegistryFromCatalog(cfg *config.Config, sm *config.SettingsManager, cata
 // one leaves this map when its backend kind lands in backend.go; the map is
 // the honest inventory of what is not data-driven yet.
 var concreteFetchers = map[SdkType]func(*config.Config, *config.SettingsManager) VersionFetcher{
-	JDK:     func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewJdkFetcher(c, s) },
-	Golang:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewGolangFetcher(c, s) },
-	Rust:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewRustFetcher(c, s) },
-	DotNet:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewDotNetFetcher(c, s) },
-	Flutter: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewFlutterFetcher(c, s) },
-	Android: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewAndroidFetcher(c, s) },
-	Dart:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewDartFetcher(c, s) },
+	Rust: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewRustFetcher(c, s) },
 }
 
 // Register registers an SDK fetcher

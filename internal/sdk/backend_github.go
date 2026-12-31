@@ -111,6 +111,15 @@ func (f *genericFetcher) fetchGithubReleases(spec BackendSpec) ([]VersionInfo, e
 				continue
 			}
 			ver := rel.TagName
+			excluded := false
+			for _, frag := range spec.TagExcludeContains {
+				if strings.Contains(ver, frag) {
+					excluded = true
+				}
+			}
+			if excluded {
+				continue
+			}
 			for _, prefix := range spec.TagPrefixes {
 				ver = strings.TrimPrefix(ver, prefix)
 			}
@@ -122,9 +131,20 @@ func (f *genericFetcher) fetchGithubReleases(spec BackendSpec) ([]VersionInfo, e
 			if ver == "" || strings.Count(ver, ".")+1 < spec.MinParts {
 				continue
 			}
-			url, name, ok := f.pickGithubAsset(spec, ver, rel.Assets, runtime.GOOS, runtime.GOARCH)
-			if !ok {
-				continue
+			var url, name string
+			if len(spec.AssetSuffixes) == 0 && spec.URLTemplate != "" {
+				// The archive naming is a pattern, not a release asset
+				// (Rust's static.rust-lang.org tarballs).
+				url, name = f.renderTemplates(ver, runtime.GOOS, runtime.GOARCH)
+				if url == "" {
+					continue
+				}
+			} else {
+				var ok bool
+				url, name, ok = f.pickGithubAsset(spec, ver, rel.Assets, runtime.GOOS, runtime.GOARCH)
+				if !ok {
+					continue
+				}
 			}
 			versions = append(versions, VersionInfo{
 				Version:     ver,

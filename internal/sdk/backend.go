@@ -44,8 +44,10 @@ type BackendSpec struct {
 	// URL is the version-list endpoint.
 	URL string `json:"url"`
 	// MirrorHost is the hostname a per-SDK custom endpoint replaces, in both
-	// the list URL and any download URL taken from the response.
-	MirrorHost string `json:"mirrorHost,omitempty"`
+	// the list URL and any download URL taken from the response. MirrorHosts
+	// lists several (the .NET feed and its CDN are two hosts of one service).
+	MirrorHost  string   `json:"mirrorHost,omitempty"`
+	MirrorHosts []string `json:"mirrorHosts,omitempty"`
 
 	// --- json-index ---
 	// VersionField names the record field holding the version.
@@ -63,6 +65,36 @@ type BackendSpec struct {
 	// DownloadURLField names a record field holding the download URL. When
 	// set it wins over URLTemplate (Gradle's feed carries the URL).
 	DownloadURLField string `json:"downloadUrlField,omitempty"`
+	// RecordsField extracts the record array from an object document
+	// (Flutter's releases_{platform}.json wraps it in "releases").
+	RecordsField string `json:"recordsField,omitempty"`
+	// BaseURLField names a document field holding the download base URL,
+	// addressable as {{base}} (Flutter's base_url).
+	BaseURLField string `json:"baseURLField,omitempty"`
+	// AssetField names the record field holding the archive path, addressable
+	// as {{asset}}; with FileNameFromURL the name is its last path segment.
+	AssetField string `json:"assetField,omitempty"`
+	// DateRFC3339 parses DateField as RFC3339 and keeps the date part.
+	DateRFC3339 bool `json:"dateRFC3339,omitempty"`
+	// MajorField names the field the major version is read from when it is not
+	// the version's own first component (.NET's channel-version).
+	MajorField string `json:"majorField,omitempty"`
+	// LTSEvenMajor marks LTS by an even major of MajorField (.NET's rule).
+	LTSEvenMajor bool `json:"ltsEvenMajor,omitempty"`
+	// VersionSkipContains drops versions containing any of these
+	// (.NET preview/rc SDKs).
+	VersionSkipContains []string `json:"versionSkipContains,omitempty"`
+	// DedupPreferMatch keeps one record per version, preferring the entry whose
+	// fields equal these values ({{target}} resolved), e.g. Flutter's
+	// dart_sdk_arch matching the host.
+	DedupPreferMatch map[string]string `json:"dedupPreferMatch,omitempty"`
+	// AssetArrayField names a nested array of per-platform archives on each
+	// record (go.dev's "files"); AssetMatch selects one by equality, with
+	// {{os}}/{{arch}} substituted, and AssetNameField names its file name.
+	AssetArrayField    string            `json:"assetArrayField,omitempty"`
+	AssetMatch         map[string]string `json:"assetMatch,omitempty"`
+	AssetNameField     string            `json:"assetNameField,omitempty"`
+	AssetChecksumField string            `json:"assetChecksumField,omitempty"`
 
 	// --- html-listing ---
 	// Selector is the goquery selector for version links.
@@ -106,6 +138,22 @@ type BackendSpec struct {
 	// arm64 installs the x64 build under emulation).
 	Warnings map[string]string `json:"warnings,omitempty"`
 
+	// MajorURLTemplate is the per-major asset URL of the adoptium backend
+	// ({{major}}/{{os}}/{{arch}}); PathPrefix and URLPrefix serve the Android
+	// repository backend.
+	MajorURLTemplate string `json:"majorURLTemplate,omitempty"`
+	PathPrefix       string `json:"pathPrefix,omitempty"`
+	URLPrefix        string `json:"urlPrefix,omitempty"`
+
+	// --- gcs-prefix-list ---
+	// PrefixesField / PageTokenField name the GCS JSON list response fields;
+	// VersionSegment indexes the version inside each "/"-trimmed prefix.
+	PrefixesField  string   `json:"prefixesField,omitempty"`
+	PageTokenField string   `json:"pageTokenField,omitempty"`
+	VersionSegment int      `json:"versionSegment,omitempty"`
+	PrefixSkip     []string `json:"prefixSkip,omitempty"`
+	MaxPages       int      `json:"maxPages,omitempty"`
+
 	// --- regex-listing ---
 	// Regex scans the raw body; VersionGroup names the capture holding the
 	// version (default 1) and further captures are {{g2}}, {{g3}} in templates.
@@ -127,6 +175,12 @@ type BackendSpec struct {
 	TagCutAt    string   `json:"tagCutAt,omitempty"`
 	// MinParts drops tags with fewer dot-separated components.
 	MinParts int `json:"minParts,omitempty"`
+	// TagExcludeContains drops tags containing any of these (Rust's
+	// beta/nightly/alpha tags are releases too).
+	TagExcludeContains []string `json:"tagExcludeContains,omitempty"`
+	// ChecksumSidecarSuffix appends to the download URL to fetch a sidecar
+	// checksum file (Rust's .sha256); the first whitespace field is the hash.
+	ChecksumSidecarSuffix string `json:"checksumSidecarSuffix,omitempty"`
 	// IncludeDrafts / IncludePrereleases opt back IN; drafts and prereleases
 	// are skipped by default, as every concrete GitHub fetcher did.
 	IncludeDrafts      bool `json:"includeDrafts,omitempty"`
@@ -155,6 +209,9 @@ type BackendSpec struct {
 type PlatformAsset struct {
 	Platform string `json:"platform"`
 	Ext      string `json:"ext"`
+	// OS overrides {{os}} when the feed's naming differs from GOOS
+	// (macos vs darwin, windows vs windows).
+	OS string `json:"os,omitempty"`
 }
 
 // genericFetcher is a VersionFetcher driven entirely by a BackendSpec.
@@ -217,6 +274,35 @@ func (f *genericFetcher) FetchChecksum(version string) (string, error) {
 	if spec.ChecksumURL != "" && spec.ChecksumField != "" {
 		return f.checksumFromJSONFeed(spec, version)
 	}
+	if spec.AssetArrayField != "" && spec.AssetChecksumField != "" {
+		return f.checksumFromNestedAsset(spec, version)
+	}
+	if spec.Kind == "adoptium" {
+		return f.adoptiumChecksum(spec, version)
+	}
+	if spec.ChecksumSidecarSuffix != "" {
+		url, _, err := f.GetDownloadURL(version)
+		if err != nil {
+			return "", err
+		}
+		resp, err := f.httpClient.Get(url + spec.ChecksumSidecarSuffix)
+		if err != nil {
+			return "", err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return "", fmt.Errorf("checksum fetch failed: HTTP %d", resp.StatusCode)
+		}
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return "", err
+		}
+		fields := strings.Fields(string(body))
+		if len(fields) > 0 {
+			return fields[0], nil
+		}
+		return "", nil
+	}
 	if spec.ChecksumURLTemplate == "" {
 		return "", nil
 	}
@@ -249,17 +335,25 @@ func (f *genericFetcher) FetchChecksum(version string) (string, error) {
 // useEndpoint mirrors the spec's host when the user configured a custom
 // endpoint for this SDK, exactly as the concrete fetchers do.
 func (f *genericFetcher) useEndpoint(raw string) string {
-	if f.spec().Kind == "github-releases" {
-		return applyGithubEndpoint(f.sm, f.def.ID, raw)
+	spec := f.spec()
+	if spec.Kind == "github-releases" {
+		raw = applyGithubEndpoint(f.sm, f.def.ID, raw)
 	}
-	if f.sm == nil || f.spec().MirrorHost == "" {
+	if f.sm == nil {
 		return raw
 	}
 	custom := f.sm.Get().Endpoints[string(f.def.ID)]
 	if custom == "" {
 		return raw
 	}
-	return strings.ReplaceAll(raw, "https://"+f.spec().MirrorHost, custom)
+	hosts := spec.MirrorHosts
+	if spec.MirrorHost != "" {
+		hosts = append([]string{spec.MirrorHost}, hosts...)
+	}
+	for _, h := range hosts {
+		raw = strings.ReplaceAll(raw, "https://"+h, custom)
+	}
+	return raw
 }
 
 func (f *genericFetcher) spec() BackendSpec { return f.specFor(runtime.GOOS) }
@@ -267,10 +361,40 @@ func (f *genericFetcher) spec() BackendSpec { return f.specFor(runtime.GOOS) }
 // specFor resolves the per-GOOS override, so a SDK whose Windows feed is a
 // different shape is still one data entry.
 func (f *genericFetcher) specFor(goos string) BackendSpec {
-	if ov, ok := f.def.Backend.Overrides[goos]; ok {
+	ov, ok := f.def.Backend.Overrides[goos]
+	if !ok {
+		return f.def.Backend
+	}
+	// An override layers over the base spec (only the fields it names change),
+	// so a per-GOOS feed URL does not repeat the whole definition.
+	baseRaw, err := json.Marshal(f.def.Backend)
+	if err != nil {
 		return ov
 	}
-	return f.def.Backend
+	ovRaw, err := json.Marshal(ov)
+	if err != nil {
+		return ov
+	}
+	var baseMap, ovMap map[string]any
+	if json.Unmarshal(baseRaw, &baseMap) != nil || json.Unmarshal(ovRaw, &ovMap) != nil {
+		return ov
+	}
+	delete(baseMap, "overrides")
+	for k, v := range ovMap {
+		if isZeroJSON(v) {
+			continue // an override only changes the fields it names
+		}
+		baseMap[k] = v
+	}
+	merged, err := json.Marshal(baseMap)
+	if err != nil {
+		return ov
+	}
+	var out BackendSpec
+	if json.Unmarshal(merged, &out) != nil {
+		return ov
+	}
+	return out
 }
 
 func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
@@ -297,11 +421,17 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 	var versions []VersionInfo
 	switch spec.Kind {
 	case "json-index":
-		versions, err = parseJSONIndex(spec, body)
+		versions, err = parseJSONIndex(spec, body, runtime.GOOS, runtime.GOARCH)
 	case "html-listing":
 		versions, err = parseHTMLListing(spec, body)
 	case "regex-listing":
 		versions, err = parseRegexListing(spec, body)
+	case "gcs-prefix-list":
+		return f.fetchGCSPrefixes(spec)
+	case "adoptium":
+		return f.fetchAdoptium(spec)
+	case "android-repository":
+		return f.fetchAndroidRepository(spec)
 	default:
 		return nil, fmt.Errorf("sdk %s: unknown backend kind %q", f.def.ID, spec.Kind)
 	}
@@ -310,9 +440,10 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 	}
 	kept := versions[:0]
 	for _, v := range versions {
-		if spec.Kind == "regex-listing" {
-			// The regex parser already filled the templates, including the
-			// capture-group placeholders; re-rendering here would clobber them.
+		if spec.Kind == "regex-listing" || spec.AssetArrayField != "" || spec.AssetField != "" || spec.RecordsField != "" {
+			// These parsers already filled the templates (capture groups /
+			// the selected nested archive); re-rendering here would clobber
+			// them with placeholders this loop cannot resolve.
 			v.DownloadURL = f.useEndpoint(v.DownloadURL)
 			kept = append(kept, v)
 			continue
@@ -335,6 +466,9 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 		kept = append(kept, v)
 	}
 	versions = kept
+	if len(versions) == 0 && spec.RecordsField != "" {
+		return nil, fmt.Errorf("no %s versions found in release metadata", f.def.ID)
+	}
 	sort.Slice(versions, func(i, j int) bool {
 		return CompareVersions(versions[i].Version, versions[j].Version) > 0
 	})
@@ -343,22 +477,33 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 
 func (f *genericFetcher) GetDownloadURL(version string) (string, string, error) {
 	spec := f.spec()
-	if spec.URLTemplate != "" {
+	feedBacked := spec.AssetArrayField != "" || spec.AssetField != "" || spec.RecordsField != "" || spec.DownloadURLField != "" || spec.Kind == "adoptium" || spec.Kind == "android-repository"
+	if spec.URLTemplate != "" && !feedBacked {
 		url, name := f.renderTemplates(version, runtime.GOOS, runtime.GOARCH)
 		if url == "" {
 			return "", "", fmt.Errorf("%s version %s has no archive for this platform", f.def.ID, version)
 		}
 		return f.useEndpoint(url), name, nil
 	}
-	// The URL lives in the feed (Gradle): find the record.
+	// The URL lives in the feed (Gradle, Go, Flutter): find the record.
 	versions, err := f.FetchRemoteVersions()
+	if err == nil {
+		for _, v := range versions {
+			if v.Version == version {
+				return v.DownloadURL, v.FileName, nil
+			}
+		}
+	}
+	if spec.FallbackURLTemplate != "" {
+		// Older releases are sometimes pruned from the metadata; the naming
+		// pattern still resolves them (Flutter).
+		url := strings.ReplaceAll(spec.FallbackURLTemplate, "{{version}}", version)
+		name := strings.ReplaceAll(spec.FallbackFileNameTemplate, "{{version}}", version)
+		url, name = f.renderFallback(url, name, version)
+		return f.useEndpoint(url), name, nil
+	}
 	if err != nil {
 		return "", "", err
-	}
-	for _, v := range versions {
-		if v.Version == version {
-			return v.DownloadURL, v.FileName, nil
-		}
 	}
 	return "", "", fmt.Errorf("%s version not found: %s", f.def.DisplayName, version)
 }
@@ -374,22 +519,59 @@ func (f *genericFetcher) renderTemplates(version, goos, goarch string) (string, 
 	} else if len(spec.Platforms) > 0 {
 		return "", ""
 	}
-	fill := func(t string) string {
+	osName, archName := goos, goarch
+	if a, ok := spec.Platforms[goos+"/"+goarch]; ok {
+		if a.OS != "" {
+			osName = a.OS
+		}
+		if a.Platform != "" {
+			archName = a.Platform
+		}
+	}
+	fill := func(t, asset string) string {
 		t = strings.ReplaceAll(t, "{{version}}", version)
 		t = strings.ReplaceAll(t, "{{platform}}", platform)
 		t = strings.ReplaceAll(t, "{{ext}}", ext)
+		t = strings.ReplaceAll(t, "{{os}}", osName)
+		t = strings.ReplaceAll(t, "{{arch}}", archName)
+		t = strings.ReplaceAll(t, "{{asset}}", asset)
 		return t
 	}
-	return fill(spec.URLTemplate), fill(spec.FileNameTemplate)
+	return fill(spec.URLTemplate, ""), fill(spec.FileNameTemplate, "")
 }
 
 // parseJSONIndex turns a JSON array of records into VersionInfos per the spec.
-func parseJSONIndex(spec BackendSpec, body []byte) ([]VersionInfo, error) {
+func parseJSONIndex(spec BackendSpec, body []byte, goos, goarch string) ([]VersionInfo, error) {
 	var raw []map[string]any
-	if err := json.Unmarshal(body, &raw); err != nil {
+	if spec.RecordsField != "" {
+		var doc map[string]any
+		if err := json.Unmarshal(body, &doc); err != nil {
+			return nil, err
+		}
+		arr, _ := lookupField(doc, spec.RecordsField).([]any)
+		for _, item := range arr {
+			if m, ok := item.(map[string]any); ok {
+				raw = append(raw, m)
+			}
+		}
+	} else if err := json.Unmarshal(body, &raw); err != nil {
 		return nil, err
 	}
+	base := ""
+	if spec.BaseURLField != "" {
+		var doc map[string]any
+		if err := json.Unmarshal(body, &doc); err == nil {
+			base, _ = lookupField(doc, spec.BaseURLField).(string)
+		}
+	}
+	target := spec.Targets[goos+"/"+goarch]
+	if target == "" {
+		target = spec.Targets["default"]
+	}
 	var out []VersionInfo
+	best := map[string]VersionInfo{}
+	prefer := map[string]bool{}
+	var order []string
 	for _, rec := range raw {
 		if !recordMatches(rec, spec.Require, spec.Exclude) {
 			continue
@@ -400,12 +582,35 @@ func parseJSONIndex(spec BackendSpec, body []byte) ([]VersionInfo, error) {
 			continue
 		}
 		major := majorOf(ver)
+		if spec.MajorField != "" {
+			if mv, _ := lookupField(rec, spec.MajorField).(string); mv != "" {
+				major = majorOf(mv)
+			}
+		}
 		if spec.MinMajor > 0 && major < spec.MinMajor {
 			continue
 		}
+		skip := false
+		for _, frag := range spec.VersionSkipContains {
+			if strings.Contains(strings.ToLower(ver), strings.ToLower(frag)) {
+				skip = true
+			}
+		}
+		if skip {
+			continue
+		}
 		info := VersionInfo{Version: ver, Major: major}
+		if spec.LTSEvenMajor {
+			info.IsLTS = major > 0 && major%2 == 0
+		}
 		if spec.DateField != "" {
-			info.ReleaseDate, _ = lookupField(rec, spec.DateField).(string)
+			d, _ := lookupField(rec, spec.DateField).(string)
+			if spec.DateRFC3339 {
+				if t, err := time.Parse(time.RFC3339, d); err == nil {
+					d = t.Format("2006-01-02")
+				}
+			}
+			info.ReleaseDate = d
 		}
 		if spec.LTSField != "" {
 			if s, ok := lookupField(rec, spec.LTSField).(string); ok && s != "" {
@@ -415,6 +620,27 @@ func parseJSONIndex(spec BackendSpec, body []byte) ([]VersionInfo, error) {
 		if spec.DownloadURLField != "" {
 			info.DownloadURL, _ = lookupField(rec, spec.DownloadURLField).(string)
 		}
+		if spec.AssetArrayField != "" {
+			asset, ok := pickNestedAsset(rec, spec, goos, goarch)
+			if !ok {
+				continue
+			}
+			name, _ := asset[spec.AssetNameField].(string)
+			info.DownloadURL = renderWithAsset(spec.URLTemplate, ver, name, goos, goarch)
+			info.FileName = renderWithAsset(spec.FileNameTemplate, ver, name, goos, goarch)
+		}
+		if spec.AssetField != "" {
+			asset, _ := lookupField(rec, spec.AssetField).(string)
+			info.DownloadURL = strings.ReplaceAll(spec.URLTemplate, "{{base}}", strings.TrimRight(base, "/"))
+			info.DownloadURL = strings.ReplaceAll(info.DownloadURL, "{{asset}}", asset)
+			info.DownloadURL = renderWithAsset(info.DownloadURL, ver, asset, goos, goarch)
+		}
+		if info.DownloadURL == "" && spec.URLTemplate != "" {
+			// Records mode with a URL pattern instead of an asset field
+			// (.NET's latest-sdk -> blob path).
+			url, name := templateFor(spec, ver, goos, goarch)
+			info.DownloadURL, info.FileName = url, name
+		}
 		if spec.DownloadURLSuffix != "" && !strings.HasSuffix(strings.ToLower(info.DownloadURL), strings.ToLower(spec.DownloadURLSuffix)) {
 			continue
 		}
@@ -422,7 +648,28 @@ func parseJSONIndex(spec BackendSpec, body []byte) ([]VersionInfo, error) {
 			segs := strings.Split(info.DownloadURL, "/")
 			info.FileName = segs[len(segs)-1]
 		}
+		if len(spec.DedupPreferMatch) > 0 {
+			match := true
+			for k, want := range spec.DedupPreferMatch {
+				want = strings.ReplaceAll(want, "{{target}}", target)
+				if got, _ := lookupField(rec, k).(string); got != want {
+					match = false
+				}
+			}
+			if _, seen := best[ver]; !seen {
+				best[ver] = info
+				prefer[ver] = match
+				order = append(order, ver)
+			} else if match && !prefer[ver] {
+				best[ver] = info
+				prefer[ver] = true
+			}
+			continue
+		}
 		out = append(out, info)
+	}
+	for _, ver := range order {
+		out = append(out, best[ver])
 	}
 	return out, nil
 }
@@ -519,16 +766,43 @@ func (f *genericFetcher) checksumFromJSONFeed(spec BackendSpec, version string) 
 		return "", fmt.Errorf("checksum fetch failed: HTTP %d", resp.StatusCode)
 	}
 	var raw []map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+	if spec.RecordsField != "" {
+		var doc map[string]any
+		if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
+			return "", err
+		}
+		arr, _ := lookupField(doc, spec.RecordsField).([]any)
+		for _, item := range arr {
+			if m, ok := item.(map[string]any); ok {
+				raw = append(raw, m)
+			}
+		}
+	} else if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
 		return "", err
 	}
+	target := spec.Targets[runtime.GOOS+"/"+runtime.GOARCH]
+	if target == "" {
+		target = spec.Targets["default"]
+	}
+	fallback := ""
 	for _, rec := range raw {
-		if v, _ := lookupField(rec, spec.VersionField).(string); v == version {
-			sum, _ := lookupField(rec, spec.ChecksumField).(string)
+		if v, _ := lookupField(rec, spec.VersionField).(string); v != version {
+			continue
+		}
+		sum, _ := lookupField(rec, spec.ChecksumField).(string)
+		match := true
+		for k, want := range spec.DedupPreferMatch {
+			want = strings.ReplaceAll(want, "{{target}}", target)
+			if got, _ := lookupField(rec, k).(string); got != want {
+				match = false
+			}
+		}
+		if match || len(spec.DedupPreferMatch) == 0 {
 			return sum, nil
 		}
+		fallback = sum
 	}
-	return "", nil
+	return fallback, nil
 }
 
 var warnedBackendPlatforms sync.Map
@@ -584,4 +858,133 @@ func parseRegexListing(spec BackendSpec, body []byte) ([]VersionInfo, error) {
 		})
 	}
 	return out, nil
+}
+
+// pickNestedAsset selects the per-platform archive from a record's nested
+// array (go.dev's files), matching AssetMatch with {{os}}/{{arch}} filled.
+func pickNestedAsset(rec map[string]any, spec BackendSpec, goos, goarch string) (map[string]any, bool) {
+	arr, _ := lookupField(rec, spec.AssetArrayField).([]any)
+	for _, item := range arr {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		match := true
+		for k, want := range spec.AssetMatch {
+			want = strings.ReplaceAll(want, "{{os}}", goos)
+			want = strings.ReplaceAll(want, "{{arch}}", goarch)
+			if got, _ := m[k].(string); got != want {
+				match = false
+				break
+			}
+		}
+		if match {
+			return m, true
+		}
+	}
+	return nil, false
+}
+
+// renderWithAsset fills a template including the selected archive name.
+func renderWithAsset(tmpl, version, asset, goos, goarch string) string {
+	tmpl = strings.ReplaceAll(tmpl, "{{version}}", version)
+	tmpl = strings.ReplaceAll(tmpl, "{{asset}}", asset)
+	tmpl = strings.ReplaceAll(tmpl, "{{os}}", goos)
+	tmpl = strings.ReplaceAll(tmpl, "{{arch}}", goarch)
+	return tmpl
+}
+
+// checksumFromNestedAsset reads the sha256 off the selected per-platform
+// archive in the feed (go.dev publishes one per file).
+func (f *genericFetcher) checksumFromNestedAsset(spec BackendSpec, version string) (string, error) {
+	resp, err := f.httpClient.Get(f.useEndpoint(spec.URL))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("checksum fetch failed: HTTP %d", resp.StatusCode)
+	}
+	var raw []map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+		return "", err
+	}
+	for _, rec := range raw {
+		ver, _ := lookupField(rec, spec.VersionField).(string)
+		ver = strings.TrimPrefix(ver, spec.VersionPrefix)
+		if ver != version {
+			continue
+		}
+		asset, ok := pickNestedAsset(rec, spec, runtime.GOOS, runtime.GOARCH)
+		if !ok {
+			return "", nil
+		}
+		sum, _ := asset[spec.AssetChecksumField].(string)
+		return sum, nil
+	}
+	return "", nil
+}
+
+// renderFallback fills the platform tokens in a fallback URL/name pair.
+func (f *genericFetcher) renderFallback(url, name, version string) (string, string) {
+	platform, ext, osName := "", "", runtime.GOOS
+	if a, ok := f.spec().Platforms[runtime.GOOS+"/"+runtime.GOARCH]; ok {
+		platform, ext = a.Platform, a.Ext
+		if a.OS != "" {
+			osName = a.OS
+		}
+	}
+	fill := func(t string) string {
+		t = strings.ReplaceAll(t, "{{version}}", version)
+		t = strings.ReplaceAll(t, "{{platform}}", platform)
+		t = strings.ReplaceAll(t, "{{ext}}", ext)
+		t = strings.ReplaceAll(t, "{{os}}", osName)
+		return t
+	}
+	return fill(url), fill(name)
+}
+
+// isZeroJSON reports whether a decoded override value is the zero value, so
+// merging leaves the base field alone (BackendSpec marshals empty strings and
+// false bools without omitempty).
+func isZeroJSON(v any) bool {
+	switch t := v.(type) {
+	case nil:
+		return true
+	case string:
+		return t == ""
+	case bool:
+		return !t
+	case float64:
+		return t == 0
+	case map[string]any:
+		return len(t) == 0
+	case []any:
+		return len(t) == 0
+	}
+	return false
+}
+
+// templateFor renders URLTemplate/FileNameTemplate with every token the data
+// can use (version, platform, ext, os, arch), without a parser's asset name.
+func templateFor(spec BackendSpec, version, goos, goarch string) (string, string) {
+	platform, ext, osName, archName := "", "", goos, goarch
+	if a, ok := spec.Platforms[goos+"/"+goarch]; ok {
+		platform, ext = a.Platform, a.Ext
+		if a.OS != "" {
+			osName = a.OS
+		}
+		if a.Platform != "" {
+			archName = a.Platform
+		}
+	}
+	fill := func(t string) string {
+		t = strings.ReplaceAll(t, "{{version}}", version)
+		t = strings.ReplaceAll(t, "{{platform}}", platform)
+		t = strings.ReplaceAll(t, "{{ext}}", ext)
+		t = strings.ReplaceAll(t, "{{os}}", osName)
+		t = strings.ReplaceAll(t, "{{arch}}", archName)
+		return t
+	}
+	return fill(spec.URLTemplate), fill(spec.FileNameTemplate)
 }
