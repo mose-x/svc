@@ -98,6 +98,67 @@ jobs:
         shell: bash
         run: bash scripts/build-windows.sh "$VERSION" "${{ matrix.arch }}"
 
+      - name: Stage unsigned binaries for SignPath
+        # Gated on the organisation variable: without it (a fork, a dry run, or
+        # the project before SignPath approval) the job publishes unsigned
+        # assets exactly as it always has, instead of failing on a secret that
+        # does not exist.
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        shell: pwsh
+        run: |
+          $assetArch = if ("${{ matrix.arch }}" -eq "amd64") { "x64" } else { "arm64" }
+          New-Item -ItemType Directory -Force -Path build/signpath/app, build/signpath/installer | Out-Null
+          Copy-Item "build/bin/svc-$env:VERSION-windows-$assetArch.exe" build/signpath/app/
+          Copy-Item "build/bin/svc-$env:VERSION-windows-$assetArch-installer.exe" build/signpath/installer/
+          Compress-Archive -Path build/signpath/app, build/signpath/installer -DestinationPath build/signpath/signpath-unsigned.zip
+          Get-ChildItem -Recurse build/signpath | Select-Object FullName, Length
+
+      - name: Upload unsigned zip for SignPath
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        id: signpath-upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: signpath-unsigned-windows-${{ matrix.arch }}
+          path: build/signpath/signpath-unsigned.zip
+          if-no-files-found: error
+
+      - name: Sign with SignPath
+        # release-signing needs a manual approval in the SignPath UI, so this
+        # waits (up to an hour) for a human; the artifact configuration it
+        # signs against is .signpath/artifact-configuration.xml.
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'svc' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY || 'release-signing' }}
+          github-artifact-id: ${{ steps.signpath-upload.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: build/signpath/signed
+
+      - name: Replace assets with the signed binaries
+        if: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        shell: pwsh
+        run: |
+          $assetArch = if ("${{ matrix.arch }}" -eq "amd64") { "x64" } else { "arm64" }
+          $signedZip = Get-ChildItem build/signpath/signed -Filter *.zip | Select-Object -First 1
+          if (-not $signedZip) { throw "SignPath returned no artifact under build/signpath/signed" }
+          Expand-Archive -Path $signedZip.FullName -DestinationPath build/signpath/signed-inner -Force
+          $app = "build/signpath/signed-inner/app/svc-$env:VERSION-windows-$assetArch.exe"
+          $inst = "build/signpath/signed-inner/installer/svc-$env:VERSION-windows-$assetArch-installer.exe"
+          foreach ($f in @($app, $inst)) {
+            if (-not (Test-Path $f)) { throw "signed artifact is missing $f" }
+          }
+          Copy-Item $app "build/bin/svc-$env:VERSION-windows-$assetArch.exe" -Force
+          Copy-Item $inst "build/bin/svc-$env:VERSION-windows-$assetArch-installer.exe" -Force
+          foreach ($f in @("build/bin/svc-$env:VERSION-windows-$assetArch.exe", "build/bin/svc-$env:VERSION-windows-$assetArch-installer.exe")) {
+            $sig = Get-AuthenticodeSignature $f
+            Write-Host "$f -> $($sig.Status) $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid') { throw "$f is not Authenticode-valid: $($sig.Status)" }
+          }
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -294,3 +355,7 @@ jobs:
           draft: false
           prerelease: ${{ env.IS_PRERELEASE }}
           generate_release_notes: true
+          # SignPath's terms ask for the code signing policy on the release
+          # page too; GitHub appends the generated notes after this body.
+          body: |
+            Windows binaries in this release are Authenticode-signed via SignPath Foundation (see the README's Code signing policy section); verify with `Get-AuthenticodeSignature`. Every asset's SHA-256 is in `sha256sums.txt`, which the in-app updater checks before swapping a binary.
