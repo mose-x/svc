@@ -43,7 +43,6 @@ func newRegistryFromCatalog(cfg *config.Config, sm *config.SettingsManager, cata
 // one leaves this map when its backend kind lands in backend.go; the map is
 // the honest inventory of what is not data-driven yet.
 var concreteFetchers = map[SdkType]func(*config.Config, *config.SettingsManager) VersionFetcher{
-	NodeJS:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewNodejsFetcher(c, s) },
 	JDK:     func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewJdkFetcher(c, s) },
 	Golang:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewGolangFetcher(c, s) },
 	Python:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewPythonFetcher(c, s) },

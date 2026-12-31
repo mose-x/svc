@@ -34,7 +34,17 @@ func TestCompareVersions(t *testing.T) {
 	}
 }
 
-func TestNodejsPlatformArch(t *testing.T) {
+// TestNodejsPlatformArchNowLivesInTheData pins the six platform archive
+// namings against registry.json, where they moved when Node became a
+// json-index backend. The expectations are the ones the deleted Go switch had.
+func TestNodejsPlatformArchNowLivesInTheData(t *testing.T) {
+	def, ok := DefaultCatalog().Definition(NodeJS)
+	if !ok {
+		t.Fatal("nodejs is missing from the registry")
+	}
+	if def.Backend.Kind != "json-index" {
+		t.Fatalf("nodejs backend kind = %q, want json-index", def.Backend.Kind)
+	}
 	tests := []struct {
 		goos, goarch, wantSuffix, wantExt string
 	}{
@@ -47,12 +57,12 @@ func TestNodejsPlatformArch(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.goos+"-"+tt.goarch, func(t *testing.T) {
-			suffix, ext := nodejsPlatformArch(tt.goos, tt.goarch)
-			if suffix != tt.wantSuffix {
-				t.Errorf("suffix: expected %q, got %q", tt.wantSuffix, suffix)
+			asset, ok := def.Backend.Platforms[tt.goos+"/"+tt.goarch]
+			if !ok {
+				t.Fatalf("no platform entry for %s/%s", tt.goos, tt.goarch)
 			}
-			if ext != tt.wantExt {
-				t.Errorf("ext: expected %q, got %q", tt.wantExt, ext)
+			if asset.Platform != tt.wantSuffix || asset.Ext != tt.wantExt {
+				t.Errorf("platform = %q/%q, want %q/%q", asset.Platform, asset.Ext, tt.wantSuffix, tt.wantExt)
 			}
 		})
 	}

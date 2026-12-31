@@ -82,6 +82,10 @@ type BackendSpec struct {
 	// Platforms maps "goos/goarch" to the archive's platform token and
 	// extension, for feeds whose URL is built rather than read.
 	Platforms map[string]PlatformAsset `json:"platforms,omitempty"`
+	// ChecksumURLTemplate, when set, points at a SHASUMS256-style file
+	// ("<hash>  <filename>" per line); the generic fetcher then implements
+	// ChecksumFetcher by matching the archive's file name.
+	ChecksumURLTemplate string `json:"checksumURLTemplate,omitempty"`
 }
 
 // PlatformAsset is one platform's archive naming.
@@ -119,7 +123,53 @@ func (f *genericFetcher) StripArchiveTopDir() bool {
 }
 func (f *genericFetcher) GetLocalStatus() (*SdkStatus, error) {
 	cmd, _ := DefaultCatalog().VerifyCommand(f.def.ID, runtime.GOOS)
-	return baseLocalStatus(f.cfg, f.def.ID, cmd), nil
+	st := baseLocalStatus(f.cfg, f.def.ID, cmd)
+	// Locate the PATH copy (SVC shims excluded) and classify it, exactly as the
+	// concrete Node fetcher did: an external manager's copy must be reported so
+	// the UI tells the user to keep using that tool instead of offering an
+	// import that would fight the manager's shim setup.
+	if !st.Configured {
+		pathBinary := ResolveSystemCommand(cmd)
+		st.PathConfigured = pathBinary != ""
+		st.PathBinary = pathBinary
+		c := ClassifyPathCopy(f.def.ID, pathBinary)
+		st.ExternalManager = c.ExternalManager
+		st.SystemProtected = c.SystemProtected
+	}
+	return st, nil
+}
+
+// FetchChecksum implements ChecksumFetcher for feeds that publish a
+// SHASUMS256-style manifest next to the archives.
+func (f *genericFetcher) FetchChecksum(version string) (string, error) {
+	spec := f.spec()
+	if spec.ChecksumURLTemplate == "" {
+		return "", nil
+	}
+	sumURL := f.useEndpoint(strings.ReplaceAll(spec.ChecksumURLTemplate, "{{version}}", version))
+	resp, err := f.httpClient.Get(sumURL)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("checksum fetch failed: HTTP %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", err
+	}
+	_, fileName := f.renderTemplates(version, runtime.GOOS, runtime.GOARCH)
+	if fileName == "" {
+		return "", nil
+	}
+	for _, line := range strings.Split(string(body), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[1] == fileName {
+			return fields[0], nil
+		}
+	}
+	return "", nil
 }
 
 // useEndpoint mirrors the spec's host when the user configured a custom
@@ -164,17 +214,26 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse %s version data: %w", f.def.ID, err)
 	}
-	for i := range versions {
+	kept := versions[:0]
+	for _, v := range versions {
 		if spec.URLTemplate != "" {
-			url, _ := f.renderTemplates(versions[i].Version, runtime.GOOS, runtime.GOARCH)
-			versions[i].DownloadURL = url
+			url, _ := f.renderTemplates(v.Version, runtime.GOOS, runtime.GOARCH)
+			if url == "" {
+				// The feed lists versions for every platform; this host has no
+				// archive naming for them (Node on an unmapped combo). The
+				// concrete fetchers skipped those records, so keep parity.
+				continue
+			}
+			v.DownloadURL = url
 		}
 		if spec.FileNameTemplate != "" {
-			_, name := f.renderTemplates(versions[i].Version, runtime.GOOS, runtime.GOARCH)
-			versions[i].FileName = name
+			_, name := f.renderTemplates(v.Version, runtime.GOOS, runtime.GOARCH)
+			v.FileName = name
 		}
-		versions[i].DownloadURL = f.useEndpoint(versions[i].DownloadURL)
+		v.DownloadURL = f.useEndpoint(v.DownloadURL)
+		kept = append(kept, v)
 	}
+	versions = kept
 	sort.Slice(versions, func(i, j int) bool {
 		return CompareVersions(versions[i].Version, versions[j].Version) > 0
 	})
