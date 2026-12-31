@@ -453,3 +453,38 @@ func TestJSONIndexNestedAssetsMatchesTheGoShape(t *testing.T) {
 		t.Errorf("checksum = %q, want %q", sum, want)
 	}
 }
+
+// TestRubyWindowsOverrideNeedsNoTarget is the regression the Windows VM found:
+// `svc versions ruby` failed with "Ruby prebuilt binaries are not available for
+// windows/arm64". The Windows override selects RubyInstaller's fixed
+// "-x64.7z" assets (no {{target}} in the suffix), so the missing target entry
+// in the Unix targets table is not "platform unavailable".
+func TestRubyWindowsOverrideNeedsNoTarget(t *testing.T) {
+	def, _ := DefaultCatalog().Definition(Ruby)
+	f := &genericFetcher{def: def}
+
+	if !specNeedsTarget(def.Backend) {
+		t.Error("the Unix Ruby spec selects its asset by {{target}}; it must need a target")
+	}
+	win := f.specFor("windows")
+	if specNeedsTarget(win) {
+		t.Error("the Windows override picks a fixed -x64.7z suffix and must not need a target")
+	}
+	if len(win.AssetSuffixes["default"]) == 0 || !strings.HasSuffix(win.AssetSuffixes["default"][0], "-x64.7z") {
+		t.Errorf("windows suffixes = %v, want the RubyInstaller -x64.7z rule", win.AssetSuffixes["default"])
+	}
+	if win.Repos["default"] != "oneclick/rubyinstaller2" {
+		t.Errorf("windows repo = %q, want oneclick/rubyinstaller2", win.Repos["default"])
+	}
+	// The merged override still carries the Unix targets table (no
+	// windows/arm64 entry), which is exactly what the old unconditional check
+	// tripped over.
+	if _, ok := win.Targets["windows/arm64"]; ok || len(win.Targets) == 0 {
+		t.Fatalf("fixture assumption broken: the Windows override should keep the Unix targets table (%v)", win.Targets)
+	}
+
+	// Rust names its archive from {{platform}}, so it still needs the table.
+	if d, _ := DefaultCatalog().Definition(Rust); !specNeedsTarget(d.Backend) {
+		t.Error("the Rust spec names the archive from {{platform}}; it must need a target")
+	}
+}
