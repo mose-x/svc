@@ -45,10 +45,8 @@ func newRegistryFromCatalog(cfg *config.Config, sm *config.SettingsManager, cata
 var concreteFetchers = map[SdkType]func(*config.Config, *config.SettingsManager) VersionFetcher{
 	JDK:     func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewJdkFetcher(c, s) },
 	Golang:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewGolangFetcher(c, s) },
-	Python:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewPythonFetcher(c, s) },
 	Rust:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewRustFetcher(c, s) },
 	DotNet:  func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewDotNetFetcher(c, s) },
-	PHP:     func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewPHPFetcher(c, s) },
 	Flutter: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewFlutterFetcher(c, s) },
 	Android: func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewAndroidFetcher(c, s) },
 	Dart:    func(c *config.Config, s *config.SettingsManager) VersionFetcher { return NewDartFetcher(c, s) },

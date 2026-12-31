@@ -245,6 +245,10 @@ func validateBackend(id SdkType, b BackendSpec) error {
 	}
 	switch b.Kind {
 	case "json-index", "html-listing":
+	case "regex-listing":
+		if b.Regex == "" {
+			return fmt.Errorf("sdk: %q regex-listing backend has no regex", id)
+		}
 	case "github-releases":
 		if b.Repos["default"] == "" {
 			return fmt.Errorf("sdk: %q github backend has no default repo", id)

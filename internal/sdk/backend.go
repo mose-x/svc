@@ -5,15 +5,18 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
 
 	"svc/internal/config"
+	"svc/internal/logger"
 )
 
 // A backend is the declarative description of how an SDK's version list is
@@ -99,6 +102,15 @@ type BackendSpec struct {
 	// Overrides replaces the whole spec on one GOOS, for SDKs whose Windows
 	// feed is a different shape entirely (Perl/PHP: a JSON index, not GitHub).
 	Overrides map[string]BackendSpec `json:"overrides,omitempty"`
+	// Warnings maps "goos/goarch" to a one-time log warning (PHP on Windows
+	// arm64 installs the x64 build under emulation).
+	Warnings map[string]string `json:"warnings,omitempty"`
+
+	// --- regex-listing ---
+	// Regex scans the raw body; VersionGroup names the capture holding the
+	// version (default 1) and further captures are {{g2}}, {{g3}} in templates.
+	Regex        string `json:"regex,omitempty"`
+	VersionGroup int    `json:"versionGroup,omitempty"`
 
 	// --- github-releases ---
 	// Repos maps GOOS (and "default") to "owner/repo".
@@ -181,11 +193,19 @@ func (f *genericFetcher) GetLocalStatus() (*SdkStatus, error) {
 	// import that would fight the manager's shim setup.
 	if !st.Configured {
 		pathBinary := ResolveSystemCommand(cmd)
+		c := ClassifyPathCopy(f.def.ID, pathBinary)
+		if c.Hidden {
+			// The Windows Store stub must not be offered as an importable
+			// copy: executing it opens the Store.
+			pathBinary = ""
+		}
 		st.PathConfigured = pathBinary != ""
 		st.PathBinary = pathBinary
-		c := ClassifyPathCopy(f.def.ID, pathBinary)
 		st.ExternalManager = c.ExternalManager
-		st.SystemProtected = c.SystemProtected
+		if st.PathConfigured && c.SystemProtected {
+			st.SystemProtected = true
+			st.SystemPath = pathBinary
+		}
 	}
 	return st, nil
 }
@@ -255,6 +275,7 @@ func (f *genericFetcher) specFor(goos string) BackendSpec {
 
 func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 	spec := f.spec()
+	f.warnOnce(spec)
 	if spec.Kind == "github-releases" {
 		// The GitHub backend paginates through the shared mirror/token chain
 		// instead of one GET on spec.URL (which it does not have).
@@ -279,6 +300,8 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 		versions, err = parseJSONIndex(spec, body)
 	case "html-listing":
 		versions, err = parseHTMLListing(spec, body)
+	case "regex-listing":
+		versions, err = parseRegexListing(spec, body)
 	default:
 		return nil, fmt.Errorf("sdk %s: unknown backend kind %q", f.def.ID, spec.Kind)
 	}
@@ -287,6 +310,13 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 	}
 	kept := versions[:0]
 	for _, v := range versions {
+		if spec.Kind == "regex-listing" {
+			// The regex parser already filled the templates, including the
+			// capture-group placeholders; re-rendering here would clobber them.
+			v.DownloadURL = f.useEndpoint(v.DownloadURL)
+			kept = append(kept, v)
+			continue
+		}
 		if spec.URLTemplate != "" {
 			url, _ := f.renderTemplates(v.Version, runtime.GOOS, runtime.GOARCH)
 			if url == "" {
@@ -499,4 +529,59 @@ func (f *genericFetcher) checksumFromJSONFeed(spec BackendSpec, version string) 
 		}
 	}
 	return "", nil
+}
+
+var warnedBackendPlatforms sync.Map
+
+// warnOnce logs a spec's platform warning exactly once per process, the way
+// the concrete PHP fetcher's atomic guard did.
+func (f *genericFetcher) warnOnce(spec BackendSpec) {
+	msg := spec.Warnings[runtime.GOOS+"/"+runtime.GOARCH]
+	if msg == "" {
+		return
+	}
+	key := string(f.def.ID) + "/" + runtime.GOOS + "/" + runtime.GOARCH
+	if _, loaded := warnedBackendPlatforms.LoadOrStore(key, true); !loaded {
+		logger.Warn("%s", msg)
+	}
+}
+
+// parseRegexListing scans a raw listing body (windows.php.net's directory
+// page) with a regex; the version comes from a capture group and the archive
+// name/URL from templates that can reference further captures.
+func parseRegexListing(spec BackendSpec, body []byte) ([]VersionInfo, error) {
+	re, err := regexp.Compile(spec.Regex)
+	if err != nil {
+		return nil, err
+	}
+	group := spec.VersionGroup
+	if group <= 0 {
+		group = 1
+	}
+	seen := map[string]bool{}
+	var out []VersionInfo
+	for _, m := range re.FindAllStringSubmatch(string(body), -1) {
+		if group >= len(m) {
+			continue
+		}
+		ver := m[group]
+		if seen[ver] {
+			continue
+		}
+		seen[ver] = true
+		fill := func(t string) string {
+			t = strings.ReplaceAll(t, "{{version}}", ver)
+			for i := 2; i < len(m); i++ {
+				t = strings.ReplaceAll(t, fmt.Sprintf("{{g%d}}", i), m[i])
+			}
+			return t
+		}
+		out = append(out, VersionInfo{
+			Version:     ver,
+			Major:       majorOf(ver),
+			DownloadURL: fill(spec.URLTemplate),
+			FileName:    fill(spec.FileNameTemplate),
+		})
+	}
+	return out, nil
 }
