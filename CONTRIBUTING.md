@@ -107,6 +107,18 @@ What is worth knowing before pushing one:
 - **Fixing a bad tag**: delete the release and its tag server-side (`gh release delete v1.2.3 --cleanup-tag`), then tag the intended commit again. `git push --delete` and force-pushes are rejected by the `pre-push` hook, which is why this goes through the GitHub API.
 - **Runs are serialized per ref and never cancelled in flight** — aborting a release build half-way is worse than letting it finish.
 
+### Windows Code Signing (SignPath)
+
+Windows release assets are Authenticode-signed through [SignPath Foundation](https://signpath.org) when — and only when — the repository carries the two settings the pipeline gates on: the `SIGNPATH_ORGANIZATION_ID` variable and the `SIGNPATH_API_TOKEN` secret. Without them `build.yml` publishes unsigned Windows assets exactly as before, so a fork or a dry run never fails on a missing secret.
+
+Setting it up once (maintainer):
+
+1. Apply at [signpath.org/apply](https://signpath.org/apply); the repository's README `Code signing policy` section is what their terms check for.
+2. In the SignPath organisation create the project, paste [.signpath/artifact-configuration.xml](.signpath/artifact-configuration.xml) as its artifact configuration, and create the `release-signing` policy (manual approval) plus a `test-signing` policy for dry runs.
+3. Create an API token, store it as the `SIGNPATH_API_TOKEN` secret and the organisation id as the `SIGNPATH_ORGANIZATION_ID` variable. `SIGNPATH_PROJECT_SLUG` / `SIGNPATH_SIGNING_POLICY` override the defaults (`svc` / `release-signing`) if the project is ever named differently.
+
+Per release: the Windows job packs `app/` and `installer/` into `signpath-unsigned.zip`, submits one signing request per architecture and waits up to an hour; a maintainer approves it in the SignPath UI, the signed binaries replace the unsigned ones in `build/bin`, and the release job publishes (and checksums) the signed assets. The job verifies each signed exe with `Get-AuthenticodeSignature` and fails on anything but `Valid`, so a silently unsigned release cannot ship.
+
 ## License
 
 By contributing, you agree that your contributions will be licensed under the [MIT License](LICENSE).

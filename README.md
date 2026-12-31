@@ -477,6 +477,19 @@ There is no manifest to fetch. The app queries the GitHub Releases API at the `u
 
 > Linux ships one bare binary per WebKit ABI: `-22` links webkit2gtk-4.0 (Ubuntu 22.04), `-24` links webkit2gtk-4.1 (Ubuntu 24.04, which dropped 4.0). The updater reads `/proc/self/maps` to see which library the running process loaded and picks the matching variant — checking installed packages is not enough, because Fedora ships both. Releases before the split carry the unsuffixed name (4.0) and stay updatable for 4.0 installs; a 4.1 install rolling back to a pre-split release is refused rather than fed a binary it cannot run.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+**What is signed.** Every Windows release asset — the self-update executable and the NSIS installer, for both x64 and arm64 — carries an Authenticode signature from the SignPath Foundation certificate. The release pipeline submits one signing request per architecture and waits; a maintainer approves each request in the SignPath web UI before any binary is signed, so no release asset is signed without a human decision. macOS and Linux assets are not CA-signed: macOS binaries ship ad-hoc signed (see [Installation](#installation)), and every release ships `sha256sums.txt`, which the in-app updater verifies before swapping a binary on every platform.
+
+**Team roles.**
+
+- Committers and reviewers: [mose-x](https://github.com/mose-x) — the repository owner; every change lands through a pull request whose CI checks must pass.
+- Approvers: [mose-x](https://github.com/mose-x) — the same owner approves each SignPath signing request.
+
+**Privacy policy.** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only network traffic SVC initiates is what you ask for: SDK version lists and downloads go to that SDK's download endpoint (or the mirror/proxy you configured), `svc self check` and the Settings page's update button query the GitHub Releases API, and `svc settings check-proxy` probes only the URLs you pass. There is no telemetry, no analytics and no background phone-home: nothing is fetched on startup or on a timer, and the detached version-list refresh runs only as part of a `svc versions` invocation you made.
+
 ## Contributing
 
 Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, what a change has to satisfy before it can merge — tests, i18n and documentation parity, commit format — and the release process.
