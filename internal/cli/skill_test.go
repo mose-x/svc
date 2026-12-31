@@ -179,3 +179,16 @@ func TestSkillFrontmatterIsLoadable(t *testing.T) {
 		t.Errorf("the description is %d characters, too short to route on: %q", len(fields["description"]), fields["description"])
 	}
 }
+
+// TestSkillKnowsTheDevSentinel pins the carve-out that stops the skill's
+// "below 3.0.0 -> stop" rule from misfiring on source builds: a bare
+// `go build` reports the repository sentinel `0.0.0-dev`, and an agent that
+// reads that as an ancient install would refuse to use a perfectly current
+// binary. Losing the sentence from SKILL.md must fail here, not in someone's
+// agent session.
+func TestSkillKnowsTheDevSentinel(t *testing.T) {
+	body := readSkillFile(t, "skills/svc/SKILL.md")
+	if !strings.Contains(body, "0.0.0-dev") {
+		t.Error("skills/svc/SKILL.md no longer explains the 0.0.0-dev source-build sentinel")
+	}
+}

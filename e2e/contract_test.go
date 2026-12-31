@@ -162,3 +162,19 @@ func TestStoreStaysInsideTheThrowawayHome(t *testing.T) {
 		t.Fatalf("the throwaway store has no config.json: %v", err)
 	}
 }
+
+// TestSourceBuildReportsTheDevSentinel is the check whose absence let a stale
+// committed version ship through every source build: the binary this suite
+// compiles is exactly what a developer or an agent gets from a bare `go build`,
+// and it must self-identify as a dev build, not as some old release. The
+// committed about.json carries 0.0.0-dev and only the packaging scripts stamp
+// a real version, so a regression here means someone committed a release
+// number back into about.json -- which is what made `svc version` print 2.0.0
+// from current main and trip the agent skill's "below 3.0.0 -> stop" rule.
+func TestSourceBuildReportsTheDevSentinel(t *testing.T) {
+	h := newHome(t)
+	res := h.mustRun(t, "version")
+	if got := trimmed(res.stdout); got != "svc 0.0.0-dev" {
+		t.Errorf("a source-built binary reported %q, want the dev sentinel `svc 0.0.0-dev`", got)
+	}
+}
