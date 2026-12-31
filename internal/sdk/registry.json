@@ -258,6 +258,55 @@
         "stripTopDir": {
           "default": true
         }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "jdx/ruby"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "minParts": 2,
+        "dateFromPublished": true,
+        "targets": {
+          "darwin/amd64": "macos",
+          "darwin/arm64": "macos",
+          "linux/amd64": "x86_64_linux",
+          "linux/arm64": "arm64_linux"
+        },
+        "assetSuffixes": {
+          "default": [
+            ".{{target}}.tar.gz",
+            ".{{target}}.no_yjit.tar.gz"
+          ]
+        },
+        "overrides": {
+          "windows": {
+            "kind": "github-releases",
+            "repos": {
+              "default": "oneclick/rubyinstaller2"
+            },
+            "pages": 3,
+            "perPage": 30,
+            "tagPrefixes": [
+              "RubyInstaller-",
+              "v"
+            ],
+            "tagCutAt": "-",
+            "minParts": 2,
+            "dateFromPublished": true,
+            "assetSuffixes": {
+              "default": [
+                "-x64.7z"
+              ]
+            },
+            "fallbackURLTemplate": "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-{{version}}-1/rubyinstaller-{{version}}-1-x64.7z",
+            "fallbackFileNameTemplate": "rubyinstaller-{{version}}-1-x64.7z"
+          }
+        }
       }
     },
     "dotnet": {
@@ -354,6 +403,42 @@
         "stripTopDir": {
           "default": true,
           "windows": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "skaji/relocatable-perl"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "minParts": 2,
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "linux-amd64",
+          "linux/arm64": "linux-arm64",
+          "darwin/amd64": "darwin-amd64",
+          "darwin/arm64": "darwin-arm64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "-{{target}}.tar.gz"
+          ]
+        },
+        "overrides": {
+          "windows": {
+            "kind": "json-index",
+            "url": "https://strawberryperl.com/releases.json",
+            "mirrorHost": "strawberryperl.com",
+            "versionField": "version",
+            "dateField": "date",
+            "downloadUrlField": "edition.portable.url",
+            "downloadURLSuffix": ".zip",
+            "fileNameFromURL": true,
+            "minParts": 2,
+            "checksumURL": "https://strawberryperl.com/releases.json",
+            "checksumField": "edition.portable.sha256"
+          }
         }
       }
     },
