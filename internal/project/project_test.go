@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -599,6 +600,9 @@ func TestFormatPinsIsSorted(t *testing.T) {
 // TestFilesystemErrorsAreNotMistakenForMissingOnes keeps the error paths
 // honest: a path that exists but cannot be read is an error, not "no pins".
 func TestUnreadableFileIsAnError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no deny-read mode: os.Chmod only toggles the read-only attribute, which does not stop a read")
+	}
 	if os.Getuid() == 0 {
 		t.Skip("root can read a 0000 file")
 	}
