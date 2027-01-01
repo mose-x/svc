@@ -181,12 +181,25 @@ Aliases are in parentheses.
 |---|---|
 | `svc versions <sdk>` | The installable versions, marking the newest, the installed, the active and the LTS ones. `--lts`, `--limit N`, `--offline`, `--refresh` |
 | `svc install <sdk> <version>` | Download, verify and activate. Activation is not optional — installing also points the shims at the new version |
-| `svc switch <sdk> <version>` (`use`) | Point the shims and environment at an installed version. Reopen the terminal afterwards. The already-active version reconciles shims with the bin directories instead of being a no-op |
+| `svc switch <sdk> <version>` | Point the shims and environment at an installed version — the global default for every directory. Reopen the terminal afterwards. The already-active version reconciles shims with the bin directories instead of being a no-op |
 | `svc reinstall <sdk> <version>` | Re-download an installed version over itself. The version must already be installed |
 | `svc uninstall <sdk> <version>` (`rm`) | Delete one version's directory. Uninstalling the active version is allowed, warns, and exits 0 |
 | `svc import <sdk> [<path>]` | Copy an archive or a directory into the SVC store, detect its version, activate it |
 | `svc import <sdk> --from-path` | Import the copy the SDK's command currently resolves to on the system PATH |
 | `svc doctor` | Run every self-check, repair what a startup can repair, report the rest. Reconciles shims with the active bin directories (post-install tools added, stale entries removed) and reports the repair. Exits 1 when something is broken |
+
+**Projects**
+
+A repository can pin SDK versions in a `.svc.toml` at its root — one `nodejs = "20.11.0"` per line. Working directory upward finds the nearest file, stopping at the enclosing git root; the home directory is never a project. Inside that directory the shims resolve the pinned version and inject that version's environment variables, so `node -v` prints what the file says. A pin naming a version that is not installed is a hard error — it never falls back to the global version.
+
+| Command | What it does |
+|---|---|
+| `svc use <sdk> <version>` | Pin an installed version in the current project's `.svc.toml` (created in the working directory when there is none). `--project <dir>` targets another project, `--global` is `svc switch`, `--unset` removes a pin |
+| `svc project list` (`ls`) | Every registered project with the versions it pins |
+| `svc project add <dir>` | Register a directory for the window's Projects page. It only registers — no file is created inside it |
+| `svc project remove <dir>` (`rm`) | Unregister a project. The `.svc.toml` in the repository is left alone |
+
+`svc list`, `svc status`, `svc current`, `svc dir` and `svc versions` still answer for the global configuration; add `--project` to any of them to get the project view instead (project pin, global version, effective version, source). At a terminal they print a note on stderr when a `.svc.toml` governs the working directory, so the global answer is not mistaken for a contradiction of what the shims run.
 
 **Package managers and npm**
 
@@ -244,7 +257,7 @@ The group is named `pkg` rather than `npm`: a subcommand may not share a name wi
 
 ### Concurrency
 
-Every command that changes something SVC owns — `install`, `reinstall`, `switch`, `uninstall`, `import`, `clean tmp`, `clean inactive`, the `pkg` mutations, `settings set`, `settings token`, `endpoints set`, `endpoints unset`, `self update`, `self rollback` — takes a cross-process lock on the SVC directory before touching `config.json`, `shims.json` or the shell rc. A terminal running next to an open window is serialized instead of racing it. By default a command waits and says so on stderr; `--no-wait` makes it fail with exit 7.
+Every command that changes something SVC owns — `install`, `reinstall`, `switch`, `use`, `project add`, `project remove`, `uninstall`, `import`, `clean tmp`, `clean inactive`, the `pkg` mutations, `settings set`, `settings token`, `endpoints set`, `endpoints unset`, `self update`, `self rollback` — takes a cross-process lock on the SVC directory before touching `config.json`, `shims.json` or the shell rc. A terminal running next to an open window is serialized instead of racing it. By default a command waits and says so on stderr; `--no-wait` makes it fail with exit 7.
 
 The log commands are the exception and take no lock: they touch the log directory only, every SVC process writes to it independently, and a file deleted under a running process is simply recreated.
 
