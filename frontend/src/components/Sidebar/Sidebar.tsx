@@ -1,9 +1,5 @@
 import { SdkStatus, SdkType } from '../../types/sdk'
 import {
-  SettingOutlined,
-  HomeOutlined,
-  FolderOutlined,
-  ReloadOutlined,
   ImportOutlined,
   SyncOutlined,
   WarningOutlined,
@@ -18,16 +14,16 @@ import {
 } from '../../constants/sdk'
 import logoImg from '../../assets/logo.png'
 
+// The SDK list column the detail page shows on its left. The global nav that
+// used to live in this header (refresh / home / projects / settings) moved to
+// the floating radial menu (FloatingMenu.tsx); only the logo and the
+// "N/14 configured" line stay here.
 interface SidebarProps {
   statuses: SdkStatus[]
   selectedSdk: SdkType | null
   downloadingSdks: Set<string>
   appVersion?: string
   onSelect: (sdkType: SdkType) => void
-  onGoHome: () => void
-  onOpenProjects: () => void
-  onOpenSettings: () => void
-  onRefresh: () => void
 }
 
 // SVG icons
@@ -397,10 +393,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   downloadingSdks,
   appVersion,
   onSelect,
-  onGoHome,
-  onOpenProjects,
-  onOpenSettings,
-  onRefresh,
 }) => {
   const { t } = useTranslation()
   const configuredCount = statuses.filter(
@@ -410,43 +402,13 @@ const Sidebar: React.FC<SidebarProps> = ({
   return (
     <div className="sidebar">
       <div className="sidebar-header">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img
-              src={appVersion ? `${logoImg}?v=${appVersion}` : logoImg}
-              alt="logo"
-              className="sidebar-logo"
-            />
-            <h1>{t('app.title')}</h1>
-          </div>
-          <div style={{ display: 'flex', gap: 4 }}>
-            <Tooltip title={t('sidebar.refresh')}>
-              <button className="sidebar-icon-btn" onClick={onRefresh}>
-                <ReloadOutlined />
-              </button>
-            </Tooltip>
-            <Tooltip title={t('sidebar.home')}>
-              <button className="sidebar-icon-btn" onClick={onGoHome}>
-                <HomeOutlined />
-              </button>
-            </Tooltip>
-            <Tooltip title={t('sidebar.projects')}>
-              <button className="sidebar-icon-btn" onClick={onOpenProjects}>
-                <FolderOutlined />
-              </button>
-            </Tooltip>
-            <Tooltip title={t('sidebar.settings')}>
-              <button className="sidebar-icon-btn" onClick={onOpenSettings}>
-                <SettingOutlined />
-              </button>
-            </Tooltip>
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <img
+            src={appVersion ? `${logoImg}?v=${appVersion}` : logoImg}
+            alt="logo"
+            className="sidebar-logo"
+          />
+          <h1>{t('app.title')}</h1>
         </div>
         <p>
           {t('sidebar.configuredCount', {

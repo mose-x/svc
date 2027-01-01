@@ -9,6 +9,9 @@ import HomePage from './components/HomePage/HomePage'
 import PathModal from './components/PathModal/PathModal'
 import SettingsPage from './components/Settings/SettingsPage'
 import ProjectsPage from './components/Projects/ProjectsPage'
+import FloatingMenu, {
+  MenuTarget,
+} from './components/FloatingMenu/FloatingMenu'
 import { SdkStatus, SdkType, InstallProgress, ScanProgress } from './types/sdk'
 import {
   GetAllSdkStatus,
@@ -20,6 +23,10 @@ import { EventsOn } from '../wailsjs/runtime/runtime'
 import './i18n'
 import './App.css'
 import logoImg from './assets/logo.png'
+
+// Remember the last SDK the user opened so "System packages" in the floating
+// menu has somewhere to go back to (localStorage; a per-window preference).
+const LAST_SDK_KEY = 'svc.lastSdk'
 
 function App() {
   const { i18n, t } = useTranslation()
@@ -38,8 +45,13 @@ function App() {
   }, [installProgressMap])
   const [themeMode, setThemeMode] = useState<string>('dark')
   const [language, setLanguage] = useState<string>('zh')
-  const [showSettings, setShowSettings] = useState(false)
-  const [showProjects, setShowProjects] = useState(false)
+  // Which page is on screen. The old shell kept one boolean per overlay
+  // (showSettings / showProjects plus selectedSdk); now that the pages are
+  // full-width and the floating menu navigates between them, one view name
+  // does the same job and cannot land in two states at once.
+  const [view, setView] = useState<'home' | 'sdk' | 'projects' | 'settings'>(
+    'home',
+  )
   const [showPathModal, setShowPathModal] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
   const [minBootDone, setMinBootDone] = useState(false)
@@ -200,11 +212,45 @@ function App() {
     ? sdkStatuses.find((s) => s.sdkType === selectedSdk)
     : undefined
 
-  const handleSelectSdk = (sdk: SdkType) => {
+  const handleSelectSdk = useCallback((sdk: SdkType) => {
     setSelectedSdk(sdk)
-    setShowSettings(false)
-    setShowProjects(false)
-  }
+    setView('sdk')
+    try {
+      window.localStorage.setItem(LAST_SDK_KEY, sdk)
+    } catch {
+      // A preference only; ignore when storage is unavailable.
+    }
+  }, [])
+
+  // "System packages" in the floating menu: reopen the SDK the user looked at
+  // last, else the first configured one, else the first SDK in the list.
+  const openSystem = useCallback(() => {
+    setView('sdk')
+    setSelectedSdk((current) => {
+      if (current) return current
+      let last: string | null = null
+      try {
+        last = window.localStorage.getItem(LAST_SDK_KEY)
+      } catch {
+        // storage unavailable: fall through to the defaults
+      }
+      if (last && sdkStatuses.some((s) => s.sdkType === last)) {
+        return last as SdkType
+      }
+      const configured = sdkStatuses.find(
+        (s) => s.configured || s.pathConfigured,
+      )
+      return configured ? configured.sdkType : (sdkStatuses[0]?.sdkType ?? null)
+    })
+  }, [sdkStatuses])
+
+  const handleNavigate = useCallback(
+    (target: MenuTarget) => {
+      if (target === 'system') openSystem()
+      else setView(target)
+    },
+    [openSystem],
+  )
 
   return (
     <ConfigProvider
@@ -257,59 +303,47 @@ function App() {
           </div>
         ) : (
           <div className={`app-container ${isDark ? 'dark' : 'light'}`}>
-            <Sidebar
-              statuses={sdkStatuses}
-              selectedSdk={showSettings || showProjects ? null : selectedSdk}
-              downloadingSdks={downloadingSdks}
-              appVersion={appVersion}
-              onSelect={handleSelectSdk}
-              onGoHome={() => {
-                setSelectedSdk(null)
-                setShowSettings(false)
-                setShowProjects(false)
-                bumpRefresh()
-              }}
-              onOpenProjects={() => {
-                setSelectedSdk(null)
-                setShowSettings(false)
-                setShowProjects(true)
-              }}
-              onOpenSettings={() => {
-                setShowProjects(false)
-                setShowSettings(true)
-              }}
-              onRefresh={bumpRefresh}
-            />
-            {showSettings ? (
+            {view === 'settings' ? (
               <SettingsPage
-                onBack={() => setShowSettings(false)}
+                onBack={() => setView('home')}
                 onThemeChange={setThemeMode}
                 onLanguageChange={setLanguage}
                 refreshKey={stateRev}
               />
-            ) : showProjects ? (
+            ) : view === 'projects' ? (
               <ProjectsPage
                 statuses={sdkStatuses}
                 refreshKey={stateRev}
                 onRefresh={bumpRefresh}
               />
-            ) : selectedSdk ? (
-              <DetailPanel
-                key={selectedSdk}
-                status={currentStatus}
-                isDownloading={
-                  currentStatus
-                    ? downloadingSdks.has(currentStatus.sdkType)
-                    : false
-                }
-                installProgress={
-                  currentStatus
-                    ? installProgressMap[currentStatus.sdkType] || null
-                    : null
-                }
-                onRefresh={refreshStatuses}
-                refreshKey={stateRev}
-              />
+            ) : view === 'sdk' && selectedSdk ? (
+              <>
+                {/* The SDK list column belongs to the detail page now: the
+                    other pages are full-width (see the Figma redesign). */}
+                <Sidebar
+                  statuses={sdkStatuses}
+                  selectedSdk={selectedSdk}
+                  downloadingSdks={downloadingSdks}
+                  appVersion={appVersion}
+                  onSelect={handleSelectSdk}
+                />
+                <DetailPanel
+                  key={selectedSdk}
+                  status={currentStatus}
+                  isDownloading={
+                    currentStatus
+                      ? downloadingSdks.has(currentStatus.sdkType)
+                      : false
+                  }
+                  installProgress={
+                    currentStatus
+                      ? installProgressMap[currentStatus.sdkType] || null
+                      : null
+                  }
+                  onRefresh={refreshStatuses}
+                  refreshKey={stateRev}
+                />
+              </>
             ) : (
               <HomePage
                 statuses={sdkStatuses}
@@ -318,6 +352,11 @@ function App() {
                 onOpenPathInfo={() => setShowPathModal(true)}
               />
             )}
+            <FloatingMenu
+              active={view === 'sdk' ? (selectedSdk ? 'system' : 'home') : view}
+              onNavigate={handleNavigate}
+              onRefresh={bumpRefresh}
+            />
             <PathModal
               refreshKey={stateRev}
               open={showPathModal}

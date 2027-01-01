@@ -4,7 +4,6 @@ import {
   Divider,
   Button,
   App,
-  Tabs,
   Descriptions,
   Switch,
   Input,
@@ -58,6 +57,7 @@ import {
 } from '../../../wailsjs/go/gui/App'
 import { BrowserOpenURL, EventsOn } from '../../../wailsjs/runtime/runtime'
 import { SDK_CATEGORIES } from '../../constants/sdk'
+import SlidingNav from './SlidingNav'
 import { errMsg } from '../../utils/error'
 import { formatBytes } from '../../utils/format'
 
@@ -117,6 +117,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
 }) => {
   const { t, i18n } = useTranslation()
   const { message: msgApi } = App.useApp()
+  // Which of the four sections (settings / endpoint / logs / about) the left
+  // nav has selected. The nav itself lives in SlidingNav.tsx.
+  const [activeTab, setActiveTab] = useState('settings')
   const [modal, contextHolder] = Modal.useModal()
   const [settings, setSettings] = useState<AppSettings>({
     theme: 'dark',
@@ -1454,11 +1457,24 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
     },
   ]
 
+  const activeTabItem =
+    tabItems.find((item) => item.key === activeTab) ?? tabItems[0]
+
   return (
     <div className="settings-page">
       {contextHolder}
-      <div className="settings-header">
-        <Tabs items={tabItems} style={{ flex: 1 }} />
+      <div className="settings-layout">
+        <div className="settings-nav">
+          <SlidingNav
+            items={tabItems.map((item) => ({
+              key: item.key,
+              label: item.label,
+            }))}
+            activeKey={activeTab}
+            onChange={setActiveTab}
+          />
+        </div>
+        <div className="settings-body">{activeTabItem.children}</div>
       </div>
 
       <Modal
