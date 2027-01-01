@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, App, Button, Empty, Popconfirm, Select, Spin, Tag } from 'antd'
 import {
   DeleteOutlined,
@@ -19,6 +19,7 @@ import { errMsg } from '../../utils/error'
 import { sdkDisplayNames } from '../../constants/sdk'
 import { ProjectView } from '../../types/project'
 import { SdkStatus } from '../../types/sdk'
+import { useSlidingPill } from '../common/useSlidingPill'
 
 interface ProjectsPageProps {
   statuses: SdkStatus[]
@@ -40,6 +41,9 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
   const { message: msgApi } = App.useApp()
   const [projects, setProjects] = useState<ProjectView[]>([])
   const [selected, setSelected] = useState<string | null>(null)
+  // The list column carries the same sliding pill as the settings nav and the
+  // SDK list (useSlidingPill).
+  const listRef = useRef<HTMLDivElement | null>(null)
   const [loading, setLoading] = useState(true)
   const [addSdk, setAddSdk] = useState<string | undefined>(undefined)
   const [addVersion, setAddVersion] = useState<string | undefined>(undefined)
@@ -173,6 +177,12 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
     }
   }
 
+  const pill = useSlidingPill(
+    listRef,
+    selected ?? '',
+    projects.map((p) => p.path).join('|'),
+  )
+
   if (loading) {
     return (
       <div className="projects-page projects-loading">
@@ -199,12 +209,24 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
         </div>
       ) : (
         <div className="projects-body">
-          <div className="project-list">
+          <div className="project-list" ref={listRef}>
+            {pill.rect && (
+              <span
+                aria-hidden="true"
+                className={`sliding-pill${pill.animated ? '' : ' no-anim'}`}
+                style={{
+                  transform: `translate(${pill.rect.x}px, ${pill.rect.y}px)`,
+                  width: pill.rect.w,
+                  height: pill.rect.h,
+                }}
+              />
+            )}
             {projects.map((p) => (
               <div
                 key={p.path}
                 role="button"
                 tabIndex={0}
+                data-pill-key={p.path}
                 className={`project-item ${p.path === selected ? 'active' : ''}`}
                 onClick={() => setSelected(p.path)}
                 onKeyDown={(e) => {

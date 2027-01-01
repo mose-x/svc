@@ -115,6 +115,17 @@ const SATELLITES: {
   },
 ]
 
+// Where each caption sits: the centre + radius of the circle it belongs to,
+// relative to the anchor box, so the label can be placed directly above the
+// hovered circle (flipping below only when there is no room above).
+const TIP_GEOM: Record<string, { cx: number; cy: number; r: number }> = {
+  'menu.refresh': { cx: SIZE / 2, cy: SIZE / 2, r: SIZE / 2 },
+  'menu.home': { cx: SIZE / 2, cy: SIZE / 2 - RADIUS, r: SAT / 2 },
+  'menu.system': { cx: SIZE / 2 + RADIUS, cy: SIZE / 2, r: SAT / 2 },
+  'menu.projects': { cx: SIZE / 2, cy: SIZE / 2 + RADIUS, r: SAT / 2 },
+  'menu.settings': { cx: SIZE / 2 - RADIUS, cy: SIZE / 2, r: SAT / 2 },
+}
+
 const FloatingMenu: React.FC<FloatingMenuProps> = ({
   active,
   onNavigate,
@@ -249,6 +260,19 @@ const FloatingMenu: React.FC<FloatingMenuProps> = ({
     setOpen(false)
   }
 
+  // Caption placement: right above the hovered circle; if the menu sits so
+  // close to the top edge that the label would leave the window, below it.
+  let tipStyle: React.CSSProperties | undefined
+  const geom = tip ? TIP_GEOM[tip] : null
+  if (geom) {
+    const above = pos.y + geom.cy - geom.r >= 32
+    tipStyle = {
+      left: geom.cx,
+      top: above ? geom.cy - geom.r - 8 : geom.cy + geom.r + 8,
+      transform: above ? 'translate(-50%, -100%)' : 'translate(-50%, 0)',
+    }
+  }
+
   return (
     <div
       ref={rootRef}
@@ -306,8 +330,8 @@ const FloatingMenu: React.FC<FloatingMenuProps> = ({
         </button>
       ))}
 
-      {open && tip && (
-        <div className="fm-tip" role="tooltip">
+      {open && tip && tipStyle && (
+        <div className="fm-tip" role="tooltip" style={tipStyle}>
           {t(tip)}
         </div>
       )}

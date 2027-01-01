@@ -1,15 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
+import { useSlidingPill } from '../common/useSlidingPill'
 
 // The settings page's section nav: a stack of labels with a translucent
 // "pill" that slides from the old item to the new one when you pick another
 // section (and turns into a horizontal pill when the narrow-window media
 // query lays the nav out as a top row -- see .sliding-nav in App.css).
 //
-// The pill is measured, not hard-coded: it takes the active button's
-// offsetLeft/offsetTop/size, so it works for both orientations and does not
-// care how many items there are. The first measurement is applied without a
-// transition (class no-anim) so the pill does not fly in from the corner on
-// mount.
+// The measuring lives in useSlidingPill: the same hook drives the SDK list on
+// the detail page and the Projects list, so all three left columns share one
+// slide.
 export interface SlidingNavItem {
   key: string
   label: React.ReactNode
@@ -21,69 +20,28 @@ interface SlidingNavProps {
   onChange: (key: string) => void
 }
 
-interface Pill {
-  x: number
-  y: number
-  w: number
-  h: number
-}
-
 const SlidingNav: React.FC<SlidingNavProps> = ({
   items,
   activeKey,
   onChange,
 }) => {
   const listRef = useRef<HTMLDivElement | null>(null)
-  const [pill, setPill] = useState<Pill | null>(null)
-  const [animated, setAnimated] = useState(false)
-
-  useLayoutEffect(() => {
-    const list = listRef.current
-    if (!list) return
-    const measure = () => {
-      const active = list.querySelector<HTMLElement>(
-        `[data-nav-key="${activeKey}"]`,
-      )
-      if (!active) return
-      setPill({
-        x: active.offsetLeft,
-        y: active.offsetTop,
-        w: active.offsetWidth,
-        h: active.offsetHeight,
-      })
-    }
-    measure()
-    const onResize = () => measure()
-    window.addEventListener('resize', onResize)
-    let ro: ResizeObserver | undefined
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(measure)
-      ro.observe(list)
-    }
-    return () => {
-      window.removeEventListener('resize', onResize)
-      ro?.disconnect()
-    }
-  }, [activeKey, items])
-
-  // Turn transitions on only after the first paint of the pill.
-  useLayoutEffect(() => {
-    if (pill && !animated) {
-      const raf = window.requestAnimationFrame(() => setAnimated(true))
-      return () => window.cancelAnimationFrame(raf)
-    }
-  }, [pill, animated])
+  const { rect, animated } = useSlidingPill(
+    listRef,
+    activeKey,
+    items.map((item) => item.key).join('|'),
+  )
 
   return (
     <div className="sliding-nav" ref={listRef} role="tablist">
-      {pill && (
+      {rect && (
         <span
           aria-hidden="true"
           className={`sliding-nav-pill${animated ? '' : ' no-anim'}`}
           style={{
-            transform: `translate(${pill.x}px, ${pill.y}px)`,
-            width: pill.w,
-            height: pill.h,
+            transform: `translate(${rect.x}px, ${rect.y}px)`,
+            width: rect.w,
+            height: rect.h,
           }}
         />
       )}
@@ -93,7 +51,7 @@ const SlidingNav: React.FC<SlidingNavProps> = ({
           type="button"
           role="tab"
           aria-selected={item.key === activeKey}
-          data-nav-key={item.key}
+          data-pill-key={item.key}
           className={`sliding-nav-item${item.key === activeKey ? ' active' : ''}`}
           onClick={() => onChange(item.key)}
         >

@@ -58,6 +58,7 @@ import {
 import { BrowserOpenURL, EventsOn } from '../../../wailsjs/runtime/runtime'
 import { SDK_CATEGORIES } from '../../constants/sdk'
 import SlidingNav from './SlidingNav'
+import SidebarHeader from '../common/SidebarHeader'
 import { errMsg } from '../../utils/error'
 import { formatBytes } from '../../utils/format'
 
@@ -1465,14 +1466,17 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
       {contextHolder}
       <div className="settings-layout">
         <div className="settings-nav">
-          <SlidingNav
-            items={tabItems.map((item) => ({
-              key: item.key,
-              label: item.label,
-            }))}
-            activeKey={activeTab}
-            onChange={setActiveTab}
-          />
+          <SidebarHeader />
+          <div className="settings-nav-list">
+            <SlidingNav
+              items={tabItems.map((item) => ({
+                key: item.key,
+                label: item.label,
+              }))}
+              activeKey={activeTab}
+              onChange={setActiveTab}
+            />
+          </div>
         </div>
         <div className="settings-body">{activeTabItem.children}</div>
       </div>
