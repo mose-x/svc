@@ -27,6 +27,13 @@
     "refresh": "Refresh",
     "projects": "Projects"
   },
+  "menu": {
+    "home": "Home",
+    "system": "System packages",
+    "projects": "Project packages",
+    "settings": "Settings",
+    "refresh": "Refresh"
+  },
   "categories": {
     "runtime": "Runtime & Languages",
     "build": "Build Tools",

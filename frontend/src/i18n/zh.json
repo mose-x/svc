@@ -27,6 +27,13 @@
     "refresh": "刷新",
     "projects": "项目"
   },
+  "menu": {
+    "home": "主页",
+    "system": "系统包管理",
+    "projects": "项目包管理",
+    "settings": "设置",
+    "refresh": "刷新"
+  },
   "categories": {
     "runtime": "运行时 & 语言",
     "build": "构建工具",
