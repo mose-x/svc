@@ -81,6 +81,14 @@ const (
 	// not be imported; this one is about the machine, and it fires before
 	// anything is downloaded.
 	ManagedSdk Code = "managed-sdk"
+	// ProjectHomeRefused is raised when a project operation would treat the
+	// user's home directory as a project: $HOME/.svc.toml would pin every
+	// terminal on the machine, and $HOME is nobody's repository.
+	ProjectHomeRefused Code = "project-home-refused"
+	// ProjectNotRegistered is raised by `svc project remove` for a directory
+	// that is not in the project registry, so a mistyped path is visible
+	// instead of a silent success.
+	ProjectNotRegistered Code = "project-not-registered"
 )
 
 // New builds the marked error. params may be nil; values are interpolated

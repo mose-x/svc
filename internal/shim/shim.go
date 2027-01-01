@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"svc/internal/project"
 )
 
 // ShimConfig is the shims.json structure that maps commands to SDK types
@@ -141,9 +143,11 @@ func Run() {
 		os.Exit(1)
 	}
 
-	version, err := loadActiveVersion(svcHome, sdkType)
+	homeDir, _ := os.UserHomeDir()
+	cwd, _ := os.Getwd()
+	version, pinFile, err := resolveVersion(svcHome, sdkType, cwd, homeDir)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "shim: cannot load active version: %v\n", err)
+		fmt.Fprintf(os.Stderr, "shim: %v\n", err)
 		os.Exit(1)
 	}
 	if version == "" {
@@ -152,6 +156,15 @@ func Run() {
 	}
 
 	versionDir := filepath.Join(svcHome, sdkType, version)
+	// A project pin whose version is not installed is a hard error. Falling
+	// back to the global version here would run a toolchain the project
+	// explicitly did not ask for -- the one outcome a pin exists to prevent.
+	if pinFile != "" {
+		if info, statErr := os.Stat(versionDir); statErr != nil || !info.IsDir() {
+			fmt.Fprintf(os.Stderr, "shim: %s\n", missingPinMessage(sdkType, version, pinFile))
+			os.Exit(1)
+		}
+	}
 
 	realBinary := resolveRealBinaryMulti(versionDir, sdkCfg.BinDirs, inv.Command)
 	if realBinary == "" {
@@ -362,6 +375,36 @@ func loadShimConfig(svcHome string) (*ShimConfig, error) {
 		return nil, err
 	}
 	return &cfg, nil
+}
+
+// resolveVersion picks the version one shim invocation should run: the
+// project pin when the working directory is governed by a .svc.toml that pins
+// sdkType, the globally active version otherwise. pinFile is the .svc.toml
+// that pinned it, empty when the answer is the global one.
+//
+// A malformed .svc.toml is an error rather than a reason to fall back: the
+// project asked for a specific version and running a different one silently
+// is worse than refusing to run.
+func resolveVersion(svcHome, sdkType, cwd, homeDir string) (version, pinFile string, err error) {
+	global, err := loadActiveVersion(svcHome, sdkType)
+	if err != nil {
+		return "", "", fmt.Errorf("cannot load active version: %w", err)
+	}
+	pinned, file, err := project.Lookup(cwd, homeDir, sdkType)
+	if err != nil {
+		return "", file, err
+	}
+	if pinned != "" {
+		return pinned, file, nil
+	}
+	return global, "", nil
+}
+
+// missingPinMessage is the refusal printed when a project pins a version that
+// is not installed, with the exact command that installs it.
+func missingPinMessage(sdkType, version, pinFile string) string {
+	return fmt.Sprintf("%s %s is pinned by %s but is not installed. Run: svc install %s %s",
+		sdkType, version, pinFile, sdkType, version)
 }
 
 func loadActiveVersion(svcHome string, sdkType string) (string, error) {

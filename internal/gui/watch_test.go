@@ -4,11 +4,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"svc/internal/cli"
+	"svc/internal/project"
 	"svc/internal/wailsrt"
 )
 
@@ -37,8 +39,13 @@ func (f *watchFakeRT) count() int {
 func TestStateSnapshotDetectsChanges(t *testing.T) {
 	home, svc := t.TempDir(), t.TempDir()
 	a := stateSnapshot(home, svc)
-	if a != [4]int64{} {
-		t.Fatalf("missing files must contribute zero, got %v", a)
+	if len(a) != 5 {
+		t.Fatalf("snapshot has %d entries, want the five shared state files", len(a))
+	}
+	for i, v := range a {
+		if v != 0 {
+			t.Fatalf("missing files must contribute zero, got %v at %d", v, i)
+		}
 	}
 	if err := os.MkdirAll(filepath.Join(home, ".svc"), 0755); err != nil {
 		t.Fatal(err)
@@ -47,11 +54,50 @@ func TestStateSnapshotDetectsChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := stateSnapshot(home, svc)
-	if b == a {
+	if slices.Equal(b, a) {
 		t.Fatal("a written config.json did not change the snapshot")
 	}
-	if b != stateSnapshot(home, svc) {
+	if !slices.Equal(b, stateSnapshot(home, svc)) {
 		t.Fatal("snapshot not stable without writes")
+	}
+}
+
+// TestStateSnapshotWatchesRegisteredProjectFiles is the half that keeps a
+// hand-edited (or `svc use`-written) .svc.toml from going unnoticed: the
+// registry file itself AND the pin file of every registered project are in
+// the vector, so either one changing wakes the window.
+func TestStateSnapshotWatchesRegisteredProjectFiles(t *testing.T) {
+	home, svc := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, ".svc"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(home, "repo")
+	if err := os.MkdirAll(repo, 0755); err != nil {
+		t.Fatal(err)
+	}
+	// Registering the project changes the snapshot (projects.json appears).
+	before := stateSnapshot(home, svc)
+	if err := project.NewRegistry(svc).Add(repo); err != nil {
+		t.Fatal(err)
+	}
+	registered := stateSnapshot(home, svc)
+	if len(registered) != len(before)+1 {
+		t.Fatalf("snapshot grew to %d entries, want one more for the project's .svc.toml", len(registered))
+	}
+	if slices.Equal(registered, before) {
+		t.Fatal("registering a project did not change the snapshot")
+	}
+	// Writing the pin file changes it again.
+	pin := filepath.Join(repo, project.FileName)
+	if err := os.WriteFile(pin, []byte("nodejs = \"20.11.0\"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	pinned := stateSnapshot(home, svc)
+	if slices.Equal(pinned, registered) {
+		t.Fatal("writing a project's .svc.toml did not change the snapshot")
+	}
+	if pinned[len(pinned)-1] == 0 {
+		t.Fatal("the project's .svc.toml mtime was not recorded")
 	}
 }
 

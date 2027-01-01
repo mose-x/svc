@@ -80,6 +80,12 @@ type ExecuteInput struct {
 	// settles so a running GUI learns the shared state changed. Nil in tests
 	// and in help-only callers that must not touch the real home.
 	NotifyStateChange func()
+	// Cwd overrides the working directory project lookups resolve against
+	// (the .svc.toml discovery of `svc use` and the --project views). Empty
+	// means os.Getwd. Tests set it so a case can stand inside a repository
+	// without changing the process's own directory, which would break every
+	// guard that reads the repository through a relative path.
+	Cwd string
 }
 
 // Execute runs one CLI invocation and returns the process exit code. It never
@@ -157,6 +163,21 @@ func scanLangFlag(args []string) string {
 		}
 	}
 	return ""
+}
+
+// cwd is the directory project lookups resolve against: the ExecuteInput
+// override when a caller supplied one, the process working directory
+// otherwise. An unreadable working directory yields "", which every project
+// lookup treats as "no project".
+func (r *runner) cwd() string {
+	if r.in.Cwd != "" {
+		return r.in.Cwd
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	return dir
 }
 
 // T renders a catalog key while the command tree is being built (Short, Long,

@@ -56,6 +56,9 @@ var codeExitCodes = map[string]int{
 	// The list was never fetched and --offline forbade fetching it, so there
 	// is nothing to report; dropping --offline is how the caller acts on it.
 	"no-cached-versions": ExitNotFound,
+	// The directory is not in the project registry -- a path the command was
+	// pointed at that is not there, the same class as a missing version.
+	"project-not-registered": ExitNotFound,
 
 	// Integrity: something was found but did not pass a check. Retrying is
 	// pointless until the download or the tree is repaired.
@@ -79,6 +82,7 @@ var codeExitCodes = map[string]int{
 	"protected-dir":           ExitUsage,
 	"managed-dir":             ExitUsage,
 	"managed-sdk":             ExitUsage,
+	"project-home-refused":    ExitUsage,
 	"jdk-required":            ExitUsage,
 	"target-exists":           ExitUsage,
 	"nested-dirs":             ExitUsage,

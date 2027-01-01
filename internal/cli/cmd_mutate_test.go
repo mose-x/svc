@@ -1164,15 +1164,15 @@ func TestMutatingCommandsRejectTheWrongArity(t *testing.T) {
 	}
 }
 
-func TestSwitchCommandIsAlsoUseAndUninstallIsAlsoRm(t *testing.T) {
+func TestUninstallIsAlsoRm(t *testing.T) {
 	skipOnWindowsRegistryWrites(t)
 	var home string
 	seed := func(h string) {
 		home = h
 		seedGoVersion(h, "1.22.0", "1.23.0")
 	}
-	if code, s := pipedRun(t, seed, "use", goSdk, "1.23.0", "--yes"); code != ExitOK {
-		t.Fatalf("svc use = exit %d, want %d; stderr:\n%s", code, ExitOK, s.stderr)
+	if code, s := pipedRun(t, seed, "switch", goSdk, "1.23.0", "--yes"); code != ExitOK {
+		t.Fatalf("svc switch = exit %d, want %d; stderr:\n%s", code, ExitOK, s.stderr)
 	}
 	code, s := runHome(t, home, "--json", "rm", goSdk, "1.22.0", "--yes")
 	if code != ExitOK {
