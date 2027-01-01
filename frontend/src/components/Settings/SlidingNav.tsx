@@ -1,17 +1,15 @@
 import { useRef } from 'react'
 import { useSlidingPill } from '../common/useSlidingPill'
 
-// The settings page's section nav: a stack of labels with a translucent
-// "pill" that slides from the old item to the new one when you pick another
-// section (and turns into a horizontal pill when the narrow-window media
-// query lays the nav out as a top row -- see .sliding-nav in App.css).
-//
-// The measuring lives in useSlidingPill: the same hook drives the SDK list on
-// the detail page and the Projects list, so all three left columns share one
-// slide.
+// The settings page's section nav. It is built from the same parts as the SDK
+// list on the detail page -- a 36px tinted icon chip, a 14px label, the same
+// row padding and margins -- with a pill that slides from the old row to the
+// new one when another section is picked (see .sliding-nav in App.css).
 export interface SlidingNavItem {
   key: string
-  label: React.ReactNode
+  label: string
+  icon: React.ReactNode
+  color: string
 }
 
 interface SlidingNavProps {
@@ -55,7 +53,13 @@ const SlidingNav: React.FC<SlidingNavProps> = ({
           className={`sliding-nav-item${item.key === activeKey ? ' active' : ''}`}
           onClick={() => onChange(item.key)}
         >
-          {item.label}
+          <span
+            className="sdk-item-icon"
+            style={{ background: `${item.color}22`, color: item.color }}
+          >
+            {item.icon}
+          </span>
+          <span className="sliding-nav-label">{item.label}</span>
         </button>
       ))}
     </div>

@@ -3,6 +3,7 @@ import { Alert, App, Button, Empty, Popconfirm, Select, Spin, Tag } from 'antd'
 import {
   DeleteOutlined,
   FolderAddOutlined,
+  FolderOutlined,
   PlusOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +21,17 @@ import { sdkDisplayNames } from '../../constants/sdk'
 import { ProjectView } from '../../types/project'
 import { SdkStatus } from '../../types/sdk'
 import { useSlidingPill } from '../common/useSlidingPill'
+import SidebarHeader from '../common/SidebarHeader'
+
+// The dot in the project list uses the SDK list's dot language: green when
+// every pinned version is installed, red when a pin is missing or the project
+// cannot be read, yellow when the project pins nothing yet.
+function projectStatusClass(view: ProjectView): string {
+  if (view.error) return 'not-configured'
+  if (view.sdks.some((r) => r.missing)) return 'not-configured'
+  if (Object.keys(view.pins).length === 0) return 'path-only'
+  return 'configured'
+}
 
 interface ProjectsPageProps {
   statuses: SdkStatus[]
@@ -193,208 +205,224 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
 
   return (
     <div className="projects-page">
-      <div className="projects-header">
-        <div>
-          <h2>{t('project.title')}</h2>
-          <p className="projects-hint">{t('project.hint')}</p>
-        </div>
-        <Button icon={<FolderAddOutlined />} onClick={handleAdd}>
-          {t('project.add')}
-        </Button>
-      </div>
-
-      {projects.length === 0 ? (
-        <div className="projects-empty">
-          <Empty description={t('project.empty')} />
-        </div>
-      ) : (
-        <div className="projects-body">
-          <div className="project-list" ref={listRef}>
-            {pill.rect && (
+      <div className="projects-body">
+        <div className="project-list" ref={listRef}>
+          <SidebarHeader />
+          {pill.rect && (
+            <span
+              aria-hidden="true"
+              className={`sliding-pill${pill.animated ? '' : ' no-anim'}`}
+              style={{
+                transform: `translate(${pill.rect.x}px, ${pill.rect.y}px)`,
+                width: pill.rect.w,
+                height: pill.rect.h,
+              }}
+            />
+          )}
+          {projects.map((p) => (
+            <div
+              key={p.path}
+              role="button"
+              tabIndex={0}
+              data-pill-key={p.path}
+              className={`project-item ${p.path === selected ? 'active' : ''}`}
+              onClick={() => setSelected(p.path)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  setSelected(p.path)
+                }
+              }}
+            >
               <span
-                aria-hidden="true"
-                className={`sliding-pill${pill.animated ? '' : ' no-anim'}`}
-                style={{
-                  transform: `translate(${pill.rect.x}px, ${pill.rect.y}px)`,
-                  width: pill.rect.w,
-                  height: pill.rect.h,
-                }}
-              />
-            )}
-            {projects.map((p) => (
-              <div
-                key={p.path}
-                role="button"
-                tabIndex={0}
-                data-pill-key={p.path}
-                className={`project-item ${p.path === selected ? 'active' : ''}`}
-                onClick={() => setSelected(p.path)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setSelected(p.path)
-                  }
-                }}
+                className="sdk-item-icon"
+                style={{ background: '#1677ff22', color: '#1677ff' }}
               >
+                <FolderOutlined />
+              </span>
+              <div className="sdk-item-info">
                 <div className="project-item-name">{p.name}</div>
                 <div className="project-item-path">{p.path}</div>
               </div>
-            ))}
+              <span className={`sdk-item-status ${projectStatusClass(p)}`} />
+            </div>
+          ))}
+        </div>
+
+        <div className="projects-main">
+          <div className="projects-header">
+            <div>
+              <h2>{t('project.title')}</h2>
+              <p className="projects-hint">{t('project.hint')}</p>
+            </div>
+            <Button icon={<FolderAddOutlined />} onClick={handleAdd}>
+              {t('project.add')}
+            </Button>
           </div>
 
-          {selectedView && (
-            <div className="project-detail">
-              <div className="project-detail-header">
-                <div className="project-detail-titles">
-                  <div className="project-detail-path">{selectedView.path}</div>
-                  <div className="project-detail-file">
-                    {selectedView.hasFile
-                      ? selectedView.file
-                      : t('project.noFile')}
+          {projects.length === 0 ? (
+            <div className="projects-empty">
+              <Empty description={t('project.empty')} />
+            </div>
+          ) : (
+            selectedView && (
+              <div className="project-detail">
+                <div className="project-detail-header">
+                  <div className="project-detail-titles">
+                    <div className="project-detail-path">
+                      {selectedView.path}
+                    </div>
+                    <div className="project-detail-file">
+                      {selectedView.hasFile
+                        ? selectedView.file
+                        : t('project.noFile')}
+                    </div>
                   </div>
+                  <Popconfirm
+                    title={t('project.confirmRemove', {
+                      path: selectedView.path,
+                    })}
+                    description={t('project.confirmRemoveDesc')}
+                    okText={t('app.confirm')}
+                    cancelText={t('app.cancel')}
+                    onConfirm={() => handleRemove(selectedView)}
+                  >
+                    <Button danger size="small" icon={<DeleteOutlined />}>
+                      {t('project.remove')}
+                    </Button>
+                  </Popconfirm>
                 </div>
-                <Popconfirm
-                  title={t('project.confirmRemove', {
-                    path: selectedView.path,
-                  })}
-                  description={t('project.confirmRemoveDesc')}
-                  okText={t('app.confirm')}
-                  cancelText={t('app.cancel')}
-                  onConfirm={() => handleRemove(selectedView)}
-                >
-                  <Button danger size="small" icon={<DeleteOutlined />}>
-                    {t('project.remove')}
-                  </Button>
-                </Popconfirm>
-              </div>
 
-              {selectedView.error && (
-                <Alert
-                  type="error"
-                  showIcon
-                  message={selectedView.error}
-                  style={{ marginTop: 12 }}
-                />
-              )}
+                {selectedView.error && (
+                  <Alert
+                    type="error"
+                    showIcon
+                    message={selectedView.error}
+                    style={{ marginTop: 12 }}
+                  />
+                )}
 
-              {pinnedSdks.length === 0 ? (
-                <div className="project-no-pins">{t('project.noPins')}</div>
-              ) : (
-                <div className="project-pin-list">
-                  {pinnedSdks.map((res) => {
-                    const installed = installedOf(res.sdk)
-                    const displayName =
-                      sdkDisplayNames[res.sdk] || res.displayName
-                    const versions = installed.includes(res.projectVersion)
-                      ? installed
-                      : [res.projectVersion, ...installed]
-                    return (
-                      <div className="project-pin-row" key={res.sdk}>
-                        <div className="project-pin-sdk">
-                          <div className="project-pin-name">{displayName}</div>
-                          <div className="project-pin-global">
-                            {`${t('project.columnGlobal')}: ${
-                              res.globalVersion || t('project.stateNone')
-                            }`}
+                {pinnedSdks.length === 0 ? (
+                  <div className="project-no-pins">{t('project.noPins')}</div>
+                ) : (
+                  <div className="project-pin-list">
+                    {pinnedSdks.map((res) => {
+                      const installed = installedOf(res.sdk)
+                      const displayName =
+                        sdkDisplayNames[res.sdk] || res.displayName
+                      const versions = installed.includes(res.projectVersion)
+                        ? installed
+                        : [res.projectVersion, ...installed]
+                      return (
+                        <div className="project-pin-row" key={res.sdk}>
+                          <div className="project-pin-sdk">
+                            <div className="project-pin-name">
+                              {displayName}
+                            </div>
+                            <div className="project-pin-global">
+                              {`${t('project.columnGlobal')}: ${
+                                res.globalVersion || t('project.stateNone')
+                              }`}
+                            </div>
                           </div>
-                        </div>
-                        <Select
-                          size="small"
-                          style={{ width: 130 }}
-                          value={res.projectVersion}
-                          options={versions.map((v) => ({
-                            value: v,
-                            label: v,
-                          }))}
-                          onChange={(v) => handlePin(res.sdk, v)}
-                        />
-                        <Tag
-                          color={res.missing ? 'error' : 'success'}
-                          style={{ marginInlineEnd: 0 }}
-                        >
-                          {res.missing
-                            ? t('project.stateMissing')
-                            : t('project.stateInstalled')}
-                        </Tag>
-                        {res.missing && (
-                          <Button
+                          <Select
                             size="small"
-                            type="primary"
-                            onClick={() =>
-                              handleInstall(res.sdk, res.projectVersion)
+                            style={{ width: 130 }}
+                            value={res.projectVersion}
+                            options={versions.map((v) => ({
+                              value: v,
+                              label: v,
+                            }))}
+                            onChange={(v) => handlePin(res.sdk, v)}
+                          />
+                          <Tag
+                            color={res.missing ? 'error' : 'success'}
+                            style={{ marginInlineEnd: 0 }}
+                          >
+                            {res.missing
+                              ? t('project.stateMissing')
+                              : t('project.stateInstalled')}
+                          </Tag>
+                          {res.missing && (
+                            <Button
+                              size="small"
+                              type="primary"
+                              onClick={() =>
+                                handleInstall(res.sdk, res.projectVersion)
+                              }
+                            >
+                              {t('project.install', {
+                                version: res.projectVersion,
+                              })}
+                            </Button>
+                          )}
+                          <Popconfirm
+                            title={t('project.confirmUnpin', {
+                              sdk: displayName,
+                              version: res.projectVersion,
+                              file: pinFileOf(selectedView),
+                            })}
+                            description={t('project.confirmUnpinDesc')}
+                            okText={t('app.confirm')}
+                            cancelText={t('app.cancel')}
+                            onConfirm={() =>
+                              handleUnpin(res.sdk, res.projectVersion)
                             }
                           >
-                            {t('project.install', {
-                              version: res.projectVersion,
-                            })}
-                          </Button>
-                        )}
-                        <Popconfirm
-                          title={t('project.confirmUnpin', {
-                            sdk: displayName,
-                            version: res.projectVersion,
-                            file: pinFileOf(selectedView),
-                          })}
-                          description={t('project.confirmUnpinDesc')}
-                          okText={t('app.confirm')}
-                          cancelText={t('app.cancel')}
-                          onConfirm={() =>
-                            handleUnpin(res.sdk, res.projectVersion)
-                          }
-                        >
-                          <Button size="small" icon={<DeleteOutlined />}>
-                            {t('project.unpin')}
-                          </Button>
-                        </Popconfirm>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
+                            <Button size="small" icon={<DeleteOutlined />}>
+                              {t('project.unpin')}
+                            </Button>
+                          </Popconfirm>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
 
-              {unpinnedSdks.length > 0 && (
-                <div className="project-add-pin">
-                  <Select
-                    placeholder={t('project.pickSdk')}
-                    style={{ width: 150 }}
-                    value={addSdk}
-                    onChange={(v) => {
-                      setAddSdk(v)
-                      setAddVersion(undefined)
-                    }}
-                    options={unpinnedSdks.map((r) => ({
-                      value: r.sdk,
-                      label: sdkDisplayNames[r.sdk] || r.displayName,
-                    }))}
-                  />
-                  <Select
-                    placeholder={t('project.pickVersion')}
-                    style={{ width: 130 }}
-                    value={addVersion}
-                    disabled={!addSdk}
-                    onChange={(v) => setAddVersion(v)}
-                    options={installedOf(addSdk || '').map((v) => ({
-                      value: v,
-                      label: v,
-                    }))}
-                    notFoundContent={t('project.noInstalled')}
-                  />
-                  <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    disabled={!addSdk || !addVersion}
-                    onClick={() =>
-                      addSdk && addVersion && handlePin(addSdk, addVersion)
-                    }
-                  >
-                    {t('project.addPin')}
-                  </Button>
-                </div>
-              )}
-            </div>
+                {unpinnedSdks.length > 0 && (
+                  <div className="project-add-pin">
+                    <Select
+                      placeholder={t('project.pickSdk')}
+                      style={{ width: 150 }}
+                      value={addSdk}
+                      onChange={(v) => {
+                        setAddSdk(v)
+                        setAddVersion(undefined)
+                      }}
+                      options={unpinnedSdks.map((r) => ({
+                        value: r.sdk,
+                        label: sdkDisplayNames[r.sdk] || r.displayName,
+                      }))}
+                    />
+                    <Select
+                      placeholder={t('project.pickVersion')}
+                      style={{ width: 130 }}
+                      value={addVersion}
+                      disabled={!addSdk}
+                      onChange={(v) => setAddVersion(v)}
+                      options={installedOf(addSdk || '').map((v) => ({
+                        value: v,
+                        label: v,
+                      }))}
+                      notFoundContent={t('project.noInstalled')}
+                    />
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      disabled={!addSdk || !addVersion}
+                      onClick={() =>
+                        addSdk && addVersion && handlePin(addSdk, addVersion)
+                      }
+                    >
+                      {t('project.addPin')}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )
           )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

@@ -1107,6 +1107,9 @@ body,
 .project-item {
   position: relative;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 12px;
   border-radius: 8px;
   border: 1px solid transparent;
@@ -1236,7 +1239,7 @@ body,
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
 }
 
 .sliding-pill,
@@ -1273,6 +1276,7 @@ body,
   display: flex;
   align-items: center;
   gap: 12px;
+  margin: 4px 0;
   padding: 12px;
   border: none;
   border-radius: 8px;
@@ -1284,6 +1288,11 @@ body,
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.2s ease;
+}
+
+.sliding-nav-label {
+  flex: 1;
+  min-width: 0;
 }
 
 .sliding-nav-item:hover {
@@ -1327,6 +1336,10 @@ body,
   .sliding-nav {
     flex-direction: row;
     overflow-x: auto;
+  }
+
+  .sliding-nav-item {
+    margin: 0 4px;
   }
 
   .settings-body {

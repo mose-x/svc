@@ -680,12 +680,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   const tabItems = [
     {
       key: 'settings',
-      label: (
-        <span>
-          <SettingOutlined />
-          {t('settings.title')}
-        </span>
-      ),
+      icon: <SettingOutlined />,
+      color: '#1677ff',
+      label: t('settings.title'),
       children: (
         <div className="settings-content">
           {/* Theme */}
@@ -1048,12 +1045,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
     },
     {
       key: 'endpoint',
-      label: (
-        <span>
-          <LinkOutlined />
-          {t('endpoint.title')}
-        </span>
-      ),
+      icon: <LinkOutlined />,
+      color: '#722ed1',
+      label: t('endpoint.title'),
       children: (
         <div className="settings-content">
           <div
@@ -1159,12 +1153,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
     },
     {
       key: 'logs',
-      label: (
-        <span>
-          <FileTextOutlined />
-          {t('logs.title')}
-        </span>
-      ),
+      icon: <FileTextOutlined />,
+      color: '#faad14',
+      label: t('logs.title'),
       children: (
         <div className="settings-content">
           <div className="settings-section">
@@ -1360,12 +1351,9 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
     },
     {
       key: 'about',
-      label: (
-        <span>
-          <InfoCircleOutlined />
-          {t('about.title')}
-        </span>
-      ),
+      icon: <InfoCircleOutlined />,
+      color: '#52c41a',
+      label: t('about.title'),
       children: (
         <div className="settings-content">
           {appInfo && (
@@ -1471,6 +1459,8 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
             <SlidingNav
               items={tabItems.map((item) => ({
                 key: item.key,
+                icon: item.icon,
+                color: item.color,
                 label: item.label,
               }))}
               activeKey={activeTab}
