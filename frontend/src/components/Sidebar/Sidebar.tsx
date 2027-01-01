@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { SdkStatus, SdkType } from '../../types/sdk'
 import {
   ImportOutlined,
@@ -12,7 +13,8 @@ import {
   SDK_CATEGORIES,
   externalManagerName,
 } from '../../constants/sdk'
-import logoImg from '../../assets/logo.png'
+import SidebarHeader from '../common/SidebarHeader'
+import { useSlidingPill } from '../common/useSlidingPill'
 
 // The SDK list column the detail page shows on its left. The global nav that
 // used to live in this header (refresh / home / projects / settings) moved to
@@ -395,29 +397,37 @@ const Sidebar: React.FC<SidebarProps> = ({
   onSelect,
 }) => {
   const { t } = useTranslation()
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const pill = useSlidingPill(
+    listRef,
+    selectedSdk ?? '',
+    statuses.map((s) => s.sdkType).join('|'),
+  )
   const configuredCount = statuses.filter(
     (s) => s.configured || s.pathConfigured,
   ).length
 
   return (
     <div className="sidebar">
-      <div className="sidebar-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <img
-            src={appVersion ? `${logoImg}?v=${appVersion}` : logoImg}
-            alt="logo"
-            className="sidebar-logo"
+      <SidebarHeader
+        appVersion={appVersion}
+        trailing={t('sidebar.configuredCount', {
+          count: configuredCount,
+          total: statuses.length,
+        })}
+      />
+      <div className="sdk-list" ref={listRef} style={{ paddingBottom: 20 }}>
+        {pill.rect && (
+          <span
+            aria-hidden="true"
+            className={`sliding-pill${pill.animated ? '' : ' no-anim'}`}
+            style={{
+              transform: `translate(${pill.rect.x}px, ${pill.rect.y}px)`,
+              width: pill.rect.w,
+              height: pill.rect.h,
+            }}
           />
-          <h1>{t('app.title')}</h1>
-        </div>
-        <p>
-          {t('sidebar.configuredCount', {
-            count: configuredCount,
-            total: statuses.length,
-          })}
-        </p>
-      </div>
-      <div className="sdk-list" style={{ paddingBottom: 20 }}>
+        )}
         {SDK_CATEGORIES.map((cat) => (
           <div key={cat.key} className="sdk-category">
             <div className="category-header">{t(`categories.${cat.key}`)}</div>
@@ -429,6 +439,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   key={status.sdkType}
                   role="button"
                   tabIndex={0}
+                  data-pill-key={status.sdkType}
                   className={`sdk-item ${selectedSdk === status.sdkType ? 'active' : ''}`}
                   // All sidebar entries navigate to the detail page; the
                   // PATH-import action lives in the detail page's import
