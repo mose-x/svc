@@ -294,95 +294,101 @@ func (r *runner) runInstall(action, sdkInput, version string) error {
 func (r *runner) newSwitchCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:               "switch <sdk> <version>",
-		Aliases:           []string{"use"},
 		Short:             r.T("cli.mutate.switch.short", nil),
 		Long:              r.T("cli.mutate.switch.long", nil),
 		Args:              r.exactArgs(2),
 		ValidArgsFunction: r.sdkThenNothing,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			core, err := r.writeCore()
-			if err != nil {
-				return err
-			}
-			kind, err := r.resolveSdk(core, args[0])
-			if err != nil {
-				return err
-			}
-			version := args[1]
-			// Switching re-points the `node` shim at svc's copy, which is the
-			// same fight install is refused for. Uninstall is deliberately not
-			// refused: removing svc's own copy is how a user gets out.
-			if err := core.Installer.ExternalManagerRefusal(string(kind)); err != nil {
-				return err
-			}
-			status, err := core.Installer.GetSdkStatus(string(kind))
-			if err != nil {
-				return err
-			}
-			// Installed-ness is checked before the no-op shortcut, so a config
-			// that points at a deleted directory is reported as the broken state
-			// it is instead of as "already active".
-			if err := requireInstalled(status, version); err != nil {
-				return err
-			}
-			result := MutationResult{
-				Action:  actionSwitch,
-				SdkType: string(kind),
-				Version: version,
-				Active:  true,
-			}
-			if version == status.CurrentVersion {
-				result.Warning = warningAlreadyActive
-				// Same-version switch is the intuitive rescue after pip/npm
-				// installed tools into the active version: reconcile the shims
-				// instead of being a pure no-op (shim gap report P2).
-				var added, removed []string
-				if err := r.withOpLock(core, func() error {
-					var err error
-					added, removed, err = core.Installer.RescanShims(string(kind))
-					return err
-				}); err != nil {
-					return err
-				}
-				report := MutationReport{
-					Result:  result,
-					Warning: r.printer.T("cli.alreadyActive", map[string]string{"version": version}),
-				}
-				if len(added) > 0 || len(removed) > 0 {
-					report.Hint = r.printer.T("cli.shimsRescanned", map[string]string{
-						"added":   strconv.Itoa(len(added)),
-						"removed": strconv.Itoa(len(removed)),
-					})
-				}
-				return r.reportMutation(report)
-			}
-
-			if err := r.confirmMutation(
-				r.printer.T("detail.switchConfirm", map[string]string{
-					"sdk":     status.DisplayName,
-					"version": version,
-				}),
-				r.printer.T("detail.switchConfirmDesc", nil),
-			); err != nil {
-				return err
-			}
-			if err := r.withOpLock(core, func() error {
-				return core.Installer.SwitchVersion(string(kind), version)
-			}); err != nil {
-				return err
-			}
-
-			// The reopen hint is the GUI's second toast. It is a Hint rather
-			// than part of the summary because it is about the user's shell and
-			// not about the switch, and because output.go reserves Note for
-			// exactly this sentence.
-			return r.reportMutation(MutationReport{
-				Result:  result,
-				Summary: r.printer.T("detail.switchSuccess", map[string]string{"version": version}),
-				Hint:    r.printer.T("detail.reopenTerminalHint", nil),
-			})
+			return r.runSwitch(args[0], args[1])
 		},
 	}
+}
+
+// runSwitch is the body of `svc switch` and of `svc use --global`, which is the
+// same operation under the spelling that names the global scope explicitly.
+// `switch` itself is global-only: writing a project pin is `svc use`, a
+// different command with a different file to write.
+func (r *runner) runSwitch(sdkInput, version string) error {
+	core, err := r.writeCore()
+	if err != nil {
+		return err
+	}
+	kind, err := r.resolveSdk(core, sdkInput)
+	if err != nil {
+		return err
+	}
+	// Switching re-points the `node` shim at svc's copy, which is the
+	// same fight install is refused for. Uninstall is deliberately not
+	// refused: removing svc's own copy is how a user gets out.
+	if err := core.Installer.ExternalManagerRefusal(string(kind)); err != nil {
+		return err
+	}
+	status, err := core.Installer.GetSdkStatus(string(kind))
+	if err != nil {
+		return err
+	}
+	// Installed-ness is checked before the no-op shortcut, so a config
+	// that points at a deleted directory is reported as the broken state
+	// it is instead of as "already active".
+	if err := requireInstalled(status, version); err != nil {
+		return err
+	}
+	result := MutationResult{
+		Action:  actionSwitch,
+		SdkType: string(kind),
+		Version: version,
+		Active:  true,
+	}
+	if version == status.CurrentVersion {
+		result.Warning = warningAlreadyActive
+		// Same-version switch is the intuitive rescue after pip/npm
+		// installed tools into the active version: reconcile the shims
+		// instead of being a pure no-op (shim gap report P2).
+		var added, removed []string
+		if err := r.withOpLock(core, func() error {
+			var err error
+			added, removed, err = core.Installer.RescanShims(string(kind))
+			return err
+		}); err != nil {
+			return err
+		}
+		report := MutationReport{
+			Result:  result,
+			Warning: r.printer.T("cli.alreadyActive", map[string]string{"version": version}),
+		}
+		if len(added) > 0 || len(removed) > 0 {
+			report.Hint = r.printer.T("cli.shimsRescanned", map[string]string{
+				"added":   strconv.Itoa(len(added)),
+				"removed": strconv.Itoa(len(removed)),
+			})
+		}
+		return r.reportMutation(report)
+	}
+
+	if err := r.confirmMutation(
+		r.printer.T("detail.switchConfirm", map[string]string{
+			"sdk":     status.DisplayName,
+			"version": version,
+		}),
+		r.printer.T("detail.switchConfirmDesc", nil),
+	); err != nil {
+		return err
+	}
+	if err := r.withOpLock(core, func() error {
+		return core.Installer.SwitchVersion(string(kind), version)
+	}); err != nil {
+		return err
+	}
+
+	// The reopen hint is the GUI's second toast. It is a Hint rather
+	// than part of the summary because it is about the user's shell and
+	// not about the switch, and because output.go reserves Note for
+	// exactly this sentence.
+	return r.reportMutation(MutationReport{
+		Result:  result,
+		Summary: r.printer.T("detail.switchSuccess", map[string]string{"version": version}),
+		Hint:    r.printer.T("detail.reopenTerminalHint", nil),
+	})
 }
 
 func (r *runner) newUninstallCommand() *cobra.Command {

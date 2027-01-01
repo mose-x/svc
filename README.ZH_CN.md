@@ -181,12 +181,25 @@ shim 跟随 SDK bin 目录的实际内容，而不只是安装时的快照：之
 |---|---|
 | `svc versions <sdk>` | 可安装的版本，标注最新、已装、当前激活与 LTS。支持 `--lts`、`--limit N`、`--offline`、`--refresh` |
 | `svc install <sdk> <version>` | 下载、校验并激活。激活不是可选项——安装同时会把 shim 指向新版本 |
-| `svc switch <sdk> <version>`（`use`） | 把 shim 与环境变量指向已安装的版本。之后需要重开终端。切到已激活的版本不再空操作，而是把 shim 与 bin 目录对齐 |
+| `svc switch <sdk> <version>` | 把 shim 与环境变量指向已安装的版本——全局默认版本，对所有目录生效。之后需要重开终端。切到已激活的版本不再空操作，而是把 shim 与 bin 目录对齐 |
 | `svc reinstall <sdk> <version>` | 重新下载已安装的版本并覆盖其目录。该版本必须已经安装 |
 | `svc uninstall <sdk> <version>`（`rm`） | 删除某个版本的目录。允许卸载当前激活版本，会给出警告并退出 0 |
 | `svc import <sdk> [<path>]` | 把压缩包或目录拷进 SVC 存储，检测其版本并激活 |
 | `svc import <sdk> --from-path` | 导入该 SDK 命令当前在系统 PATH 上解析到的那一份 |
 | `svc doctor` | 跑完所有自检，修好一次启动能修的，其余如实报告。会把 shim 与激活版本的 bin 目录对齐（补后装工具、清 stale 条目）并报告修了什么。有异常时退出 1 |
+
+**项目**
+
+仓库可以在根目录放一份 `.svc.toml` 来固定 SDK 版本——每行一个 `nodejs = "20.11.0"`。从当前目录逐级向上找到最近的一份，遇到所属 git 根就停；用户主目录永远不算项目。在该目录里，shim 解析固定的版本并注入那个版本的环境变量，所以 `node -v` 打印的就是文件里写的版本。固定了一个没装的版本是硬错误——绝不回退到全局版本。
+
+| 命令 | 作用 |
+|---|---|
+| `svc use <sdk> <version>` | 把已安装的版本固定到当前项目的 `.svc.toml`（没有就建在当前目录）。`--project <dir>` 指定另一个项目，`--global` 等于 `svc switch`，`--unset` 删除固定 |
+| `svc project list`（`ls`） | 每个已登记的项目及它固定的版本 |
+| `svc project add <dir>` | 把目录登记进窗口的项目页。只登记——不会在目录里创建任何文件 |
+| `svc project remove <dir>`（`rm`） | 取消登记。仓库里的 `.svc.toml` 原样保留 |
+
+`svc list`、`svc status`、`svc current`、`svc dir`、`svc versions` 默认仍回答全局配置；给它们任意一个加 `--project` 就切换到项目视图（项目固定、全局版本、生效版本、来源）。在终端里，如果有 `.svc.toml` 管着当前目录，这些命令会在 stderr 提示一行，免得全局答案看起来和 shim 实际运行的版本矛盾。
 
 **包管理器与 npm**
 
@@ -244,7 +257,7 @@ shim 跟随 SDK bin 目录的实际内容，而不只是安装时的快照：之
 
 ### 并发
 
-所有会改动 SVC 所管内容的命令——`install`、`reinstall`、`switch`、`uninstall`、`import`、`clean tmp`、`clean inactive`、`pkg` 下的各类变更、`settings set`、`settings token`、`endpoints set`、`endpoints unset`、`self update`、`self rollback`——在动 `config.json`、`shims.json` 或 shell rc 之前，都会对 SVC 目录取一把跨进程锁。因此终端与开着的窗口之间是排队执行，而不是互相竞争。默认行为是等待，并在 stderr 上说明；加 `--no-wait` 则直接以退出码 7 失败。
+所有会改动 SVC 所管内容的命令——`install`、`reinstall`、`switch`、`use`、`project add`、`project remove`、`uninstall`、`import`、`clean tmp`、`clean inactive`、`pkg` 下的各类变更、`settings set`、`settings token`、`endpoints set`、`endpoints unset`、`self update`、`self rollback`——在动 `config.json`、`shims.json` 或 shell rc 之前，都会对 SVC 目录取一把跨进程锁。因此终端与开着的窗口之间是排队执行，而不是互相竞争。默认行为是等待，并在 stderr 上说明；加 `--no-wait` 则直接以退出码 7 失败。
 
 日志类命令是例外，不取锁：它们只动日志目录，每个 SVC 进程都独立往里写，而在一个正在运行的进程脚下被删掉的日志文件会被重新创建。
 

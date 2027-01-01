@@ -31,7 +31,7 @@ SVC directory and prompt unless `--yes` is given.
 | Command | What it does |
 |---|---|
 | `svc install <sdk> <version>` | **writes** — download, verify and activate. Activation is not optional |
-| `svc switch <sdk> <version>` (`use`) | **writes** — point the shims and environment at an installed version. Reopen the terminal afterwards |
+| `svc switch <sdk> <version>` | **writes** — point the shims and environment at an installed version (the global default for every directory). Reopen the terminal afterwards |
 | `svc reinstall <sdk> <version>` | **writes** — re-download an installed version over itself. The version must already be installed |
 | `svc uninstall <sdk> <version>` (`rm`) | **writes** — delete one version's directory. Uninstalling the active version is allowed, warns, and exits 0 |
 | `svc import <sdk> [<path>]` | **writes** — copy an archive or a directory into the store, detect its version, activate it |
@@ -40,6 +40,30 @@ SVC directory and prompt unless `--yes` is given.
 `svc install nodejs`, `svc reinstall nodejs` and `svc switch nodejs` are refused
 with exit 2 when nvm, nvm-rust or nvm-windows owns the machine. `svc uninstall
 nodejs` and `svc clean inactive nodejs` are not.
+
+## Projects
+
+A repository pins SDK versions in a `.svc.toml` at its root: one
+`sdk = "version"` per line, nothing else. The nearest file walking up from the
+working directory wins, stopping at the enclosing git root; `$HOME` is never a
+project. Inside that directory the shims run the pinned version and inject its
+environment variables. A pinned version that is not installed is a hard error —
+the shim refuses rather than falling back to the global version.
+
+| Command | What it does |
+|---|---|
+| `svc use <sdk> <version>` | **writes** — pin an installed version in the current project's `.svc.toml` (created in the working directory when there is none). `--project <dir>` targets another project; `--global` is `svc switch`; `--unset` removes a pin |
+| `svc project` | The group: manage the projects the window lists |
+| `svc project list` (`ls`) | Every registered project and the versions it pins |
+| `svc project add <dir>` | **writes** — register a directory. It only registers: no file is created inside it |
+| `svc project remove <dir>` (`rm`) | **writes** — unregister a directory. The `.svc.toml` in the repository is left alone |
+
+The read commands answer for the global configuration unless `--project` is
+given: `svc list --project`, `svc current [sdk] --project`,
+`svc status <sdk> --project`, `svc dir <sdk> --project` and
+`svc versions <sdk> --project` report the project pin, the global version, the
+effective version and where it came from. At a terminal a note on stderr says
+when a `.svc.toml` governs the working directory.
 
 ## Package managers and npm
 

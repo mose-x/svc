@@ -22,6 +22,7 @@ var mutatingBindings = []string{
 	"InstallGlobalPackage", "UninstallGlobalPackage", "UpdateGlobalPackage",
 	"InstallSdk", "SwitchVersion",
 	"ImportLocalSdk", "ImportSdk", "ImportPathSdk",
+	"AddProject", "RemoveProject", "SetProjectPin", "UnsetProjectPin",
 }
 
 func TestEveryMutatingBindingTakesTheOpLock(t *testing.T) {

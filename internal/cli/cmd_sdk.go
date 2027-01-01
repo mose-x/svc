@@ -1,11 +1,15 @@
 package cli
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"svc/internal/appcore"
+	"svc/internal/apperr"
+	"svc/internal/project"
 	"svc/internal/sdk"
 )
 
@@ -23,7 +27,8 @@ const placeholderNone = "-"
 // making --json and the table disagree about what the command reports.
 // `svc conflicts <sdk>` and `svc status <sdk>` are where conflicts live.
 func (r *runner) newListCommand() *cobra.Command {
-	return &cobra.Command{
+	var projectMode bool
+	command := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
 		Short:   r.T("cli.sdk.list.short", nil),
@@ -34,14 +39,35 @@ func (r *runner) newListCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if projectMode {
+				return r.reportProjectView(core)
+			}
 			statuses := core.Installer.GetAllSdkStatus()
 			if err := r.printer.JSON(statuses); err != nil {
 				return err
 			}
 			r.printStatusTable(statuses)
+			r.noteProjectContext(core)
 			return nil
 		},
 	}
+	r.addProjectFlag(command, &projectMode)
+	return command
+}
+
+// reportProjectView prints the --project answer of a read command: the view of
+// the project governing the working directory, as JSON in JSON mode and as the
+// project table otherwise.
+func (r *runner) reportProjectView(core *appcore.Core) error {
+	view, err := r.projectViewForCWD(core)
+	if err != nil {
+		return err
+	}
+	if err := r.printer.JSON(view); err != nil {
+		return err
+	}
+	r.printProjectView(view)
+	return nil
 }
 
 // printStatusTable renders the shared SDK/status table used by `list` and by
@@ -131,7 +157,8 @@ type StatusResult struct {
 }
 
 func (r *runner) newStatusCommand() *cobra.Command {
-	return &cobra.Command{
+	var projectMode bool
+	command := &cobra.Command{
 		Use:               "status <sdk>",
 		Short:             r.T("cli.sdk.status.short", nil),
 		Long:              r.T("cli.sdk.status.long", nil),
@@ -145,6 +172,9 @@ func (r *runner) newStatusCommand() *cobra.Command {
 			kind, err := r.resolveSdk(core, args[0])
 			if err != nil {
 				return err
+			}
+			if projectMode {
+				return r.reportProjectResolution(core, kind)
 			}
 			status, err := core.Installer.GetSdkStatus(string(kind))
 			if err != nil {
@@ -164,8 +194,75 @@ func (r *runner) newStatusCommand() *cobra.Command {
 				return err
 			}
 			r.printStatus(result)
+			r.noteProjectContext(core)
 			return nil
 		},
+	}
+	r.addProjectFlag(command, &projectMode)
+	return command
+}
+
+// reportProjectResolution is `svc status <sdk> --project`: one SDK's project
+// resolution -- the pin, the global version, which one wins and whether it is
+// on disk -- as the JSON document and as a KeyValue block.
+func (r *runner) reportProjectResolution(core *appcore.Core, kind sdk.SdkType) error {
+	view, err := r.projectViewForCWD(core)
+	if err != nil {
+		return err
+	}
+	res, ok := resolutionFor(view, string(kind))
+	if !ok {
+		return apperr.New(apperr.UnknownSdkType, map[string]string{"sdk": string(kind)})
+	}
+	if err := r.printer.JSON(res); err != nil {
+		return err
+	}
+	r.printProjectResolution(res)
+	return nil
+}
+
+// printProjectResolution renders one Resolution as a KeyValue block.
+func (r *runner) printProjectResolution(res project.Resolution) {
+	pairs := []Pair{
+		{Key: r.printer.T("path.sdkColumn", nil), Value: res.DisplayName},
+		{Key: r.printer.T("project.columnProject", nil), Value: orNone(res.ProjectVersion)},
+		{Key: r.printer.T("project.columnGlobal", nil), Value: orNone(res.GlobalVersion)},
+		{Key: r.printer.T("project.columnEffective", nil), Value: orNone(res.EffectiveVersion)},
+		{Key: r.printer.T("project.columnSource", nil), Value: r.projectSourceLabel(res.Source)},
+		{Key: r.printer.T("cli.columnState", nil), Value: r.projectStateLabel(res)},
+	}
+	r.printer.KeyValue(pairs)
+	if res.Missing {
+		r.printer.Blank()
+		r.printer.Line("%s", r.printer.Paint(r.printer.T("project.missingPin", map[string]string{
+			"sdk":     res.SDK,
+			"name":    res.DisplayName,
+			"version": res.ProjectVersion,
+		}), ToneError))
+	}
+}
+
+// projectSourceLabel names where a resolution's effective version came from.
+func (r *runner) projectSourceLabel(source string) string {
+	switch source {
+	case project.SourceProject:
+		return r.printer.T("project.sourceProject", nil)
+	case project.SourceGlobal:
+		return r.printer.T("project.sourceGlobal", nil)
+	default:
+		return r.printer.T("project.sourceNone", nil)
+	}
+}
+
+// projectStateLabel names whether the effective version is installed.
+func (r *runner) projectStateLabel(res project.Resolution) string {
+	switch {
+	case res.EffectiveVersion == "":
+		return r.printer.T("project.stateNone", nil)
+	case res.Installed:
+		return r.printer.T("project.stateInstalled", nil)
+	default:
+		return r.printer.T("project.stateMissing", nil)
 	}
 }
 
@@ -247,7 +344,8 @@ func (r *runner) printConflicts(conflicts []string) {
 }
 
 func (r *runner) newCurrentCommand() *cobra.Command {
-	return &cobra.Command{
+	var projectMode bool
+	command := &cobra.Command{
 		Use:               "current [sdk]",
 		Short:             r.T("cli.sdk.current.short", nil),
 		Long:              r.T("cli.sdk.current.long", nil),
@@ -258,12 +356,16 @@ func (r *runner) newCurrentCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if projectMode {
+				return r.runCurrentProject(core, args)
+			}
 			if len(args) == 0 {
 				statuses := core.Installer.GetAllSdkStatus()
 				if err := r.printer.JSON(statuses); err != nil {
 					return err
 				}
 				r.printStatusTable(statuses)
+				r.noteProjectContext(core)
 				return nil
 			}
 
@@ -281,13 +383,53 @@ func (r *runner) newCurrentCommand() *cobra.Command {
 			if status.CurrentVersion != "" {
 				r.printLine("%s", status.CurrentVersion)
 			}
+			r.noteProjectContext(core)
 			return nil
 		},
 	}
+	r.addProjectFlag(command, &projectMode)
+	return command
+}
+
+// runCurrentProject is `svc current [sdk] --project`: the version a command
+// run in this directory would actually execute -- the project pin when there
+// is one, the global version otherwise. With no argument it is the whole
+// project view, the same document `svc list --project` prints.
+func (r *runner) runCurrentProject(core *appcore.Core, args []string) error {
+	if len(args) == 0 {
+		return r.reportProjectView(core)
+	}
+	kind, err := r.resolveSdk(core, args[0])
+	if err != nil {
+		return err
+	}
+	view, err := r.projectViewForCWD(core)
+	if err != nil {
+		return err
+	}
+	res, ok := resolutionFor(view, string(kind))
+	if !ok {
+		return apperr.New(apperr.UnknownSdkType, map[string]string{"sdk": args[0]})
+	}
+	if err := r.printer.JSON(res); err != nil {
+		return err
+	}
+	if res.EffectiveVersion != "" {
+		r.printLine("%s", res.EffectiveVersion)
+	}
+	if res.Missing {
+		r.printer.Note("%s", r.printer.T("project.missingPin", map[string]string{
+			"sdk":     res.SDK,
+			"name":    res.DisplayName,
+			"version": res.ProjectVersion,
+		}))
+	}
+	return nil
 }
 
 func (r *runner) newDirCommand() *cobra.Command {
-	return &cobra.Command{
+	var projectMode bool
+	command := &cobra.Command{
 		Use:               "dir <sdk>",
 		Short:             r.T("cli.sdk.dir.short", nil),
 		Args:              r.exactArgs(1),
@@ -302,13 +444,31 @@ func (r *runner) newDirCommand() *cobra.Command {
 				return err
 			}
 			dir := core.Installer.GetInstallDir(string(kind))
+			if projectMode {
+				// --project asks for the directory of the version this project
+				// resolves to, not the SDK's install root. With no effective
+				// version there is nothing more specific to name, so the root
+				// is the honest answer.
+				view, verr := r.projectViewForCWD(core)
+				if verr != nil {
+					return verr
+				}
+				if res, ok := resolutionFor(view, string(kind)); ok && res.EffectiveVersion != "" {
+					dir = filepath.Join(dir, res.EffectiveVersion)
+				}
+			}
 			if err := r.printer.JSON(dir); err != nil {
 				return err
 			}
 			r.printLine("%s", dir)
+			if !projectMode {
+				r.noteProjectContext(core)
+			}
 			return nil
 		},
 	}
+	r.addProjectFlag(command, &projectMode)
+	return command
 }
 
 func (r *runner) newURLCommand() *cobra.Command {

@@ -57,6 +57,7 @@ svc dir nodejs                             # the install directory
 svc versions nodejs --lts --limit 10       # what can be installed
 svc install nodejs 22.11.0 --yes           # download, verify, activate
 svc switch nodejs 20.18.0 --yes            # point the shims at an installed version
+svc use nodejs 20.18.0 --yes               # pin it in this project's .svc.toml
 svc uninstall nodejs 20.18.0 --yes         # delete one version's directory
 svc import nodejs ./node-v22.11.0.tar.xz --yes   # adopt a local archive or directory
 svc doctor                                 # self-check, repair what it can

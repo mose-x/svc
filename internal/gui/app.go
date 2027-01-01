@@ -9,8 +9,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 
 	"svc/internal/appcore"
+	"svc/internal/apperr"
 	"svc/internal/config"
 	"svc/internal/importer"
 	"svc/internal/installer"
@@ -19,6 +21,7 @@ import (
 	"svc/internal/migrate"
 	"svc/internal/pathmgr"
 	"svc/internal/pkgmgr"
+	"svc/internal/project"
 	"svc/internal/proxy"
 	"svc/internal/sdk"
 	"svc/internal/settings"
@@ -71,6 +74,7 @@ type App struct {
 	pkgmgrSvc    *pkgmgr.Service
 	installerSvc *installer.Service
 	importerSvc  *importer.Service
+	projects     *project.Service
 	appInfo      update.AppInfo
 	watchCancel  context.CancelFunc
 	screenCancel context.CancelFunc
@@ -168,6 +172,7 @@ func (a *App) Startup(ctx context.Context) {
 	a.pkgmgrSvc = core.PkgMgr
 	a.installerSvc = core.Installer
 	a.importerSvc = core.Importer
+	a.projects = core.Projects
 
 	// GUI-only: re-point any svc/legacy shortcut whose icon/target still
 	// references the old renamed folder (Windows only; no-op elsewhere).
@@ -612,5 +617,93 @@ func (a *App) ImportPathSdk(sdkType string) error {
 	}
 	err := a.withOpLock(func() error { return a.importerSvc.ImportPathSdk(sdkType) })
 	logOp(fmt.Sprintf("ImportPathSdk(%s)", sdkType), err)
+	return err
+}
+
+// --- project-scoped versions (.svc.toml) -------------------------------------
+//
+// The Projects page is the window's half of the same service `svc use` and
+// `svc project` drive: internal/project owns the parsing, the resolution and
+// every write, so a pin set in the window is byte-identical to one set in a
+// terminal and vice versa. The pins themselves live in each repository's
+// .svc.toml; ~/.svc/projects.json holds only the registered paths.
+
+// GetProjects returns every registered project, each resolved against the
+// global configuration. Read-only, so it takes no lock.
+func (a *App) GetProjects() ([]project.View, error) {
+	if a.projects == nil {
+		logOp("GetProjects", errUninitialized)
+		return nil, errUninitialized
+	}
+	views, err := a.projects.Projects()
+	logOp("GetProjects", err)
+	if views == nil {
+		views = []project.View{}
+	}
+	return views, err
+}
+
+// AddProject registers an existing directory for the Projects page. It only
+// registers: nothing is written inside the directory, and the .svc.toml (if
+// any) appears the first time a pin is set.
+func (a *App) AddProject(dir string) error {
+	if a.projects == nil {
+		logOp("AddProject", errUninitialized)
+		return errUninitialized
+	}
+	err := a.withOpLock(func() error { return a.projects.Register(dir) })
+	logOp(fmt.Sprintf("AddProject(%s)", dir), err)
+	return err
+}
+
+// RemoveProject unregisters a project. The .svc.toml in the repository is
+// left alone -- it is the project's file, not ours to delete.
+func (a *App) RemoveProject(dir string) error {
+	if a.projects == nil {
+		logOp("RemoveProject", errUninitialized)
+		return errUninitialized
+	}
+	err := a.withOpLock(func() error { return a.projects.Unregister(dir) })
+	logOp(fmt.Sprintf("RemoveProject(%s)", dir), err)
+	return err
+}
+
+// SetProjectPin writes sdkType = version into the project's .svc.toml.
+//
+// The version must already be installed, the same rule `svc use` enforces:
+// pinning is never a download. The check runs inside the lock so it cannot go
+// stale between the check and the write.
+func (a *App) SetProjectPin(dir, sdkType, version string) error {
+	if a.projects == nil || a.installerSvc == nil {
+		logOp(fmt.Sprintf("SetProjectPin(%s, %s)", sdkType, version), errUninitialized)
+		return errUninitialized
+	}
+	err := a.withOpLock(func() error {
+		status, err := a.installerSvc.GetSdkStatus(sdkType)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(status.InstalledVersions, version) {
+			return apperr.New(apperr.VersionDirMissing, map[string]string{"version": version})
+		}
+		_, err = a.projects.SetPin(dir, sdkType, version)
+		return err
+	})
+	logOp(fmt.Sprintf("SetProjectPin(%s, %s, %s)", dir, sdkType, version), err)
+	return err
+}
+
+// UnsetProjectPin removes one pin from the project's .svc.toml, so that SDK
+// falls back to the globally active version.
+func (a *App) UnsetProjectPin(dir, sdkType string) error {
+	if a.projects == nil {
+		logOp("UnsetProjectPin", errUninitialized)
+		return errUninitialized
+	}
+	err := a.withOpLock(func() error {
+		_, _, err := a.projects.UnsetPin(dir, sdkType)
+		return err
+	})
+	logOp(fmt.Sprintf("UnsetProjectPin(%s, %s)", dir, sdkType), err)
 	return err
 }

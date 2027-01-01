@@ -2,6 +2,7 @@ import { SdkStatus, SdkType } from '../../types/sdk'
 import {
   SettingOutlined,
   HomeOutlined,
+  FolderOutlined,
   ReloadOutlined,
   ImportOutlined,
   SyncOutlined,
@@ -24,6 +25,7 @@ interface SidebarProps {
   appVersion?: string
   onSelect: (sdkType: SdkType) => void
   onGoHome: () => void
+  onOpenProjects: () => void
   onOpenSettings: () => void
   onRefresh: () => void
 }
@@ -396,6 +398,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   appVersion,
   onSelect,
   onGoHome,
+  onOpenProjects,
   onOpenSettings,
   onRefresh,
 }) => {
@@ -431,6 +434,11 @@ const Sidebar: React.FC<SidebarProps> = ({
             <Tooltip title={t('sidebar.home')}>
               <button className="sidebar-icon-btn" onClick={onGoHome}>
                 <HomeOutlined />
+              </button>
+            </Tooltip>
+            <Tooltip title={t('sidebar.projects')}>
+              <button className="sidebar-icon-btn" onClick={onOpenProjects}>
+                <FolderOutlined />
               </button>
             </Tooltip>
             <Tooltip title={t('sidebar.settings')}>

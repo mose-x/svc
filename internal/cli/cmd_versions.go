@@ -70,6 +70,10 @@ type versionsFlags struct {
 	limit   int
 	offline bool
 	refresh bool
+	// project asks which version this directory resolves to: a version the
+	// project pins is marked with the pinned tag instead of the global
+	// active-version tag.
+	project bool
 }
 
 func (r *runner) newVersionsCommand() *cobra.Command {
@@ -88,6 +92,7 @@ func (r *runner) newVersionsCommand() *cobra.Command {
 	command.Flags().IntVar(&flags.limit, "limit", 0, r.T("cli.versions.flag.limit", nil))
 	command.Flags().BoolVar(&flags.offline, "offline", false, r.T("cli.versions.flag.offline", nil))
 	command.Flags().BoolVar(&flags.refresh, "refresh", false, r.T("cli.versions.flag.refresh", nil))
+	command.Flags().BoolVar(&flags.project, "project", false, r.T("cli.flag.project", nil))
 	return command
 }
 
@@ -151,16 +156,28 @@ func (r *runner) runVersions(cmd *cobra.Command, flags versionsFlags, input stri
 		}))
 	}
 
+	// In project mode the pinned version is what this directory runs, so it
+	// takes the tag that would otherwise name the global active version.
+	current, pin := status.CurrentVersion, ""
+	if flags.project {
+		view, verr := r.projectViewForCWD(core)
+		if verr != nil {
+			return verr
+		}
+		if res, ok := resolutionFor(view, string(kind)); ok && res.ProjectVersion != "" {
+			current, pin = "", res.ProjectVersion
+		}
+	}
 	if err := r.printer.JSON(emptyIfNilVersions(shown)); err != nil {
 		return err
 	}
-	r.printVersions(shown, latestVersionOf(versions), status)
+	r.printVersions(shown, latestVersionOf(versions), status, current, pin)
 	return nil
 }
 
 // printVersions renders the table. The result stream is a table in the text
 // modes and nothing at all in JSON mode, where JSON already wrote the document.
-func (r *runner) printVersions(shown []sdk.VersionInfo, latest string, status *sdk.SdkStatus) {
+func (r *runner) printVersions(shown []sdk.VersionInfo, latest string, status *sdk.SdkStatus, current, pin string) {
 	if len(shown) == 0 {
 		r.printer.Line("%s", r.printer.T("cli.noVersionsMatch", nil))
 		return
@@ -179,7 +196,7 @@ func (r *runner) printVersions(shown []sdk.VersionInfo, latest string, status *s
 	for _, version := range shown {
 		table.Rows = append(table.Rows, []string{
 			version.Version,
-			r.versionTags(version, latest, installed, status.CurrentVersion),
+			r.versionTags(version, latest, installed, current, pin),
 			orNone(version.ReleaseDate),
 		})
 	}
@@ -190,7 +207,7 @@ func (r *runner) printVersions(shown []sdk.VersionInfo, latest string, status *s
 // GUI's words: newest first, then installed, then active, then LTS. The three
 // translated ones come from the same detail.* keys DetailPanel.tsx uses, so a
 // wording change in the window shows up here without anyone editing this file.
-func (r *runner) versionTags(version sdk.VersionInfo, latest string, installed map[string]bool, current string) string {
+func (r *runner) versionTags(version sdk.VersionInfo, latest string, installed map[string]bool, current, pin string) string {
 	var tags []string
 	if latest != "" && version.Version == latest {
 		tags = append(tags, r.printer.T("detail.latest", nil))
@@ -200,6 +217,9 @@ func (r *runner) versionTags(version sdk.VersionInfo, latest string, installed m
 	}
 	if current != "" && version.Version == current {
 		tags = append(tags, r.printer.T("detail.currentConfig", nil))
+	}
+	if pin != "" && version.Version == pin {
+		tags = append(tags, r.printer.T("project.pinTag", nil))
 	}
 	if version.IsLTS {
 		tags = append(tags, ltsBadge)

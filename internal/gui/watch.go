@@ -4,9 +4,11 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"svc/internal/logger"
+	"svc/internal/project"
 	"svc/internal/wailsrt"
 )
 
@@ -27,22 +29,42 @@ const (
 )
 
 // stateSnapshot is the mtime vector of the shared state files. state.rev and
-// settings.json live at the fixed <home>/.svc; config.json and shims.json
-// follow the (possibly custom) install dir. Missing files contribute zero.
-func stateSnapshot(homeDir, svcDir string) [4]int64 {
-	var snap [4]int64
-	paths := [4]string{
+// settings.json live at the fixed <home>/.svc; config.json, shims.json and the
+// project registry follow the (possibly custom) install dir. After those five
+// come the .svc.toml of every registered project, in registration order: a
+// pin edited by hand in an editor, or written by `svc use` in a terminal, is
+// a change to the window's Projects page like any other. Missing files
+// contribute zero.
+func stateSnapshot(homeDir, svcDir string) []int64 {
+	paths := []string{
 		filepath.Join(homeDir, ".svc", "state.rev"),
 		filepath.Join(svcDir, "config.json"),
 		filepath.Join(svcDir, "shims.json"),
 		filepath.Join(homeDir, ".svc", "settings.json"),
+		filepath.Join(svcDir, project.RegistryFile),
 	}
+	for _, dir := range registeredProjects(svcDir) {
+		paths = append(paths, filepath.Join(dir, project.FileName))
+	}
+	snap := make([]int64, len(paths))
 	for i, p := range paths {
 		if info, err := os.Stat(p); err == nil {
 			snap[i] = info.ModTime().UnixNano()
 		}
 	}
 	return snap
+}
+
+// registeredProjects reads the project registry for the watcher. A corrupt or
+// missing registry is "no projects to watch" here rather than an error: the
+// registry file is itself in the snapshot above, so the write that repairs it
+// wakes the watcher on the next tick.
+func registeredProjects(svcDir string) []string {
+	dirs, err := project.NewRegistry(svcDir).List()
+	if err != nil {
+		return nil
+	}
+	return dirs
 }
 
 // startStateWatcher emits cli.EventStateChanged after the shared state settles
@@ -60,7 +82,7 @@ func startStateWatcher(ctx context.Context, rt wailsrt.Runtime, homeDir, svcDir 
 				return
 			case <-ticker.C:
 				cur := stateSnapshot(homeDir, svcDir)
-				if cur != prev {
+				if !slices.Equal(cur, prev) {
 					prev = cur
 					pendingSince = time.Now()
 				}

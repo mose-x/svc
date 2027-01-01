@@ -2,6 +2,9 @@
   "name": "svc-dev-tools",
   "private": true,
   "description": "Dev-time tooling pins for the git hooks. The app itself lives in frontend/; this package exists so `npx prettier` at the repo root resolves a pinned version instead of whatever is newest today.",
+  "scripts": {
+    "test": "npm --prefix frontend run lint && npm --prefix frontend run build"
+  },
   "devDependencies": {
     "prettier": "3.10.3"
   }

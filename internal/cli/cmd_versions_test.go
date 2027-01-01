@@ -818,7 +818,7 @@ func TestVersionTags(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := r.versionTags(c.version, c.latest, installed, c.current); got != c.want {
+			if got := r.versionTags(c.version, c.latest, installed, c.current, ""); got != c.want {
 				t.Errorf("versionTags = %q, want %q", got, c.want)
 			}
 		})
@@ -830,7 +830,7 @@ func TestVersionTags(t *testing.T) {
 // from the catalog rather than from this package.
 func TestVersionTagsFollowTheRunLanguage(t *testing.T) {
 	r := newTagRunner(t, "en")
-	got := r.versionTags(version("22.11.0", true, ""), "24.0.0", map[string]bool{"22.11.0": true}, "")
+	got := r.versionTags(version("22.11.0", true, ""), "24.0.0", map[string]bool{"22.11.0": true}, "", "")
 	want := strings.Join([]string{
 		catalogWord(t, "en", "detail.installed", nil),
 		ltsBadge,
@@ -838,7 +838,7 @@ func TestVersionTagsFollowTheRunLanguage(t *testing.T) {
 	if got != want {
 		t.Errorf("versionTags in English = %q, want %q", got, want)
 	}
-	if got == (newTagRunner(t, "zh")).versionTags(version("22.11.0", true, ""), "24.0.0", map[string]bool{"22.11.0": true}, "") {
+	if got == (newTagRunner(t, "zh")).versionTags(version("22.11.0", true, ""), "24.0.0", map[string]bool{"22.11.0": true}, "", "") {
 		t.Errorf("the language selection had no effect on the badges: %q", got)
 	}
 }

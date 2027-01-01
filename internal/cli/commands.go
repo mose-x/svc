@@ -29,6 +29,8 @@ func (r *runner) addCommands(root *cobra.Command) {
 		r.newInstallCommand(),
 		r.newReinstallCommand(),
 		r.newSwitchCommand(),
+		r.newUseCommand(),
+		r.newProjectCommand(),
 		r.newUninstallCommand(),
 		r.newImportCommand(),
 		r.newURLCommand(),

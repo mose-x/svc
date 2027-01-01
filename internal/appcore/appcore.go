@@ -28,6 +28,7 @@ import (
 	"svc/internal/logger"
 	"svc/internal/pathmgr"
 	"svc/internal/pkgmgr"
+	"svc/internal/project"
 	"svc/internal/proxy"
 	"svc/internal/sdk"
 	"svc/internal/settings"
@@ -108,6 +109,11 @@ type Core struct {
 	PkgMgr    *pkgmgr.Service
 	Installer *installer.Service
 	Importer  *importer.Service
+	// Projects is the project-scoped pin layer (.svc.toml) both shells share:
+	// `svc use`, `svc project ...`, the --project read views and the GUI's
+	// Projects page all go through it, so the two shells cannot disagree about
+	// what a directory pins.
+	Projects *project.Service
 }
 
 // OpenHome builds a Home against the real user environment. It exits the
@@ -185,6 +191,7 @@ func (h *Home) Bootstrap(ctx context.Context, rt wailsrt.Runtime, lvl Level) (*C
 	core.PkgMgr = pkgmgr.New(h.Cfg, core.Registry, h.ShimMgr)
 	core.Installer = installer.New(h.Cfg, core.Registry, h.Downloader, h.PathMgr, h.ShimMgr, h.Settings, h.Proxy, rt)
 	core.Importer = importer.New(h.Cfg, core.Registry, h.PathMgr, h.ShimMgr, rt)
+	core.Projects = project.NewService(h.Cfg)
 
 	// Seed ~/.svc/mirrors.json (the editable GitHub mirror list) and point the
 	// version cache at ~/.svc/cache. Both must be (re)initialised after any
