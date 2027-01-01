@@ -1025,14 +1025,18 @@ body,
 
 .projects-body {
   display: flex;
+  /* The detail pane drops under the project list when the window is too
+     narrow for both (a 1024 px screen leaves ~620 px of content); without
+     this the pin rows are squeezed until their buttons overflow the card. */
+  flex-wrap: wrap;
   gap: 16px;
   align-items: flex-start;
   min-height: 0;
 }
 
 .project-list {
-  width: 260px;
-  flex-shrink: 0;
+  width: 220px;
+  flex: 0 1 220px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1074,8 +1078,8 @@ body,
 }
 
 .project-detail {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 380px;
+  min-width: 330px;
   padding: 16px;
   border-radius: 8px;
   border: 1px solid var(--svc-gray-303030);
@@ -1126,8 +1130,9 @@ body,
 
 .project-pin-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--svc-gray-303030);
@@ -1140,8 +1145,8 @@ body,
 }
 
 .project-pin-sdk {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 120px;
+  min-width: 120px;
 }
 
 .project-pin-name {
@@ -1152,10 +1157,12 @@ body,
 .project-pin-global {
   font-size: 12px;
   color: var(--svc-gray-888);
+  white-space: nowrap;
 }
 
 .project-add-pin {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 14px;
