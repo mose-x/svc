@@ -419,7 +419,7 @@ func TestViewReadsPinsAndResolvesEverySdk(t *testing.T) {
 	writeFile(t, filepath.Join(repo, FileName), "nodejs = \"20.11.0\"\n")
 
 	view := svc.View(repo)
-	if view.Error != "" || !view.HasFile || view.File != filepath.Join(repo, FileName) {
+	if view.Error != "" || !view.HasFile || view.File != filepath.Join(canon(t, repo), FileName) {
 		t.Fatalf("view = %+v", view)
 	}
 	if view.Pins["nodejs"] != "20.11.0" {
@@ -461,12 +461,12 @@ func TestViewForCWDWalksUpToTheProject(t *testing.T) {
 	}
 	// No file anywhere yet: the view is the working directory, with no pins.
 	view := svc.ViewForCWD(deep)
-	if view.Path != deep || view.HasFile {
+	if view.Path != canon(t, deep) || view.HasFile {
 		t.Fatalf("unpinned view = %+v", view)
 	}
 	writeFile(t, filepath.Join(repo, FileName), "nodejs = \"20.11.0\"\n")
 	view = svc.ViewForCWD(deep)
-	if view.Path != repo || !view.HasFile {
+	if view.Path != canon(t, repo) || !view.HasFile {
 		t.Fatalf("pinned view = %+v, want the repo root", view)
 	}
 }
