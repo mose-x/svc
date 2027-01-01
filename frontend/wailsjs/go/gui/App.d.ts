@@ -5,7 +5,10 @@ import {sdk} from '../models';
 import {logger} from '../models';
 import {pathmgr} from '../models';
 import {config} from '../models';
+import {project} from '../models';
 import {storage} from '../models';
+
+export function AddProject(arg1:string):Promise<void>;
 
 export function ApplyUpdate():Promise<void>;
 
@@ -59,6 +62,8 @@ export function GetPackageManagers(arg1:string):Promise<Array<sdk.PackageManager
 
 export function GetPathEntries():Promise<Array<pathmgr.PathEntry>>;
 
+export function GetProjects():Promise<Array<project.View>>;
+
 export function GetRemoteVersions(arg1:string):Promise<Array<sdk.VersionInfo>>;
 
 export function GetSdkDownloadURL(arg1:string,arg2:string):Promise<string>;
@@ -87,6 +92,8 @@ export function InstallSdk(arg1:string,arg2:string):Promise<void>;
 
 export function MigrateInstallPath(arg1:string):Promise<void>;
 
+export function RemoveProject(arg1:string):Promise<void>;
+
 export function RollbackUpdate():Promise<void>;
 
 export function SaveEndpoints(arg1:Record<string, string>):Promise<void>;
@@ -101,6 +108,8 @@ export function SelectLocalFile():Promise<string>;
 
 export function SetNpmRegistry(arg1:string):Promise<void>;
 
+export function SetProjectPin(arg1:string,arg2:string,arg3:string):Promise<void>;
+
 export function Shutdown():Promise<void>;
 
 export function Startup():Promise<void>;
@@ -110,6 +119,8 @@ export function SwitchVersion(arg1:string,arg2:string):Promise<void>;
 export function UninstallGlobalPackage(arg1:string):Promise<void>;
 
 export function UninstallVersion(arg1:string,arg2:string):Promise<void>;
+
+export function UnsetProjectPin(arg1:string,arg2:string):Promise<void>;
 
 export function UpdateGlobalPackage(arg1:string):Promise<void>;
 

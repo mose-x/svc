@@ -8,6 +8,7 @@ import DetailPanel from './components/Panel/DetailPanel'
 import HomePage from './components/HomePage/HomePage'
 import PathModal from './components/PathModal/PathModal'
 import SettingsPage from './components/Settings/SettingsPage'
+import ProjectsPage from './components/Projects/ProjectsPage'
 import { SdkStatus, SdkType, InstallProgress, ScanProgress } from './types/sdk'
 import {
   GetAllSdkStatus,
@@ -38,6 +39,7 @@ function App() {
   const [themeMode, setThemeMode] = useState<string>('dark')
   const [language, setLanguage] = useState<string>('zh')
   const [showSettings, setShowSettings] = useState(false)
+  const [showProjects, setShowProjects] = useState(false)
   const [showPathModal, setShowPathModal] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
   const [minBootDone, setMinBootDone] = useState(false)
@@ -201,6 +203,7 @@ function App() {
   const handleSelectSdk = (sdk: SdkType) => {
     setSelectedSdk(sdk)
     setShowSettings(false)
+    setShowProjects(false)
   }
 
   return (
@@ -256,16 +259,25 @@ function App() {
           <div className={`app-container ${isDark ? 'dark' : 'light'}`}>
             <Sidebar
               statuses={sdkStatuses}
-              selectedSdk={showSettings ? null : selectedSdk}
+              selectedSdk={showSettings || showProjects ? null : selectedSdk}
               downloadingSdks={downloadingSdks}
               appVersion={appVersion}
               onSelect={handleSelectSdk}
               onGoHome={() => {
                 setSelectedSdk(null)
                 setShowSettings(false)
+                setShowProjects(false)
                 bumpRefresh()
               }}
-              onOpenSettings={() => setShowSettings(true)}
+              onOpenProjects={() => {
+                setSelectedSdk(null)
+                setShowSettings(false)
+                setShowProjects(true)
+              }}
+              onOpenSettings={() => {
+                setShowProjects(false)
+                setShowSettings(true)
+              }}
               onRefresh={bumpRefresh}
             />
             {showSettings ? (
@@ -274,6 +286,12 @@ function App() {
                 onThemeChange={setThemeMode}
                 onLanguageChange={setLanguage}
                 refreshKey={stateRev}
+              />
+            ) : showProjects ? (
+              <ProjectsPage
+                statuses={sdkStatuses}
+                refreshKey={stateRev}
+                onRefresh={bumpRefresh}
               />
             ) : selectedSdk ? (
               <DetailPanel

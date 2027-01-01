@@ -24,7 +24,8 @@
     "importFail": "导入失败: {{error}}",
     "needsSwitch": "激活版本已不存在，请切换到其他版本",
     "externalManagerTooltip": "该 SDK 由 {{manager}} 程序安装管理，请继续使用 {{manager}} 维护，SVC 不提供导入",
-    "refresh": "刷新"
+    "refresh": "刷新",
+    "projects": "项目"
   },
   "categories": {
     "runtime": "运行时 & 语言",
@@ -327,28 +328,28 @@
         "long": "打印这个 svc 构建自述的信息：版本、构建所用的 Go 版本、许可证和仓库。\n\n这正是窗口「关于」页的四行内容，读自二进制内嵌的 about.json——不是磁盘上的文件，因此不会与正在回答的可执行文件不一致。\n\n'svc version' 继续打印它一贯的那行传统输出；本命令报告其余信息，'svc self check' 则负责查询是否有更新的构建。"
       }
     },
+    "man": {
       "man": {
-        "man": {
-          "short": "为所有命令生成 man 手册页",
-          "long": "为 svc 及其所有命令生成 roff 格式的 man 手册页，每个命令一页：\nsvc.1、svc-list.1、svc-pkg-list.1 等等。\n\n手册页由正在运行的这个二进制的命令树生成，并使用本次调用的语言，\n因此不可能描述这个构建里不存在的命令或参数。'svc --lang en man' 生成英文页。\n\n不带参数时写入用户的 man 目录：设置了 XDG_DATA_HOME 就用\n$XDG_DATA_HOME/man/man1，否则用 ~/.local/share/man/man1。\nman-db 会把 PATH 中每一项的兄弟目录 share/man 纳入搜索，\n而 svc 自己的软链所在的 ~/.local/bin 正是这样一项，所以 'man svc' 找得到。\nmacOS 27 的 man 默认也搜索它（27.3 实测）；更老的 macOS 需要把它的上级目录\n加进 MANPATH，或按路径阅读（'man ./svc.1'）。Windows 根本没有 man(1)，在那里请显式指定目录。\n\n除你指定的目录外不会动任何文件，也不改动 SVC 状态，因此不取操作锁。\n'svc init' 与 'svc version' 早于命令树存在，它们的说明在 svc(1) 页里。"
-        },
-        "manual": "用户命令",
-        "name": "名称",
-        "description": "描述",
-        "exitStatus": "退出状态",
-        "seeAlso": "参见",
-        "exitOk": "成功",
-        "exitError": "未分类失败",
-        "exitUsage": "用法错误——参数缺失、未知命令或参数、SDK 布局不允许的操作",
-        "exitNotFound": "找不到——未知 SDK、路径不存在、版本目录缺失、无备份可回滚、该平台的 release 产物不存在",
-        "exitIntegrity": "完整性——校验和不匹配、SDK 目录不完整、版本不匹配",
-        "exitCanceled": "已取消——SIGINT，或确认提示被拒绝",
-        "exitNetwork": "网络——HTTP 状态码、代理策略、不允许的协议",
-        "exitBusy": "忙——有其他 SVC 进程持有操作锁，且传了 --no-wait",
-        "noDefaultDir": "本平台没有默认的 man 目录，请指定一个，例如 'svc man ./man'",
-        "wrote": "已写入 {{count}} 个手册页到 {{dir}}",
-        "manpathHint": "用 'man svc' 阅读。Linux 的 man-db 与 macOS 27 默认都会搜索这个目录；若 man 找不到，把 {{manpath}} 加进 MANPATH，或按路径阅读：'man {{dir}}/svc.1'。"
+        "short": "为所有命令生成 man 手册页",
+        "long": "为 svc 及其所有命令生成 roff 格式的 man 手册页，每个命令一页：\nsvc.1、svc-list.1、svc-pkg-list.1 等等。\n\n手册页由正在运行的这个二进制的命令树生成，并使用本次调用的语言，\n因此不可能描述这个构建里不存在的命令或参数。'svc --lang en man' 生成英文页。\n\n不带参数时写入用户的 man 目录：设置了 XDG_DATA_HOME 就用\n$XDG_DATA_HOME/man/man1，否则用 ~/.local/share/man/man1。\nman-db 会把 PATH 中每一项的兄弟目录 share/man 纳入搜索，\n而 svc 自己的软链所在的 ~/.local/bin 正是这样一项，所以 'man svc' 找得到。\nmacOS 27 的 man 默认也搜索它（27.3 实测）；更老的 macOS 需要把它的上级目录\n加进 MANPATH，或按路径阅读（'man ./svc.1'）。Windows 根本没有 man(1)，在那里请显式指定目录。\n\n除你指定的目录外不会动任何文件，也不改动 SVC 状态，因此不取操作锁。\n'svc init' 与 'svc version' 早于命令树存在，它们的说明在 svc(1) 页里。"
       },
+      "manual": "用户命令",
+      "name": "名称",
+      "description": "描述",
+      "exitStatus": "退出状态",
+      "seeAlso": "参见",
+      "exitOk": "成功",
+      "exitError": "未分类失败",
+      "exitUsage": "用法错误——参数缺失、未知命令或参数、SDK 布局不允许的操作",
+      "exitNotFound": "找不到——未知 SDK、路径不存在、版本目录缺失、无备份可回滚、该平台的 release 产物不存在",
+      "exitIntegrity": "完整性——校验和不匹配、SDK 目录不完整、版本不匹配",
+      "exitCanceled": "已取消——SIGINT，或确认提示被拒绝",
+      "exitNetwork": "网络——HTTP 状态码、代理策略、不允许的协议",
+      "exitBusy": "忙——有其他 SVC 进程持有操作锁，且传了 --no-wait",
+      "noDefaultDir": "本平台没有默认的 man 目录，请指定一个，例如 'svc man ./man'",
+      "wrote": "已写入 {{count}} 个手册页到 {{dir}}",
+      "manpathHint": "用 'man svc' 阅读。Linux 的 man-db 与 macOS 27 默认都会搜索这个目录；若 man 找不到，把 {{manpath}} 加进 MANPATH，或按路径阅读：'man {{dir}}/svc.1'。"
+    },
     "clean": {
       "clean": {
         "short": "删除 svc 不再需要的东西",
@@ -591,7 +592,8 @@
       "yes": "对每个确认提示回答是",
       "no-wait": "其他 svc 操作持锁时直接失败而不是等待",
       "lang": "消息语言，zh 或 en（默认：$SVC_LANG，其次 settings.json）",
-      "install-path": "本次运行操作这个 SVC 主目录而非配置的那个；不保存"
+      "install-path": "本次运行操作这个 SVC 主目录而非配置的那个；不保存",
+      "project": "只看当前目录所属项目的生效结果（.svc.toml 优先，没有则回退全局）"
     },
     "usage": {
       "usage": "用法",
@@ -643,7 +645,80 @@
       "unknownShim": "未登记的 shim 命令 \"{{command}}\"；运行 'svc doctor' 修复 shim"
     },
     "shimsRescanned": "shim 已重扫：+{{added}} -{{removed}}",
-    "doctorShimsRepaired": "shim 已与激活版本的 bin 目录对齐"
+    "doctorShimsRepaired": "shim 已与激活版本的 bin 目录对齐",
+    "projectContext": "当前目录由 {{file}} 管理：{{pins}}（加 --project 查看生效版本）",
+    "use": {
+      "short": "把某个已安装的 SDK 版本固定到当前项目的 .svc.toml",
+      "long": "把一个已安装的 SDK 版本写进项目里的 .svc.toml：在这个项目（含子目录）中运行该 SDK 的命令时，shim 解析到固定的版本并注入对应的环境变量；其他目录不受影响。\n\n从当前目录向上找最近的 .svc.toml（到 git 根为止）并写入那一份；一份都没有时在当前目录新建。用户主目录永远是例外：在 $HOME 里拒绝执行，$HOME 不是项目。\n\n版本必须已安装——use 不下载任何东西；没装请先 'svc install <sdk> <version>'。\n\n--global 等同于 'svc switch'，改的是全局激活版本；--unset 删除固定；--project <dir> 指定另一个项目目录。",
+      "flag": {
+        "global": "改全局激活版本（等价于 svc switch）",
+        "unset": "删除项目对 <sdk> 的固定",
+        "project": "指定项目目录而不是当前目录"
+      },
+      "installHint": "先安装该版本：svc install {{sdk}} {{version}}"
+    },
+    "project": {
+      "short": "管理登记到界面里的项目",
+      "long": "项目用仓库里的 .svc.toml 固定 SDK 版本。项目登记表（~/.svc/projects.json）只保存路径，供 GUI 的项目页列出和编辑。\n\n登记不会在目录里创建任何文件：.svc.toml 在第一次用 'svc use' 固定版本时才出现。取消登记也不会删除仓库里的 .svc.toml。",
+      "list": {
+        "short": "列出已登记的项目",
+        "long": "每行一个已登记项目：它的路径，以及它当前固定的版本。"
+      },
+      "add": {
+        "short": "登记一个项目目录",
+        "long": "把一个已存在的目录登记进项目列表，供 GUI 显示。只登记，不写任何文件，也不要求目录里已有 .svc.toml。"
+      },
+      "remove": {
+        "short": "取消登记一个项目",
+        "long": "把目录从项目列表里移除。仓库里的 .svc.toml 原封不动保留。"
+      },
+      "columnPins": "固定的版本"
+    }
+  },
+  "project": {
+    "title": "项目",
+    "empty": "还没有登记任何项目",
+    "add": "添加项目",
+    "addSuccess": "已登记项目：{{path}}",
+    "remove": "移除",
+    "removeSuccess": "已取消登记：{{path}}",
+    "confirmAdd": "登记项目 {{path}}？",
+    "confirmAddDesc": "只登记路径供界面显示，不会在目录里创建任何文件。",
+    "confirmRemove": "取消登记项目 {{path}}？",
+    "confirmRemoveDesc": "只从项目列表移除，仓库里的 .svc.toml 不受影响。",
+    "confirmPin": "在 {{file}} 固定 {{sdk}} {{version}}？",
+    "confirmPinDesc": "在该目录（含子目录）运行 {{sdk}} 的命令时使用 {{version}}；其他目录不受影响。",
+    "confirmUnpin": "从 {{file}} 移除 {{sdk}} {{version}} 的固定？",
+    "confirmUnpinDesc": "移除后该目录回退到全局激活版本。",
+    "pinSuccess": "已固定 {{sdk}} {{version}}：{{file}}",
+    "unpinSuccess": "已移除 {{sdk}} {{version}} 的固定：{{file}}",
+    "notPinned": "{{sdk}} 在 {{file}} 里没有被固定",
+    "viewFile": "项目 {{path}}（{{file}}）",
+    "viewNoFile": "项目 {{path}}（还没有 .svc.toml）",
+    "columnProject": "项目",
+    "columnGlobal": "全局",
+    "columnEffective": "生效",
+    "columnSource": "来源",
+    "sourceProject": "项目",
+    "sourceGlobal": "全局",
+    "sourceNone": "未设置",
+    "stateInstalled": "已安装",
+    "stateMissing": "未安装",
+    "stateNone": "未设置",
+    "missingPin": "{{name}} 被固定为 {{version}}，但该版本未安装：运行 'svc install {{sdk}} {{version}}'",
+    "pinTag": "固定",
+    "noFile": "还没有 .svc.toml",
+    "pinLabel": "固定版本",
+    "install": "安装 {{version}}",
+    "unpin": "取消固定",
+    "addPin": "新增固定",
+    "pickSdk": "选择 SDK",
+    "pickVersion": "选择版本",
+    "noInstalled": "该 SDK 还没有安装任何版本",
+    "noPins": "这个项目还没有固定任何版本",
+    "loadFail": "加载项目失败：{{error}}",
+    "fileLabel": "固定文件",
+    "hint": "在项目里运行 SDK 命令时，shim 会使用这里固定的版本并注入对应的环境变量；没有固定的 SDK 回退到全局激活版本。"
   },
   "errors": {
     "app-not-initialized": "应用尚未完全初始化，请重启应用后重试",
@@ -656,6 +731,8 @@
     "protected-dir": "{{path}} 是受保护的系统目录，无法导入；请在应用内安装该 SDK",
     "managed-dir": "该副本由 {{manager}} 管理，请继续使用 {{manager}} 维护，无需导入 SVC",
     "managed-sdk": "{{sdk}} 由 {{manager}} 管理，SVC 不接管它的安装与切换，请继续使用 {{manager}} 维护",
+    "project-home-refused": "不能把用户主目录当作项目：请进入某个仓库目录后再执行",
+    "project-not-registered": "该目录未登记为项目：{{path}}",
     "jdk-required": "导入 {{sdk}} 需要先安装 JDK，请先导入或安装 JDK",
     "sdk-incomplete": "SDK 不完整，缺少 {{missing}}",
     "exec-not-found": "目录中未找到 {{cmd}} 可执行文件",
