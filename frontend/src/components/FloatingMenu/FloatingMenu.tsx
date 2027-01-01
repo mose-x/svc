@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Tooltip } from 'antd'
 import {
   DeploymentUnitOutlined,
   FolderOutlined,
@@ -23,6 +22,12 @@ import { useTranslation } from 'react-i18next'
 // That is the same four destinations the old header offered (home, system SDKs,
 // projects, settings) plus the refresh that used to sit next to them, laid out
 // as five circles instead of a pie so every target stays a full-size hit area.
+//
+// While open, a large transparent hit circle (HIT across) sits behind the five
+// buttons and is part of the same container. Without it the pointer crossing
+// the gaps between circles fires mouseleave -> the menu closes -> the pointer
+// is back on the clover -> the menu opens... a flicker loop that also made the
+// satellites hard to hit.
 export type MenuTarget = 'home' | 'system' | 'projects' | 'settings'
 
 interface FloatingMenuProps {
@@ -33,18 +38,21 @@ interface FloatingMenuProps {
 }
 
 const POS_KEY = 'svc.floatingMenu.pos'
-const SIZE = 44 // collapsed clover / centre refresh circle
-const SAT = 36 // one satellite
-const RADIUS = 58 // centre -> satellite centre
+const SIZE = 52 // collapsed clover / centre refresh circle
+const SAT = 44 // one satellite
+const RADIUS = 70 // centre -> satellite centre
 const EDGE = 8 // minimum distance to the window edge
+// The invisible circle that keeps the menu open while the pointer moves
+// between the five buttons: the ring's outer diameter plus a little air.
+const HIT = 2 * (RADIUS + SAT / 2) + 10
 
 interface Pos {
   x: number
   y: number
 }
 
-// How far the expanded menu reaches past the 44px anchor box on each side
-// (centre 22 + radius 58 + half a satellite 18 - half the anchor 22).
+// How far the expanded menu reaches past the anchor box on each side
+// (half the anchor + radius + half a satellite).
 const OVERHANG = RADIUS + SAT / 2 - SIZE / 2
 
 // The anchor is kept far enough from every edge that the expanded ring always
@@ -118,10 +126,15 @@ const FloatingMenu: React.FC<FloatingMenuProps> = ({
   )
   const [open, setOpen] = useState(false)
   const [spinning, setSpinning] = useState(false)
+  // The caption shown above the ring while a circle is hovered. A plain
+  // absolute element instead of antd's Tooltip: Tooltip's hover is driven by
+  // rc-trigger and did not survive the open/close cycle of this menu (and it
+  // stayed on screen after a click).
+  const [tip, setTip] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const closeTimer = useRef<number | null>(null)
-  // A drag ends with a click event on whatever was pressed (the clover, or the
-  // centre refresh while the menu is open); that click must not toggle/refresh.
+  // A drag ends with a click event on whatever was pressed (the clover, the
+  // centre refresh, or the hit circle); that click must not toggle/refresh.
   const draggedRef = useRef(false)
   // While a drag is in progress the menu must not close just because the
   // pointer wandered off it (it is being moved, after all).
@@ -139,9 +152,7 @@ const FloatingMenu: React.FC<FloatingMenuProps> = ({
     setOpen(true)
   }, [clearCloseTimer])
 
-  // Leaving the menu closes it after a short grace period: crossing the gap
-  // between the centre circle and a satellite fires mouseleave, and the menu
-  // must survive that.
+  // Leaving the hit circle closes the menu after a short grace period.
   const scheduleClose = useCallback(() => {
     if (draggingRef.current) return
     clearCloseTimer()
@@ -177,7 +188,7 @@ const FloatingMenu: React.FC<FloatingMenuProps> = ({
   // Mouse events rather than pointer events: WebKitGTK is the one webview in
   // the trio whose pointer-event delivery while a button is held is not
   // dependable, and a drag that only works on two platforms is worse than none.
-  const startDrag = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const startDrag = (e: React.MouseEvent<HTMLElement>) => {
     if (e.button !== 0) return
     e.preventDefault() // no text selection while dragging
     draggingRef.current = true
@@ -230,6 +241,14 @@ const FloatingMenu: React.FC<FloatingMenuProps> = ({
     window.setTimeout(() => setSpinning(false), 700)
   }
 
+  const handleHitClick = () => {
+    if (draggedRef.current) {
+      draggedRef.current = false
+      return
+    }
+    setOpen(false)
+  }
+
   return (
     <div
       ref={rootRef}
@@ -238,36 +257,60 @@ const FloatingMenu: React.FC<FloatingMenuProps> = ({
       onMouseEnter={openMenu}
       onMouseLeave={scheduleClose}
     >
+      {/* The invisible circle the pointer may roam in without closing the
+          menu. It only exists while open (CSS), so the collapsed clover does
+          not block clicks on the page around it. */}
+      <div
+        className="fm-hit"
+        aria-hidden="true"
+        style={{
+          width: HIT,
+          height: HIT,
+          left: (SIZE - HIT) / 2,
+          top: (SIZE - HIT) / 2,
+        }}
+        onMouseDown={startDrag}
+        onClick={handleHitClick}
+      />
+
       {/* Centre: refresh (visible while the menu is expanded). */}
-      <Tooltip title={t('menu.refresh')}>
-        <button
-          type="button"
-          className={`fm-circle fm-center${spinning ? ' spinning' : ''}`}
-          aria-label={t('menu.refresh')}
-          tabIndex={open ? 0 : -1}
-          onMouseDown={startDrag}
-          onClick={handleRefresh}
-        >
-          <ReloadOutlined spin={spinning} />
-        </button>
-      </Tooltip>
+      <button
+        type="button"
+        className={`fm-circle fm-center${spinning ? ' spinning' : ''}`}
+        aria-label={t('menu.refresh')}
+        tabIndex={open ? 0 : -1}
+        onMouseDown={startDrag}
+        onMouseEnter={() => setTip('menu.refresh')}
+        onMouseLeave={() => setTip(null)}
+        onClick={handleRefresh}
+      >
+        <ReloadOutlined spin={spinning} />
+      </button>
 
       {SATELLITES.map((s) => (
-        <Tooltip key={s.target} title={t(s.key)}>
-          <button
-            type="button"
-            className={`fm-circle fm-sat ${s.side}${active === s.target ? ' active' : ''}`}
-            aria-label={t(s.key)}
-            tabIndex={open ? 0 : -1}
-            onClick={() => {
-              onNavigate(s.target)
-              setOpen(false)
-            }}
-          >
-            {s.icon}
-          </button>
-        </Tooltip>
+        <button
+          key={s.target}
+          type="button"
+          className={`fm-circle fm-sat ${s.side}${active === s.target ? ' active' : ''}`}
+          aria-label={t(s.key)}
+          tabIndex={open ? 0 : -1}
+          onMouseEnter={() => setTip(s.key)}
+          onMouseLeave={() => setTip(null)}
+          onClick={() => {
+            onNavigate(s.target)
+            setOpen(false)
+            setTip(null)
+          }}
+        >
+          {s.icon}
+        </button>
       ))}
+
+      {open && tip && (
+        <div className="fm-tip" role="tooltip">
+          {t(tip)}
+        </div>
+      )}
 
       {/* Collapsed: the clover. It stays mounted so it can fade while the
           ring unfolds; pointer-events are switched off while open. */}
@@ -283,16 +326,16 @@ const FloatingMenu: React.FC<FloatingMenuProps> = ({
         onFocus={openMenu}
       >
         <svg
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
           fill="currentColor"
           aria-hidden="true"
         >
-          <rect x="1.5" y="1.5" width="7.2" height="7.2" rx="2.6" />
-          <rect x="11.3" y="1.5" width="7.2" height="7.2" rx="2.6" />
-          <rect x="1.5" y="11.3" width="7.2" height="7.2" rx="2.6" />
-          <rect x="11.3" y="11.3" width="7.2" height="7.2" rx="2.6" />
+          <rect x="2" y="2" width="8.6" height="8.6" rx="3" />
+          <rect x="13.4" y="2" width="8.6" height="8.6" rx="3" />
+          <rect x="2" y="13.4" width="8.6" height="8.6" rx="3" />
+          <rect x="13.4" y="13.4" width="8.6" height="8.6" rx="3" />
         </svg>
       </button>
     </div>

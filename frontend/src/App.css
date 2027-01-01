@@ -633,32 +633,45 @@ body,
 }
 
 /* Settings: the four sections (settings / endpoint / logs / about) are a left
-   nav with a sliding pill now, not a top tab bar (Figma redesign). */
+   column styled like the SDK list of the detail page -- same 260px panel,
+   same row look -- with the section content on the right. */
 .settings-layout {
   flex: 1;
   display: flex;
-  gap: 28px;
+  min-height: 0;
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
-  padding: 24px 28px;
-  min-height: 0;
-  box-sizing: border-box;
 }
 
 .settings-nav {
-  flex: 0 0 190px;
+  flex: 0 0 260px;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  background: var(--svc-gray-1a1a1a);
+  border-right: 1px solid var(--svc-gray-303030);
+  padding: 12px 8px;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.light .settings-nav {
+  background: var(--svc-color-white);
+  border-right-color: var(--svc-gray-e8e8e8);
 }
 
 .settings-body {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+  padding: 24px 28px;
+  box-sizing: border-box;
 }
 
 .settings-body .settings-content {
   padding: 0 0 24px;
-  max-width: 680px;
+  max-width: 720px;
 }
 
 .settings-header {
@@ -1019,12 +1032,8 @@ body,
   flex: 1;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  padding: 24px;
+  overflow: hidden;
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
-  box-sizing: border-box;
   color: var(--svc-gray-e8e8e8);
 }
 
@@ -1042,7 +1051,7 @@ body,
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 16px;
+  padding: 20px 24px 14px;
 }
 
 .projects-header h2 {
@@ -1058,49 +1067,59 @@ body,
 }
 
 .projects-empty {
-  padding: 48px 0;
+  padding: 48px 24px;
 }
 
 .projects-body {
+  flex: 1;
   display: flex;
-  /* The detail pane drops under the project list when the window is too
-     narrow for both (a 1024 px screen leaves ~620 px of content); without
-     this the pin rows are squeezed until their buttons overflow the card. */
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: flex-start;
   min-height: 0;
 }
 
+/* Same 260px list column as the SDK list on the detail page. */
 .project-list {
-  width: 220px;
-  flex: 0 1 220px;
+  flex: 0 0 260px;
+  width: 260px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  padding: 8px;
+  overflow-y: auto;
+  background: var(--svc-gray-1a1a1a);
+  border-right: 1px solid var(--svc-gray-303030);
+  box-sizing: border-box;
+}
+
+.light .project-list {
+  background: var(--svc-color-white);
+  border-right-color: var(--svc-gray-e8e8e8);
 }
 
 .project-item {
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: 8px;
-  border: 1px solid var(--svc-gray-303030);
-  background: var(--svc-gray-1a1a1a);
+  border: 1px solid transparent;
+  background: transparent;
   cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.project-item:hover {
+  background: var(--svc-gray-262626);
+}
+
+.light .project-item:hover {
+  background: var(--svc-gray-f0f0f0);
 }
 
 .project-item.active {
-  border-color: var(--svc-color-primary);
-  background: var(--svc-color-primary-a11);
-}
-
-.light .project-item {
-  background: var(--svc-color-white);
-  border-color: var(--svc-gray-e8e8e8);
+  background: var(--svc-color-primary-a22);
+  border-color: var(--svc-color-primary-a44);
 }
 
 .light .project-item.active {
-  border-color: var(--svc-color-primary);
-  background: var(--svc-color-primary-a08);
+  background: var(--svc-color-primary-a11);
+  border-color: var(--svc-color-primary-a33);
 }
 
 .project-item-name {
@@ -1116,17 +1135,11 @@ body,
 }
 
 .project-detail {
-  flex: 1 1 380px;
-  min-width: 330px;
-  padding: 16px;
-  border-radius: 8px;
-  border: 1px solid var(--svc-gray-303030);
-  background: var(--svc-gray-1a1a1a);
-}
-
-.light .project-detail {
-  background: var(--svc-color-white);
-  border-color: var(--svc-gray-e8e8e8);
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 20px 24px;
+  box-sizing: border-box;
 }
 
 .project-detail-header {
@@ -1212,44 +1225,26 @@ body,
   border-top-color: var(--svc-gray-e8e8e8);
 }
 
-/* === Settings left nav (sliding pill) === */
+/* === Settings left nav === */
 .sliding-nav {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 6px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
-}
-
-.light .sliding-nav {
-  background: rgba(0, 0, 0, 0.02);
-  border-color: rgba(0, 0, 0, 0.05);
 }
 
 .sliding-nav-pill {
   position: absolute;
   left: 0;
   top: 0;
-  border-radius: 10px;
-  background: linear-gradient(
-    95deg,
-    rgba(22, 119, 255, 0.34),
-    rgba(22, 119, 255, 0.1)
-  );
-  box-shadow:
-    0 0 18px rgba(22, 119, 255, 0.28),
-    inset 0 0 0 1px rgba(22, 119, 255, 0.45);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
+  border-radius: 8px;
+  background: var(--svc-color-primary-a22);
+  border: 1px solid var(--svc-color-primary-a44);
+  box-shadow: 0 0 14px rgba(22, 119, 255, 0.16);
   transition:
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
+    width 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    height 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   pointer-events: none;
 }
 
@@ -1258,14 +1253,9 @@ body,
 }
 
 .light .sliding-nav-pill {
-  background: linear-gradient(
-    95deg,
-    rgba(22, 119, 255, 0.18),
-    rgba(22, 119, 255, 0.05)
-  );
-  box-shadow:
-    0 0 14px rgba(22, 119, 255, 0.16),
-    inset 0 0 0 1px rgba(22, 119, 255, 0.35);
+  background: var(--svc-color-primary-a11);
+  border-color: var(--svc-color-primary-a33);
+  box-shadow: none;
 }
 
 .sliding-nav-item {
@@ -1273,77 +1263,83 @@ body,
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 12px;
+  padding: 12px;
   border: none;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--svc-gray-888);
+  color: var(--svc-gray-e8e8e8);
   font-size: 14px;
+  font-weight: 500;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.2s ease;
+  transition: background 0.2s ease;
 }
 
 .sliding-nav-item:hover {
-  color: var(--svc-gray-e8e8e8);
+  background: var(--svc-gray-262626);
 }
 
 .light .sliding-nav-item {
-  color: var(--svc-gray-666);
+  color: var(--svc-gray-333);
 }
 
 .light .sliding-nav-item:hover {
-  color: var(--svc-gray-1a1a1a);
+  background: var(--svc-gray-f0f0f0);
 }
 
-.sliding-nav-item.active {
-  color: #fff;
+/* The active row already sits on the pill; a hover tint would paint over it. */
+.sliding-nav-item.active:hover,
+.light .sliding-nav-item.active:hover {
+  background: transparent;
 }
 
-.light .sliding-nav-item.active {
-  color: var(--svc-color-primary);
-}
-
-@supports not (
-  (backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))
-) {
-  .sliding-nav {
-    background: rgba(255, 255, 255, 0.05);
-  }
-  .sliding-nav-pill {
-    background: rgba(22, 119, 255, 0.3);
-  }
-  .light .sliding-nav-pill {
-    background: rgba(22, 119, 255, 0.16);
-  }
-}
-
-/* Narrow window: the settings nav folds into a row above the content. */
 @media (max-width: 720px) {
   .settings-layout {
     flex-direction: column;
-    gap: 12px;
-    padding: 16px;
   }
 
   .settings-nav {
     flex: 0 0 auto;
+    width: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--svc-gray-303030);
+    padding: 8px;
+  }
+
+  .light .settings-nav {
+    border-bottom-color: var(--svc-gray-e8e8e8);
   }
 
   .sliding-nav {
     flex-direction: row;
     overflow-x: auto;
   }
+
+  .settings-body {
+    padding: 16px;
+  }
 }
 
 /* === Floating radial menu === */
 .floating-menu {
   position: fixed;
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   z-index: 900;
+}
+
+/* Invisible ring that holds the pointer while the menu is open; it only
+   exists in the open state so it never blocks the page behind the clover. */
+.fm-hit {
+  position: absolute;
+  border-radius: 50%;
+  display: none;
+}
+
+.floating-menu.open .fm-hit {
+  display: block;
 }
 
 .fm-circle {
@@ -1357,9 +1353,11 @@ body,
   background: var(--svc-gray-1a1a1a);
   color: var(--svc-gray-e8e8e8);
   cursor: pointer;
+  /* the "Q弹" part: a back-out curve on transform only, so the circles
+     overshoot their resting place a little and settle */
   transition:
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.18s ease,
+    transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.2s ease,
     background 0.15s ease,
     color 0.15s ease,
     border-color 0.15s ease;
@@ -1374,13 +1372,13 @@ body,
 .fm-center {
   left: 0;
   top: 0;
-  width: 44px;
-  height: 44px;
-  font-size: 18px;
+  width: 52px;
+  height: 52px;
+  font-size: 20px;
   z-index: 2;
   opacity: 0;
   pointer-events: none;
-  transform: scale(0.5);
+  transform: scale(0.4);
 }
 
 .floating-menu.open .fm-center {
@@ -1397,13 +1395,13 @@ body,
 .fm-sat {
   left: 4px;
   top: 4px;
-  width: 36px;
-  height: 36px;
-  font-size: 15px;
+  width: 44px;
+  height: 44px;
+  font-size: 17px;
   z-index: 1;
   opacity: 0;
   pointer-events: none;
-  transform: translate(0, 0) scale(0.4);
+  transform: translate(0, 0) scale(0.3);
 }
 
 .floating-menu.open .fm-sat {
@@ -1414,21 +1412,21 @@ body,
 
 .fm-sat.top {
   --tx: 0px;
-  --ty: -58px;
+  --ty: -70px;
 }
 
 .fm-sat.right {
-  --tx: 58px;
+  --tx: 70px;
   --ty: 0px;
 }
 
 .fm-sat.bottom {
   --tx: 0px;
-  --ty: 58px;
+  --ty: 70px;
 }
 
 .fm-sat.left {
-  --tx: -58px;
+  --tx: -70px;
   --ty: 0px;
 }
 
@@ -1459,7 +1457,7 @@ body,
   backdrop-filter: blur(10px) saturate(140%);
   transition:
     opacity 0.18s ease,
-    transform 0.18s ease,
+    transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1),
     color 0.15s ease,
     border-color 0.15s ease;
   touch-action: none;
@@ -1478,7 +1476,7 @@ body,
 
 .floating-menu.open .fm-toggle {
   opacity: 0;
-  transform: scale(0.6);
+  transform: scale(0.55);
   pointer-events: none;
 }
 
@@ -1494,6 +1492,24 @@ body,
   }
 }
 
+/* Compact stats: four in a row once there is any real width, smaller cards. */
+.home-stats {
+  margin-bottom: 16px;
+}
+
+.home-stat-card .ant-card-body {
+  padding: 12px 14px;
+}
+
+.home-stat-card .ant-statistic-title {
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.home-stat-card .ant-statistic-content {
+  font-size: 20px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sliding-nav-pill,
   .sliding-nav-item,
@@ -1501,4 +1517,26 @@ body,
   .fm-toggle {
     transition: none !important;
   }
+}
+
+/* Caption shown above the floating ring while a circle is hovered. */
+.fm-tip {
+  position: absolute;
+  top: -104px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.86);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.light .fm-tip {
+  background: rgba(0, 0, 0, 0.86);
+  color: #fff;
 }
