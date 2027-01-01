@@ -71,8 +71,8 @@ const HomePage: React.FC<HomePageProps> = ({
         </Tooltip>
       </div>
 
-      <Row gutter={[16, 16]} className="home-stats">
-        <Col xs={24} sm={12} lg={6}>
+      <Row gutter={[12, 12]} className="home-stats">
+        <Col xs={12} sm={6}>
           <Card className="home-stat-card" variant="borderless">
             <Statistic
               title={t('home.totalSdks')}
@@ -81,7 +81,7 @@ const HomePage: React.FC<HomePageProps> = ({
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={12} sm={6}>
           <Card
             className="home-stat-card home-stat-card-success"
             variant="borderless"
@@ -94,7 +94,7 @@ const HomePage: React.FC<HomePageProps> = ({
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={12} sm={6}>
           <Card
             className="home-stat-card home-stat-card-warning"
             variant="borderless"
@@ -107,7 +107,7 @@ const HomePage: React.FC<HomePageProps> = ({
             />
           </Card>
         </Col>
-        <Col xs={24} sm={12} lg={6}>
+        <Col xs={12} sm={6}>
           <Card
             className="home-stat-card home-stat-card-error"
             variant="borderless"
