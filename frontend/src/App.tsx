@@ -311,6 +311,7 @@ function App() {
                 refreshKey={stateRev}
                 onHome={() => setView('home')}
                 onNavigate={handleNavigate}
+                appVersion={appVersion}
               />
             ) : view === 'projects' ? (
               <ProjectsPage
@@ -319,6 +320,7 @@ function App() {
                 onRefresh={bumpRefresh}
                 onHome={() => setView('home')}
                 onNavigate={handleNavigate}
+                appVersion={appVersion}
               />
             ) : view === 'sdk' && selectedSdk ? (
               <>
