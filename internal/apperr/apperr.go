@@ -46,6 +46,12 @@ const (
 	PathNotAbsolute   Code = "path-not-absolute"
 	SystemDir         Code = "system-dir"
 	NeedSdk           Code = "need-sdk"
+	// PlatformUnsupported is raised when an SDK ships no prebuilt binaries for
+	// the host's goos/goarch (Protocol Buffers has no windows/arm64 build).
+	// The version list and the install both refuse with it before touching
+	// the network, so the shell shows one translated sentence instead of a
+	// transport error.
+	PlatformUnsupported Code = "platform-unsupported"
 	// PMBundled is raised when a package manager that ships inside its SDK is
 	// asked to be installed anyway: npm comes with every Node.js and pip with
 	// every Python, so there is nothing to fetch and the way to move either is

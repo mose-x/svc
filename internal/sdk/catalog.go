@@ -54,6 +54,38 @@ type Definition struct {
 	// Backend, when present, describes how the version list is fetched and
 	// the download URL built, so the SDK needs no Go fetcher. See backend.go.
 	Backend BackendSpec `json:"backend,omitempty"`
+	// SupportedPlatforms lists the "goos/goarch" combos this SDK ships
+	// prebuilt binaries for, using the AllPlatforms vocabulary. Empty means
+	// every platform svc builds for; Protocol Buffers is the one entry that
+	// needs the list today (no windows/arm64 build).
+	SupportedPlatforms []string `json:"supportedPlatforms,omitempty"`
+	// Prerequisites names SDKs that must already be installed (or present on
+	// PATH) before this one can run: sbt and Kotlin are JVM launchers and
+	// need a jdk. Checked by InstallSdk, which refuses with the need-sdk
+	// marker rather than leaving a tool on PATH that cannot start.
+	Prerequisites []SdkType `json:"prerequisites,omitempty"`
+	// RawBinary marks a download that IS the executable rather than an
+	// archive to unpack (kubectl): InstallSdk places the file in the version
+	// directory instead of extracting it.
+	RawBinary bool `json:"rawBinary,omitempty"`
+}
+
+// AllPlatforms is the vocabulary SupportedPlatforms entries are checked
+// against: the six goos/goarch combos svc ships prebuilt binaries for.
+var AllPlatforms = []string{
+	"linux/amd64", "linux/arm64",
+	"darwin/amd64", "darwin/arm64",
+	"windows/amd64", "windows/arm64",
+}
+
+// PlatformSupported reports whether goos/goarch is in platforms. An empty
+// list means the SDK ships for every platform, which is what every SDK but
+// Protocol Buffers does today.
+func PlatformSupported(platforms []string, goos, goarch string) bool {
+	if len(platforms) == 0 {
+		return true
+	}
+	return slices.Contains(platforms, goos+"/"+goarch)
 }
 
 // Category groups SDKs for display. The concatenation of the categories' SDK
@@ -149,6 +181,18 @@ func LoadCatalog(raw []byte) (*Catalog, error) {
 			return nil, fmt.Errorf("sdk: %q is defined but belongs to no category", id)
 		}
 	}
+	// Prerequisites are checked after every definition is in, so the order
+	// the categories happen to list them in cannot decide validity.
+	for _, id := range c.order {
+		for _, dep := range c.defs[id].Prerequisites {
+			if dep == id {
+				return nil, fmt.Errorf("sdk: %q lists itself as a prerequisite", id)
+			}
+			if _, ok := c.defs[dep]; !ok {
+				return nil, fmt.Errorf("sdk: %q requires %q, which is not a defined SDK", id, dep)
+			}
+		}
+	}
 	for host, mirror := range doc.Mirrors {
 		if host == "" || strings.ContainsAny(host, "/ ") {
 			return nil, fmt.Errorf("sdk: mirror key %q is not a hostname", host)
@@ -170,6 +214,11 @@ func validateDefinition(def Definition) error {
 	}
 	if !strings.HasPrefix(def.Endpoint, "https://") || strings.Contains(def.Endpoint, " ") {
 		return fmt.Errorf("sdk: %q has endpoint %q, want an https URL", def.ID, def.Endpoint)
+	}
+	for _, p := range def.SupportedPlatforms {
+		if !slices.Contains(AllPlatforms, p) {
+			return fmt.Errorf("sdk: %q lists supportedPlatforms entry %q, want one of %v", def.ID, p, AllPlatforms)
+		}
 	}
 	return nil
 }
@@ -245,6 +294,16 @@ func validateBackend(id SdkType, b BackendSpec) error {
 	}
 	switch b.Kind {
 	case "json-index", "html-listing":
+	case "json-object-index":
+		if b.URL == "" {
+			return fmt.Errorf("sdk: %q json-object-index backend has no url", id)
+		}
+		// zig names the per-platform object through platforms + assetUrlField;
+		// terraform picks a builds[] entry through assetArrayField/assetMatch.
+		if b.AssetURLField == "" && b.AssetArrayField == "" && b.URLTemplate == "" {
+			return fmt.Errorf("sdk: %q json-object-index backend needs assetUrlField, assetArrayField or urlTemplate", id)
+		}
+		return nil
 	case "regex-listing":
 		if b.Regex == "" {
 			return fmt.Errorf("sdk: %q regex-listing backend has no regex", id)
@@ -289,4 +348,30 @@ func validateBackend(id SdkType, b BackendSpec) error {
 		return fmt.Errorf("sdk: %q html-listing backend has no selector", id)
 	}
 	return nil
+}
+
+// SupportedPlatforms lists the "goos/goarch" combos t ships prebuilt binaries
+// for; nil means every platform svc builds for.
+func (c *Catalog) SupportedPlatforms(t SdkType) []string {
+	def, ok := c.defs[t]
+	if !ok {
+		return nil
+	}
+	return slices.Clone(def.SupportedPlatforms)
+}
+
+// Prerequisites names the SDKs t needs installed before it can run; nil means
+// none.
+func (c *Catalog) Prerequisites(t SdkType) []SdkType {
+	def, ok := c.defs[t]
+	if !ok {
+		return nil
+	}
+	return slices.Clone(def.Prerequisites)
+}
+
+// RawBinary reports whether t's download is the executable itself rather than
+// an archive (kubectl).
+func (c *Catalog) RawBinary(t SdkType) bool {
+	return c.defs[t].RawBinary
 }

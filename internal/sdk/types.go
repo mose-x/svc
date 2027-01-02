@@ -166,6 +166,12 @@ const (
 	K9s       SdkType = "k9s"
 	Buf       SdkType = "buf"
 	OpenTofu  SdkType = "opentofu"
+	Zig       SdkType = "zig"
+	Kotlin    SdkType = "kotlin"
+	Sbt       SdkType = "sbt"
+	Protoc    SdkType = "protoc"
+	Terraform SdkType = "terraform"
+	Kubectl   SdkType = "kubectl"
 )
 
 // AllSdkTypes returns all supported SDK types in display order.

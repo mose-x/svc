@@ -29,6 +29,21 @@ type VersionFetcher interface {
 	// Most SDK archives have a top-level directory (e.g. jdk-17.0.19+10/) that needs stripping
 	// But Go, Perl, Android, Dart etc. have GetBinDir that already includes the top-level dir name, so they should not be stripped
 	StripArchiveTopDir() bool
+	// SupportedPlatforms lists the "goos/goarch" combos this SDK ships
+	// prebuilt binaries for. nil means every platform svc builds for. The
+	// installer refuses an install on a host outside the list, and the
+	// version list entry points answer with the platform-unsupported marker
+	// instead of a transport error (Protocol Buffers has no windows/arm64).
+	SupportedPlatforms() []string
+	// Prerequisites names the SDKs that must be available before this one can
+	// run (sbt and Kotlin need a jdk). nil means none. InstallSdk refuses with
+	// the need-sdk marker when one is missing; SwitchVersion does not check,
+	// because switching only re-points shims of an install that already ran.
+	Prerequisites() []SdkType
+	// RawBinary reports that the download is the executable itself rather than
+	// an archive to unpack (kubectl): InstallSdk places the file in the version
+	// directory and marks it executable instead of extracting.
+	RawBinary() bool
 }
 
 // ChecksumFetcher is an optional interface that fetchers may implement to

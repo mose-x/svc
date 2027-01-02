@@ -54,7 +54,10 @@ func (f *fakeVersionFetcher) SetHTTPClient(client *http.Client) {
 	defer f.mu.Unlock()
 	f.clients = append(f.clients, client)
 }
-func (f *fakeVersionFetcher) StripArchiveTopDir() bool { return false }
+func (f *fakeVersionFetcher) StripArchiveTopDir() bool     { return false }
+func (f *fakeVersionFetcher) SupportedPlatforms() []string { return nil }
+func (f *fakeVersionFetcher) Prerequisites() []sdk.SdkType { return nil }
+func (f *fakeVersionFetcher) RawBinary() bool              { return false }
 
 func (f *fakeVersionFetcher) fetchCount() int {
 	f.mu.Lock()

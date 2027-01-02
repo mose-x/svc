@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"time"
@@ -250,6 +251,9 @@ func (s *Service) GetRemoteVersions(sdkType string) ([]sdk.VersionInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := platformGate(f); err != nil {
+		return nil, err
+	}
 	t := f.Type()
 
 	// Cache-first: return the cached list immediately (memory → disk) so the UI
@@ -278,6 +282,9 @@ func (s *Service) GetRemoteVersions(sdkType string) ([]sdk.VersionInfo, error) {
 func (s *Service) RefreshRemoteVersions(sdkType string) ([]sdk.VersionInfo, error) {
 	f, err := s.versionFetcher(sdkType)
 	if err != nil {
+		return nil, err
+	}
+	if err := platformGate(f); err != nil {
 		return nil, err
 	}
 	return s.fetchAndCacheVersions(f.Type(), f)
@@ -388,6 +395,12 @@ func (s *Service) InstallSdk(sdkTypeStr string, version string) error {
 		return apperr.New(apperr.UnknownSdkType, map[string]string{"sdk": sdkTypeStr})
 	}
 	if err := s.ExternalManagerRefusal(sdkTypeStr); err != nil {
+		return err
+	}
+	if err := platformGate(f); err != nil {
+		return err
+	}
+	if err := s.prerequisiteGate(f); err != nil {
 		return err
 	}
 
@@ -504,33 +517,42 @@ func (s *Service) InstallSdk(sdkTypeStr string, version string) error {
 		return fmt.Errorf("failed to create directory: %w", err)
 	}
 
-	ext, err := extractor.NewExtractor(fileName)
-	if err != nil {
-		os.RemoveAll(tmpVersionDir)
-		return fmt.Errorf("unsupported archive format: %w", err)
-	}
-	if err := ext.Extract(tmpFile, tmpVersionDir); err != nil {
-		os.RemoveAll(tmpVersionDir)
-		return fmt.Errorf("extraction failed: %w", err)
-	}
-	// Strip the archive's top-level directory only when the fetcher opts in.
-	// SDKs whose GetBinDirs() already includes the top-level dir name (e.g.
-	// Go "go/bin", Dart "dart-sdk/bin", Android "cmdline-tools/bin", Perl
-	// "perl/bin"+"c/bin") set StripArchiveTopDir()=false so the top dir is
-	// preserved and their bin paths resolve correctly.
-	if f.StripArchiveTopDir() {
-		if err := extractor.StripTopDir(tmpVersionDir); err != nil {
+	if f.RawBinary() {
+		// The download IS the executable (kubectl): there is no archive to
+		// unpack, so the version directory holds the binary itself.
+		if err := placeRawBinary(tmpFile, filepath.Join(tmpVersionDir, fileName)); err != nil {
+			os.RemoveAll(tmpVersionDir)
+			return fmt.Errorf("failed to install %s: %w", fileName, err)
+		}
+	} else {
+		ext, err := extractor.NewExtractor(fileName)
+		if err != nil {
+			os.RemoveAll(tmpVersionDir)
+			return fmt.Errorf("unsupported archive format: %w", err)
+		}
+		if err := ext.Extract(tmpFile, tmpVersionDir); err != nil {
 			os.RemoveAll(tmpVersionDir)
 			return fmt.Errorf("extraction failed: %w", err)
 		}
-	}
+		// Strip the archive's top-level directory only when the fetcher opts in.
+		// SDKs whose GetBinDirs() already includes the top-level dir name (e.g.
+		// Go "go/bin", Dart "dart-sdk/bin", Android "cmdline-tools/bin", Perl
+		// "perl/bin"+"c/bin") set StripArchiveTopDir()=false so the top dir is
+		// preserved and their bin paths resolve correctly.
+		if f.StripArchiveTopDir() {
+			if err := extractor.StripTopDir(tmpVersionDir); err != nil {
+				os.RemoveAll(tmpVersionDir)
+				return fmt.Errorf("extraction failed: %w", err)
+			}
+		}
 
-	// Rust-specific: merge rust-std component's lib/rustlib into cargo/ and
-	// rustc/ so that sysroot resolution finds the std library.
-	if rustFetcher, ok := f.(*sdk.RustFetcher); ok {
-		if err := rustFetcher.MergeComponents(tmpVersionDir); err != nil {
-			os.RemoveAll(tmpVersionDir)
-			return fmt.Errorf("failed to merge Rust components: %w", err)
+		// Rust-specific: merge rust-std component's lib/rustlib into cargo/ and
+		// rustc/ so that sysroot resolution finds the std library.
+		if rustFetcher, ok := f.(*sdk.RustFetcher); ok {
+			if err := rustFetcher.MergeComponents(tmpVersionDir); err != nil {
+				os.RemoveAll(tmpVersionDir)
+				return fmt.Errorf("failed to merge Rust components: %w", err)
+			}
 		}
 	}
 
@@ -822,6 +844,9 @@ func (s *Service) GetSdkDownloadURL(sdkType string, version string) (string, err
 	if f == nil {
 		return "", apperr.New(apperr.UnknownSdkType, map[string]string{"sdk": sdkType})
 	}
+	if err := platformGate(f); err != nil {
+		return "", err
+	}
 	// Same proxy injection as InstallSdk: GetDownloadURL may issue HTTP API
 	// calls that must honor the user's proxy configuration.
 	proxyCfg := s.proxy.Config()
@@ -867,4 +892,76 @@ func filterResidualVersionDirs(versions []string) []string {
 		filtered = append(filtered, v)
 	}
 	return filtered
+}
+
+// platformGate refuses an SDK that ships no prebuilt binaries for this host
+// (Protocol Buffers has no windows/arm64 build). The github-releases backend
+// has its own gate deep inside the fetch, but it answers with a bare English
+// error and the other kinds never reach it at all -- a json-index SDK would
+// silently come back with an empty list. Checking here, before any network
+// call, gives every shell the same translated platform-unsupported marker.
+func platformGate(f sdk.VersionFetcher) error {
+	if sdk.PlatformSupported(f.SupportedPlatforms(), runtime.GOOS, runtime.GOARCH) {
+		return nil
+	}
+	return apperr.New(apperr.PlatformUnsupported, map[string]string{
+		"sdk":      sdk.SdkDisplayName(f.Type()),
+		"platform": runtime.GOOS + "/" + runtime.GOARCH,
+	})
+}
+
+// prerequisiteGate refuses an install whose prerequisite SDK is not available
+// on this machine. sbt and Kotlin are JVM launchers: installing them without a
+// JDK leaves commands on PATH that cannot start, so the install is refused
+// with the need-sdk marker (the same one package managers use for npm ->
+// Node.js) instead of succeeding into a broken state.
+func (s *Service) prerequisiteGate(f sdk.VersionFetcher) error {
+	for _, dep := range f.Prerequisites() {
+		if s.prerequisiteAvailable(dep) {
+			continue
+		}
+		return apperr.New(apperr.NeedSdk, map[string]string{
+			"name": sdk.SdkDisplayName(f.Type()),
+			"sdk":  sdk.SdkDisplayName(dep),
+		})
+	}
+	return nil
+}
+
+// prerequisiteAvailable reports whether dep can be used on this machine: svc
+// has an active version of it, or its verify command resolves on PATH outside
+// the svc shims directory and actually runs (a system JDK svc does not manage
+// counts). Running it matters: macOS ships a /usr/bin/java stub that exists on
+// PATH and fails on execution when no JDK is installed, and ResolveSystemCommand
+// alone would count that stub as a JDK.
+func (s *Service) prerequisiteAvailable(dep sdk.SdkType) bool {
+	if s.cfg != nil && s.cfg.GetActiveVersion(string(dep)) != "" {
+		return true
+	}
+	cmd, args := sdk.DefaultCatalog().VerifyCommand(dep, runtime.GOOS)
+	if cmd == "" {
+		return false
+	}
+	return helpers.ExtractVersionFromOutput(cmd, args) != ""
+}
+
+// placeRawBinary moves a downloaded executable into the version directory and
+// marks it runnable. os.Rename is tried first (the tmp dir and the version
+// tree normally share one filesystem); a cross-device rename falls back to a
+// copy so a custom install path on another volume still works.
+func placeRawBinary(src, dst string) error {
+	if err := os.Chmod(src, 0755); err != nil {
+		return err
+	}
+	if err := os.Rename(src, dst); err == nil {
+		return os.Chmod(dst, 0755)
+	}
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(dst, data, 0755); err != nil {
+		return err
+	}
+	return os.Chmod(dst, 0755)
 }

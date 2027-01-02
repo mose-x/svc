@@ -24,6 +24,9 @@ func (fakeVersionFetcher) VerifyCommand() (string, []string)               { ret
 func (fakeVersionFetcher) Type() sdk.SdkType                               { return "fakesdk" }
 func (fakeVersionFetcher) SetHTTPClient(*http.Client)                      {}
 func (fakeVersionFetcher) StripArchiveTopDir() bool                        { return true }
+func (fakeVersionFetcher) SupportedPlatforms() []string                    { return nil }
+func (fakeVersionFetcher) Prerequisites() []sdk.SdkType                    { return nil }
+func (fakeVersionFetcher) RawBinary() bool                                 { return false }
 
 // writeVercheckScript writes an executable that prints "vercheck 9.9.9" so
 // detectVersionFromDir parses version 9.9.9 from its output.

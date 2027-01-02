@@ -28,6 +28,15 @@ func (f *RustFetcher) StripArchiveTopDir() bool {
 	return DefaultCatalog().StripArchiveTopDir(Rust, runtime.GOOS)
 }
 
+// SupportedPlatforms, Prerequisites and RawBinary answer from the registry
+// like the other layout accessors. Rust ships for all six platforms, needs no
+// prerequisite and arrives as an archive.
+func (f *RustFetcher) SupportedPlatforms() []string {
+	return DefaultCatalog().SupportedPlatforms(Rust)
+}
+func (f *RustFetcher) Prerequisites() []SdkType { return DefaultCatalog().Prerequisites(Rust) }
+func (f *RustFetcher) RawBinary() bool          { return DefaultCatalog().RawBinary(Rust) }
+
 func (f *RustFetcher) useEndpoint(defaultURL string) string {
 	if f.sm == nil {
 		return defaultURL

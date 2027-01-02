@@ -223,6 +223,7 @@ func (f *genericFetcher) pickGithubAsset(spec BackendSpec, ver string, assets []
 	}
 	for _, tmpl := range suffixes {
 		want := strings.ReplaceAll(tmpl, "{{target}}", target)
+		want = strings.ReplaceAll(want, "{{version}}", ver)
 		for _, a := range assets {
 			if strings.HasSuffix(a.Name, want) {
 				return a.BrowserDownloadURL, a.Name, true

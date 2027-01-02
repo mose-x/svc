@@ -56,6 +56,12 @@ func TestLayoutResolvesPerPlatform(t *testing.T) {
 		{"k9s tar is flat", K9s, "linux", []string{""}, nil, "k9s", []string{"version"}, false},
 		{"buf has bin under the buf dir", Buf, "linux", []string{"bin"}, nil, "buf", []string{"--version"}, true},
 		{"opentofu tar is flat", OpenTofu, "linux", []string{""}, nil, "tofu", []string{"version"}, false},
+		{"zig strips its platform dir", Zig, "linux", []string{""}, nil, "zig", []string{"version"}, true},
+		{"kotlin has bin under the kotlinc dir", Kotlin, "linux", []string{"bin"}, nil, "kotlinc", []string{"-version"}, true},
+		{"sbt has bin under the sbt dir", Sbt, "linux", []string{"bin"}, nil, "sbt", []string{"--script-version"}, true},
+		{"protoc zip is not wrapped in a top dir", Protoc, "linux", []string{"bin"}, nil, "protoc", []string{"--version"}, false},
+		{"terraform zip is flat", Terraform, "linux", []string{""}, nil, "terraform", []string{"version"}, false},
+		{"kubectl is a bare binary at the version root", Kubectl, "linux", []string{""}, nil, "kubectl", []string{"version", "--client"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := c.BinDirs(tc.sdk, tc.goos); !slices.Equal(got, tc.binDirs) {
@@ -156,6 +162,15 @@ func TestFetchersDelegateToTheLayout(t *testing.T) {
 		}
 		if got, want := f.StripArchiveTopDir(), c.StripArchiveTopDir(kind, goos); got != want {
 			t.Errorf("%s.StripArchiveTopDir() = %v, want the registry's %v", kind, got, want)
+		}
+		if got, want := f.SupportedPlatforms(), c.SupportedPlatforms(kind); !slices.Equal(got, want) {
+			t.Errorf("%s.SupportedPlatforms() = %v, want the registry's %v", kind, got, want)
+		}
+		if got, want := f.Prerequisites(), c.Prerequisites(kind); !slices.Equal(got, want) {
+			t.Errorf("%s.Prerequisites() = %v, want the registry's %v", kind, got, want)
+		}
+		if got, want := f.RawBinary(), c.RawBinary(kind); got != want {
+			t.Errorf("%s.RawBinary() = %v, want the registry's %v", kind, got, want)
 		}
 	}
 }
