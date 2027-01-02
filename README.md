@@ -198,6 +198,7 @@ A repository can pin SDK versions in a `.svc.toml` at its root — one `nodejs =
 | `svc project list` (`ls`) | Every registered project with the versions it pins |
 | `svc project add <dir>` | Register a directory for the window's Projects page. It only registers — no file is created inside it |
 | `svc project remove <dir>` (`rm`) | Unregister a project. The `.svc.toml` in the repository is left alone |
+| `svc project prune` | Unregister every project whose directory no longer exists. A project whose directory is still there is kept, even if its `.svc.toml` is malformed |
 
 `svc list`, `svc status`, `svc current`, `svc dir` and `svc versions` still answer for the global configuration; add `--project` to any of them to get the project view instead (project pin, global version, effective version, source). At a terminal they print a note on stderr when a `.svc.toml` governs the working directory, so the global answer is not mistaken for a contradiction of what the shims run.
 
@@ -257,7 +258,7 @@ The group is named `pkg` rather than `npm`: a subcommand may not share a name wi
 
 ### Concurrency
 
-Every command that changes something SVC owns — `install`, `reinstall`, `switch`, `use`, `project add`, `project remove`, `uninstall`, `import`, `clean tmp`, `clean inactive`, the `pkg` mutations, `settings set`, `settings token`, `endpoints set`, `endpoints unset`, `self update`, `self rollback` — takes a cross-process lock on the SVC directory before touching `config.json`, `shims.json` or the shell rc. A terminal running next to an open window is serialized instead of racing it. By default a command waits and says so on stderr; `--no-wait` makes it fail with exit 7.
+Every command that changes something SVC owns — `install`, `reinstall`, `switch`, `use`, `project add`, `project remove`, `project prune`, `uninstall`, `import`, `clean tmp`, `clean inactive`, the `pkg` mutations, `settings set`, `settings token`, `endpoints set`, `endpoints unset`, `self update`, `self rollback` — takes a cross-process lock on the SVC directory before touching `config.json`, `shims.json` or the shell rc. A terminal running next to an open window is serialized instead of racing it. By default a command waits and says so on stderr; `--no-wait` makes it fail with exit 7.
 
 The log commands are the exception and take no lock: they touch the log directory only, every SVC process writes to it independently, and a file deleted under a running process is simply recreated.
 
