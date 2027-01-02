@@ -668,6 +668,30 @@ func (a *App) RemoveProject(dir string) error {
 	return err
 }
 
+// PruneProjects unregisters every project whose directory no longer exists
+// and returns the paths it removed. It is the Projects page's "clean up"
+// action: `svc use` registers the directory it pins, so a repository that was
+// later deleted or moved otherwise leaves a registration pointing at nothing.
+// A project whose directory is still there is never touched, however broken
+// its .svc.toml is.
+func (a *App) PruneProjects() ([]string, error) {
+	if a.projects == nil {
+		logOp("PruneProjects", errUninitialized)
+		return nil, errUninitialized
+	}
+	var removed []string
+	err := a.withOpLock(func() error {
+		var perr error
+		removed, perr = a.projects.PruneMissing()
+		return perr
+	})
+	logOp("PruneProjects", err)
+	if removed == nil {
+		removed = []string{}
+	}
+	return removed, err
+}
+
 // SetProjectPin writes sdkType = version into the project's .svc.toml.
 //
 // The version must already be installed, the same rule `svc use` enforces:

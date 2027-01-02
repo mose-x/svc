@@ -358,6 +358,17 @@ func (m *WindowsPathManager) readPathFromKey(root registry.Key, keyPath string) 
 // DetectSystemConflicts checks whether the HKLM system-level registry contains matching env var configs for the SDK
 func (m *WindowsPathManager) DetectSystemConflicts(sdkType string, envKeys []string) []string {
 	var conflicts []string
+	// The machine PATH repeats itself often enough (an installer appending a
+	// directory that is already there); report each entry once, the same rule
+	// the unix scanner applies to a config file that mentions a directory on
+	// two lines.
+	seen := map[string]bool{}
+	add := func(entry string) {
+		if !seen[entry] {
+			seen[entry] = true
+			conflicts = append(conflicts, entry)
+		}
+	}
 
 	k, err := registry.OpenKey(registry.LOCAL_MACHINE, systemEnvKey, registry.READ)
 	if err == nil {
@@ -371,7 +382,7 @@ func (m *WindowsPathManager) DetectSystemConflicts(sdkType string, envKeys []str
 					continue
 				}
 				if hasPathPrefix(p, sdkDir) {
-					conflicts = append(conflicts, fmt.Sprintf("PATH: %s", p))
+					add(fmt.Sprintf("PATH: %s", p))
 					continue
 				}
 				detected := detectSdkTypesByBin(p)
@@ -381,14 +392,14 @@ func (m *WindowsPathManager) DetectSystemConflicts(sdkType string, envKeys []str
 					}
 				}
 				if sliceContains(detected, sdkType) {
-					conflicts = append(conflicts, fmt.Sprintf("PATH: %s", p))
+					add(fmt.Sprintf("PATH: %s", p))
 				}
 			}
 		}
 
 		for _, key := range envKeys {
 			if val, _, err := k.GetStringValue(key); err == nil && val != "" {
-				conflicts = append(conflicts, fmt.Sprintf("%s=%s", key, val))
+				add(fmt.Sprintf("%s=%s", key, val))
 			}
 		}
 	}

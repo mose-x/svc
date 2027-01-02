@@ -59,6 +59,11 @@ type View struct {
 	// A broken file is reported on the view instead of failing the whole list,
 	// so one bad repository does not hide the others.
 	Error string `json:"error,omitempty"`
+	// Missing reports that the registered directory itself is gone, as opposed
+	// to Error describing a .svc.toml that is malformed while the directory is
+	// still there. Only a missing directory is what PruneMissing unregisters;
+	// a broken file is a project worth keeping so it can be repaired.
+	Missing bool `json:"missing,omitempty"`
 }
 
 // Service is the project-scoped layer both shells share: it resolves pins
@@ -128,6 +133,7 @@ func (s *Service) View(dir string) View {
 	info, statErr := os.Stat(abs)
 	if statErr != nil || !info.IsDir() {
 		view.Error = "the directory does not exist: " + abs
+		view.Missing = true
 		view.SDKs = s.ResolveAll(nil)
 		return view
 	}
@@ -197,6 +203,33 @@ func (s *Service) Unregister(dir string) error {
 		return err
 	}
 	return NewRegistry(s.cfg.SvcDir()).Remove(canonicalDir(filepath.Clean(abs)))
+}
+
+// PruneMissing unregisters every project whose directory no longer exists and
+// returns the paths it removed, in registration order. A project whose
+// directory is still there but whose .svc.toml is malformed is kept: the file
+// can be repaired, and forgetting the project would hide the problem.
+//
+// The registry is written at most once: when nothing is missing it is not
+// touched at all, so a read-only registry stays readable.
+func (s *Service) PruneMissing() ([]string, error) {
+	reg := NewRegistry(s.cfg.SvcDir())
+	dirs, err := reg.List()
+	if err != nil {
+		return nil, err
+	}
+	removed := make([]string, 0)
+	for _, dir := range dirs {
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			removed = append(removed, dir)
+		}
+	}
+	for _, dir := range removed {
+		if err := reg.Remove(dir); err != nil {
+			return removed, err
+		}
+	}
+	return removed, nil
 }
 
 // Canonical returns dir with symlinks resolved where the filesystem allows,

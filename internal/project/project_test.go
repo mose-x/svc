@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -636,4 +637,85 @@ func findResolution(t *testing.T, view View, sdkID string) Resolution {
 	}
 	t.Fatalf("view has no resolution for %q", sdkID)
 	return Resolution{}
+}
+
+// TestViewMarksAMissingDirectory splits the two reasons a View carries an
+// Error: the registered directory is gone (Missing, prunable) versus a
+// .svc.toml that cannot be parsed in a directory that still exists (not
+// Missing -- the project is kept so the file can be repaired).
+func TestViewMarksAMissingDirectory(t *testing.T) {
+	svc, home := newTestService(t)
+
+	gone := svc.View(filepath.Join(home, "gone"))
+	if !gone.Missing || gone.Error == "" {
+		t.Fatalf("vanished dir view = %+v, want Missing with an Error", gone)
+	}
+
+	broken := filepath.Join(home, "broken")
+	writeFile(t, filepath.Join(broken, FileName), "oops\n")
+	bv := svc.View(broken)
+	if bv.Missing {
+		t.Errorf("malformed .svc.toml view = %+v, want Missing=false", bv)
+	}
+	if bv.Error == "" {
+		t.Error("malformed .svc.toml view lost its Error")
+	}
+}
+
+// TestPruneMissingUnregistersOnlyVanishedDirectories pins what svc project
+// prune / the window's clean-up button removes: every registered directory
+// that no longer exists, nothing else. A registered project whose directory is
+// intact but whose .svc.toml is malformed stays registered.
+func TestPruneMissingUnregistersOnlyVanishedDirectories(t *testing.T) {
+	svc, home := newTestService(t)
+	keep := filepath.Join(home, "keep")
+	broken := filepath.Join(home, "broken")
+	gone := filepath.Join(home, "gone")
+	for _, d := range []string{keep, broken, gone} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, d := range []string{keep, broken, gone} {
+		if err := svc.Register(d); err != nil {
+			t.Fatalf("Register(%s): %v", d, err)
+		}
+	}
+	writeFile(t, filepath.Join(broken, FileName), "oops\n")
+	// The registry stores canonical paths (macOS /var -> /private/var), so read
+	// back what was stored instead of re-deriving it after the directory is gone
+	// -- EvalSymlinks cannot resolve a path that no longer exists.
+	reg := NewRegistry(svc.cfg.SvcDir())
+	before, err := reg.List()
+	if err != nil || len(before) != 3 {
+		t.Fatalf("registry before prune = (%v, %v), want three entries", before, err)
+	}
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+
+	removed, err := svc.PruneMissing()
+	if err != nil {
+		t.Fatalf("PruneMissing: %v", err)
+	}
+	if len(removed) != 1 || removed[0] != before[2] {
+		t.Fatalf("removed = %v, want only %s", removed, before[2])
+	}
+	list, err := reg.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{before[0], before[1]}
+	if !reflect.DeepEqual(list, want) {
+		t.Errorf("registry after prune = %v, want %v", list, want)
+	}
+	if _, statErr := os.Stat(filepath.Join(broken, FileName)); statErr != nil {
+		t.Errorf("prune touched the broken project's file: %v", statErr)
+	}
+
+	// A second run has nothing to do and is not an error.
+	again, err := svc.PruneMissing()
+	if err != nil || len(again) != 0 {
+		t.Errorf("second PruneMissing = (%v, %v), want empty and nil", again, err)
+	}
 }

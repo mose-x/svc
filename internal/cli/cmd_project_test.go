@@ -553,3 +553,93 @@ func TestProjectContextNoteAppearsAtATTYOnly(t *testing.T) {
 		t.Errorf("--project still printed the governing note: %q", s.stderr)
 	}
 }
+
+// TestProjectPruneUnregistersOnlyMissingDirectories pins `svc project prune`:
+// it drops the registrations whose directory is gone, keeps a project whose
+// directory exists even when its .svc.toml is malformed, asks before removing
+// anything (a pipe without --yes declines), reports the removed paths through
+// --json, and is a no-op with an empty array when there is nothing to prune.
+func TestProjectPruneUnregistersOnlyMissingDirectories(t *testing.T) {
+	skipOnWindowsRegistryWrites(t)
+	home := t.TempDir()
+	keep := projectRepo(t, home)
+	broken := filepath.Join(home, "broken")
+	if err := os.MkdirAll(broken, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(broken, project.FileName), []byte("oops\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gone := filepath.Join(home, "gone")
+	if err := os.MkdirAll(gone, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{keep, broken, gone} {
+		if code, s := runHome(t, home, "project", "add", d, "--yes"); code != ExitOK {
+			t.Fatalf("project add %s = exit %d; stderr:\n%s", d, code, s.stderr)
+		}
+	}
+	// The registry stores canonical paths; read them back before the directory
+	// is deleted (EvalSymlinks cannot resolve a path that no longer exists).
+	before := registeredProjects(t, home)
+	if len(before) != 3 {
+		t.Fatalf("registry after three adds = %v, want three entries", before)
+	}
+	keepStored, brokenStored, goneStored := before[0], before[1], before[2]
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+
+	code, s := runHome(t, home, "--json", "project", "list")
+	if code != ExitOK {
+		t.Fatalf("project list = exit %d; stderr:\n%s", code, s.stderr)
+	}
+	var views []project.View
+	decodeJSON(t, s, &views)
+	if len(views) != 3 {
+		t.Fatalf("project list = %d views, want three", len(views))
+	}
+	missing := map[string]bool{}
+	for _, v := range views {
+		missing[v.Path] = v.Missing
+	}
+	if !missing[goneStored] || missing[keepStored] || missing[brokenStored] {
+		t.Fatalf("Missing flags = %v, want only the vanished directory marked", missing)
+	}
+
+	// A pipe without --yes declines the confirmation: nothing is removed.
+	if code, _ := runHome(t, home, "project", "prune"); code != ExitUsage {
+		t.Fatalf("project prune without --yes = exit %d, want %d", code, ExitUsage)
+	}
+	if regs := registeredProjects(t, home); len(regs) != 3 {
+		t.Fatalf("a declined prune changed the registry: %v", regs)
+	}
+
+	code, s = runHome(t, home, "--json", "project", "prune", "--yes")
+	if code != ExitOK {
+		t.Fatalf("project prune --yes = exit %d; stderr:\n%s", code, s.stderr)
+	}
+	var result ProjectPruneResult
+	decodeJSON(t, s, &result)
+	if result.Action != "prune" || len(result.Removed) != 1 || result.Removed[0] != goneStored {
+		t.Errorf("prune result = %+v, want only %s removed", result, goneStored)
+	}
+	regs := registeredProjects(t, home)
+	if len(regs) != 2 || regs[0] != keepStored || regs[1] != brokenStored {
+		t.Errorf("registry after prune = %v, want [%s %s]", regs, keepStored, brokenStored)
+	}
+	if _, err := os.Stat(filepath.Join(broken, project.FileName)); err != nil {
+		t.Errorf("prune touched the malformed project's .svc.toml: %v", err)
+	}
+
+	// Nothing left to prune: exit 0, an empty array, no prompt needed.
+	code, s = runHome(t, home, "--json", "project", "prune", "--yes")
+	if code != ExitOK {
+		t.Fatalf("second project prune = exit %d; stderr:\n%s", code, s.stderr)
+	}
+	var again ProjectPruneResult
+	decodeJSON(t, s, &again)
+	if again.Action != "prune" || again.Removed == nil || len(again.Removed) != 0 {
+		t.Errorf("second prune result = %+v, want action=prune removed=[]", again)
+	}
+}
