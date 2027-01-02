@@ -25,21 +25,28 @@ import (
 // VersionFetcher over it. That is the point of the whole registry exercise --
 // adding an SDK becomes a data edit.
 //
-// Two kinds exist today, chosen because they cover the shapes the shipped
-// fetchers actually use:
+// Seven kinds exist today, each covering a shape a shipped fetcher used:
 //
 //   - json-index: a JSON array of records (nodejs.org/dist/index.json,
-//     services.gradle.org/versions/all). Fields name the version, the date,
-//     the LTS marker and optionally the download URL; require/exclude filter
-//     records by equality.
+//     services.gradle.org/versions/all), or an object wrapping one behind
+//     recordsField. Fields name the version, the date, the LTS marker and
+//     optionally the download URL; require/exclude filter records by equality.
 //   - html-listing: an Apache-style directory page (archive.apache.org). A
 //     goquery selector yields link texts that are version directories.
+//   - regex-listing: capture the version out of the raw page body (PHP's
+//     Windows builds list); {{g2}} and friends template the URL.
+//   - gcs-prefix-list: a GCS JSON listing of prefixes (Dart).
+//   - github-releases: release tags and assets, paginated through the
+//     mirror/token chain (Rust, Ruby, Perl, Python, PHP on Unix).
+//   - adoptium: the two-level Adoptium API, majors then per-major assets (JDK).
+//   - android-repository: the Android repository XML feed.
 //
-// What is deliberately NOT generic yet: GitHub releases (pagination, mirrors,
-// per-platform repos and asset-name matching) and the GCS/XML/TOML shapes.
-// Those fetchers stay in Go until their backend kind lands.
+// A shape none of these covers still needs a new kind or a Go fetcher;
+// internal/sdk/registry.json is where a kind is chosen (docs/adding-an-sdk.md).
 type BackendSpec struct {
-	// Kind selects the parser: "json-index" or "html-listing".
+	// Kind selects the parser: "json-index", "html-listing", "regex-listing",
+	// "gcs-prefix-list", "github-releases", "adoptium" or
+	// "android-repository".
 	Kind string `json:"kind"`
 	// URL is the version-list endpoint.
 	URL string `json:"url"`
