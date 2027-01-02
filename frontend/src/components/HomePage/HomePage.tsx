@@ -17,12 +17,16 @@ import {
   externalManagerName,
 } from '../../constants/sdk'
 import logoImg from '../../assets/logo.png'
+import { ProjectsIcon, SettingsIcon, SystemSdkIcon } from '../common/NavIcons'
+import type { NavSection } from '../common/SidebarHeader'
 
 interface HomePageProps {
   statuses: SdkStatus[]
   appVersion?: string
   onSelect: (sdkType: SdkType) => void
   onOpenPathInfo: () => void
+  /** Jump to one of the three other top-level pages. */
+  onNavigate: (target: NavSection) => void
 }
 
 const CATEGORY_META: Record<string, { icon: React.ReactNode; color: string }> =
@@ -37,6 +41,7 @@ const HomePage: React.FC<HomePageProps> = ({
   appVersion,
   onSelect,
   onOpenPathInfo,
+  onNavigate,
 }) => {
   const { t } = useTranslation()
 
@@ -64,14 +69,40 @@ const HomePage: React.FC<HomePageProps> = ({
           <h1 className="home-title">{t('home.welcome')}</h1>
           <p className="home-subtitle">{t('home.subtitle')}</p>
         </div>
-        <Tooltip title={t('sidebar.pathInfo')}>
-          <button className="home-path-btn" onClick={onOpenPathInfo}>
-            <InfoCircleOutlined />
+        <div className="home-nav">
+          <button
+            type="button"
+            className="home-nav-btn"
+            onClick={() => onNavigate('system')}
+          >
+            <SystemSdkIcon size={16} />
+            {t('menu.system')}
           </button>
-        </Tooltip>
+          <button
+            type="button"
+            className="home-nav-btn"
+            onClick={() => onNavigate('projects')}
+          >
+            <ProjectsIcon size={16} />
+            {t('menu.projects')}
+          </button>
+          <button
+            type="button"
+            className="home-nav-btn"
+            onClick={() => onNavigate('settings')}
+          >
+            <SettingsIcon size={16} />
+            {t('menu.settings')}
+          </button>
+          <Tooltip title={t('sidebar.pathInfo')}>
+            <button className="home-path-btn" onClick={onOpenPathInfo}>
+              <InfoCircleOutlined />
+            </button>
+          </Tooltip>
+        </div>
       </div>
 
-      <Row gutter={[12, 12]} className="home-stats">
+      <Row gutter={[10, 10]} className="home-stats">
         <Col xs={12} sm={6}>
           <Card className="home-stat-card" variant="borderless">
             <Statistic

@@ -309,12 +309,16 @@ function App() {
                 onThemeChange={setThemeMode}
                 onLanguageChange={setLanguage}
                 refreshKey={stateRev}
+                onHome={() => setView('home')}
+                onNavigate={handleNavigate}
               />
             ) : view === 'projects' ? (
               <ProjectsPage
                 statuses={sdkStatuses}
                 refreshKey={stateRev}
                 onRefresh={bumpRefresh}
+                onHome={() => setView('home')}
+                onNavigate={handleNavigate}
               />
             ) : view === 'sdk' && selectedSdk ? (
               <>
@@ -326,6 +330,8 @@ function App() {
                   downloadingSdks={downloadingSdks}
                   appVersion={appVersion}
                   onSelect={handleSelectSdk}
+                  onHome={() => setView('home')}
+                  onNavigate={handleNavigate}
                 />
                 <DetailPanel
                   key={selectedSdk}
@@ -350,6 +356,7 @@ function App() {
                 appVersion={appVersion}
                 onSelect={handleSelectSdk}
                 onOpenPathInfo={() => setShowPathModal(true)}
+                onNavigate={handleNavigate}
               />
             )}
             <FloatingMenu

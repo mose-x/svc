@@ -13,7 +13,7 @@ import {
   SDK_CATEGORIES,
   externalManagerName,
 } from '../../constants/sdk'
-import SidebarHeader from '../common/SidebarHeader'
+import SidebarHeader, { NavSection } from '../common/SidebarHeader'
 import { useSlidingPill } from '../common/useSlidingPill'
 
 // The SDK list column the detail page shows on its left. The global nav that
@@ -26,6 +26,8 @@ interface SidebarProps {
   downloadingSdks: Set<string>
   appVersion?: string
   onSelect: (sdkType: SdkType) => void
+  onHome: () => void
+  onNavigate: (target: NavSection) => void
 }
 
 // SVG icons
@@ -395,6 +397,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   downloadingSdks,
   appVersion,
   onSelect,
+  onHome,
+  onNavigate,
 }) => {
   const { t } = useTranslation()
   const listRef = useRef<HTMLDivElement | null>(null)
@@ -411,6 +415,9 @@ const Sidebar: React.FC<SidebarProps> = ({
     <div className="sidebar">
       <SidebarHeader
         appVersion={appVersion}
+        active="system"
+        onHome={onHome}
+        onNavigate={onNavigate}
         trailing={t('sidebar.configuredCount', {
           count: configuredCount,
           total: statuses.length,
