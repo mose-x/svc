@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  DeploymentUnitOutlined,
-  FolderOutlined,
-  HomeOutlined,
-  ReloadOutlined,
-  SettingOutlined,
-} from '@ant-design/icons'
+import { HomeOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
+import { ProjectsIcon, SettingsIcon, SystemSdkIcon } from '../common/NavIcons'
 
 // The floating radial menu that replaced the four sidebar-header buttons.
 //
@@ -98,19 +93,19 @@ const SATELLITES: {
   {
     target: 'system',
     side: 'right',
-    icon: <DeploymentUnitOutlined />,
+    icon: <SystemSdkIcon size={20} />,
     key: 'menu.system',
   },
   {
     target: 'projects',
     side: 'bottom',
-    icon: <FolderOutlined />,
+    icon: <ProjectsIcon size={20} />,
     key: 'menu.projects',
   },
   {
     target: 'settings',
     side: 'left',
-    icon: <SettingOutlined />,
+    icon: <SettingsIcon size={20} />,
     key: 'menu.settings',
   },
 ]

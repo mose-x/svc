@@ -58,7 +58,7 @@ import {
 import { BrowserOpenURL, EventsOn } from '../../../wailsjs/runtime/runtime'
 import { SDK_CATEGORIES } from '../../constants/sdk'
 import SlidingNav from './SlidingNav'
-import SidebarHeader from '../common/SidebarHeader'
+import SidebarHeader, { NavSection } from '../common/SidebarHeader'
 import { errMsg } from '../../utils/error'
 import { formatBytes } from '../../utils/format'
 
@@ -109,12 +109,16 @@ interface SettingsPageProps {
   onThemeChange: (theme: string) => void
   onLanguageChange: (lang: string) => void
   refreshKey: number
+  onHome: () => void
+  onNavigate: (target: NavSection) => void
 }
 
 const SettingsPage: React.FC<SettingsPageProps> = ({
   onThemeChange,
   onLanguageChange,
   refreshKey,
+  onHome,
+  onNavigate,
 }) => {
   const { t, i18n } = useTranslation()
   const { message: msgApi } = App.useApp()
@@ -1454,7 +1458,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
       {contextHolder}
       <div className="settings-layout">
         <div className="settings-nav">
-          <SidebarHeader />
+          <SidebarHeader
+            active="settings"
+            onHome={onHome}
+            onNavigate={onNavigate}
+          />
           <div className="settings-nav-list">
             <SlidingNav
               items={tabItems.map((item) => ({

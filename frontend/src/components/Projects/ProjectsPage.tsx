@@ -21,7 +21,7 @@ import { sdkDisplayNames } from '../../constants/sdk'
 import { ProjectView } from '../../types/project'
 import { SdkStatus } from '../../types/sdk'
 import { useSlidingPill } from '../common/useSlidingPill'
-import SidebarHeader from '../common/SidebarHeader'
+import SidebarHeader, { NavSection } from '../common/SidebarHeader'
 
 // The dot in the project list uses the SDK list's dot language: green when
 // every pinned version is installed, red when a pin is missing or the project
@@ -42,12 +42,16 @@ interface ProjectsPageProps {
   // Tells the app a project action landed: it refetches the SDK statuses and
   // bumps refreshKey, which reloads this page too.
   onRefresh: () => void
+  onHome: () => void
+  onNavigate: (target: NavSection) => void
 }
 
 const ProjectsPage: React.FC<ProjectsPageProps> = ({
   statuses,
   refreshKey,
   onRefresh,
+  onHome,
+  onNavigate,
 }) => {
   const { t } = useTranslation()
   const { message: msgApi } = App.useApp()
@@ -207,7 +211,11 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
     <div className="projects-page">
       <div className="projects-body">
         <div className="project-list" ref={listRef}>
-          <SidebarHeader />
+          <SidebarHeader
+            active="projects"
+            onHome={onHome}
+            onNavigate={onNavigate}
+          />
           {pill.rect && (
             <span
               aria-hidden="true"
