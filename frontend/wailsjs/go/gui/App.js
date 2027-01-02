@@ -170,6 +170,10 @@ export function MigrateInstallPath(arg1) {
   return window['go']['gui']['App']['MigrateInstallPath'](arg1);
 }
 
+export function PruneProjects() {
+  return window['go']['gui']['App']['PruneProjects']();
+}
+
 export function RemoveProject(arg1) {
   return window['go']['gui']['App']['RemoveProject'](arg1);
 }

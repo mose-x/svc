@@ -288,7 +288,10 @@ function App() {
         },
       }}
     >
-      <AntApp>
+      {/* The toast sits below the top-centre handle knob (and its tray): at the
+          default top:8 it landed right on top of the knob after every settings
+          change, and hovering it there kept it from ever fading. */}
+      <AntApp message={{ top: 72 }}>
         {initialLoading || !minBootDone ? (
           <div
             className={`app-container ${isDark ? 'dark' : 'light'}`}

@@ -11,6 +11,7 @@ import {
   AddProject,
   GetProjects,
   InstallSdk,
+  PruneProjects,
   RemoveProject,
   SelectLocalDir,
   SetProjectPin,
@@ -131,6 +132,20 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
     }
   }
 
+  // One-click clean-up for registrations whose directory has been deleted or
+  // moved away: `svc use` registers the folder it pins, so a repository that
+  // is later removed otherwise keeps a red row in the list forever.
+  const handlePrune = async () => {
+    try {
+      const removed = await PruneProjects()
+      msgApi.success(t('project.pruneSuccess', { count: removed.length }))
+      onRefresh()
+      await load()
+    } catch (e) {
+      msgApi.error(errMsg(e))
+    }
+  }
+
   const handleRemove = async (view: ProjectView) => {
     try {
       await RemoveProject(view.path)
@@ -195,6 +210,13 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
       msgApi.error(t('detail.installFail', { error: errMsg(e) }))
     }
   }
+
+  // Registrations whose directory no longer exists; the banner above the
+  // detail pane offers to unregister them in one go.
+  const missingCount = useMemo(
+    () => projects.filter((p) => p.missing).length,
+    [projects],
+  )
 
   const pill = useSlidingPill(
     listRef,
@@ -281,6 +303,27 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
               {t('project.add')}
             </Button>
           </div>
+
+          {missingCount > 0 && (
+            <div className="projects-missing-banner">
+              <Alert
+                type="warning"
+                showIcon
+                message={t('project.missingBanner', { count: missingCount })}
+                action={
+                  <Popconfirm
+                    title={t('project.confirmPrune', { count: missingCount })}
+                    description={t('project.confirmPruneDesc')}
+                    okText={t('app.confirm')}
+                    cancelText={t('app.cancel')}
+                    onConfirm={handlePrune}
+                  >
+                    <Button size="small">{t('project.pruneAction')}</Button>
+                  </Popconfirm>
+                }
+              />
+            </div>
+          )}
 
           {loading ? null : projects.length === 0 ? (
             <div className="projects-empty">

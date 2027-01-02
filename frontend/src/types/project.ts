@@ -28,4 +28,7 @@ export interface ProjectView {
   pins: Record<string, string>
   sdks: ProjectResolution[]
   error?: string
+  // The registered directory itself is gone (prunable), as opposed to `error`
+  // on its own which may just be a malformed .svc.toml in an existing folder.
+  missing?: boolean
 }
