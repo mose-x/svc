@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -60,6 +61,16 @@ type ProjectChangeResult struct {
 	Action string `json:"action"`
 	// Project is the absolute directory that was registered or unregistered.
 	Project string `json:"project"`
+}
+
+// ProjectPruneResult is what `svc project prune` reports: the one action and
+// every directory it unregistered, in registration order. Removed is always
+// an array, never null, so a consumer can iterate it unconditionally.
+type ProjectPruneResult struct {
+	// Action is always "prune".
+	Action string `json:"action"`
+	// Removed lists the registrations that were dropped.
+	Removed []string `json:"removed"`
 }
 
 func (r *runner) newUseCommand() *cobra.Command {
@@ -285,6 +296,7 @@ func (r *runner) newProjectCommand() *cobra.Command {
 		r.newProjectListCommand(),
 		r.newProjectAddCommand(),
 		r.newProjectRemoveCommand(),
+		r.newProjectPruneCommand(),
 	)
 	return group
 }
@@ -427,7 +439,64 @@ func (r *runner) newProjectRemoveCommand() *cobra.Command {
 	}
 }
 
-func (r *runner) reportProjectChange(result ProjectChangeResult, summary string) error {
+// newProjectPruneCommand is `svc project prune`: unregister every project whose
+// directory no longer exists. It is the terminal half of the window's
+// "clean up missing projects" button -- `svc use` registers the directory it
+// pins, so a repository that is later deleted or moved otherwise leaves a
+// registration pointing at nothing.
+func (r *runner) newProjectPruneCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "prune",
+		Short: r.T("cli.project.prune.short", nil),
+		Long:  r.T("cli.project.prune.long", nil),
+		Args:  r.noArgs(),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			core, err := r.writeCore()
+			if err != nil {
+				return err
+			}
+			views, err := core.Projects.Projects()
+			if err != nil {
+				return err
+			}
+			missing := 0
+			for _, v := range views {
+				if v.Missing {
+					missing++
+				}
+			}
+			// Nothing to remove is a success that changes nothing: no
+			// confirmation, no lock, no write.
+			if missing == 0 {
+				return r.reportProjectChange(
+					ProjectPruneResult{Action: "prune", Removed: []string{}},
+					r.printer.T("project.pruneNothing", nil))
+			}
+			if err := r.confirmMutation(
+				r.printer.T("project.confirmPrune", map[string]string{"count": strconv.Itoa(missing)}),
+				r.printer.T("project.confirmPruneDesc", nil),
+			); err != nil {
+				return err
+			}
+			var removed []string
+			if err := r.withOpLock(core, func() error {
+				var perr error
+				removed, perr = core.Projects.PruneMissing()
+				return perr
+			}); err != nil {
+				return err
+			}
+			if removed == nil {
+				removed = []string{}
+			}
+			return r.reportProjectChange(
+				ProjectPruneResult{Action: "prune", Removed: removed},
+				r.printer.T("project.pruneSuccess", map[string]string{"count": strconv.Itoa(len(removed))}))
+		},
+	}
+}
+
+func (r *runner) reportProjectChange(result any, summary string) error {
 	if err := r.printer.JSON(result); err != nil {
 		return err
 	}

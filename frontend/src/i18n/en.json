@@ -683,6 +683,10 @@
         "short": "Unregister a project",
         "long": "Remove the directory from the project list. The .svc.toml in the repository is left exactly as it is."
       },
+      "prune": {
+        "short": "Unregister projects whose directory no longer exists",
+        "long": "Unregister the projects whose directory is gone (the repository was deleted or moved). Only ~/.svc/projects.json is touched: a project whose directory still exists but whose .svc.toml is malformed is kept so the file can be repaired, and nothing on disk is deleted."
+      },
       "columnPins": "Pinned versions"
     }
   },
@@ -697,6 +701,12 @@
     "confirmAddDesc": "This only records the path for the window; nothing is written inside the directory.",
     "confirmRemove": "Unregister the project {{path}}?",
     "confirmRemoveDesc": "This removes it from the project list only; the .svc.toml in the repository is left alone.",
+    "missingBanner": "{{count}} registered project directories no longer exist",
+    "pruneAction": "Clean up",
+    "confirmPrune": "Unregister these {{count}} missing projects?",
+    "confirmPruneDesc": "This only removes them from the project list; nothing on disk is touched.",
+    "pruneSuccess": "Removed {{count}} missing project registrations",
+    "pruneNothing": "No missing projects to prune",
     "confirmPin": "Pin {{sdk}} {{version}} in {{file}}?",
     "confirmPinDesc": "Commands run in this directory (and below it) will use {{sdk}} {{version}}; other directories are unaffected.",
     "confirmUnpin": "Remove the {{sdk}} {{version}} pin from {{file}}?",

@@ -262,6 +262,7 @@ export namespace project {
 	    pins: Record<string, string>;
 	    sdks: Resolution[];
 	    error?: string;
+	    missing?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new View(source);
@@ -276,6 +277,7 @@ export namespace project {
 	        this.pins = source["pins"];
 	        this.sdks = this.convertValues(source["sdks"], Resolution);
 	        this.error = source["error"];
+	        this.missing = source["missing"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

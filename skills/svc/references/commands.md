@@ -57,6 +57,7 @@ the shim refuses rather than falling back to the global version.
 | `svc project list` (`ls`) | Every registered project and the versions it pins |
 | `svc project add <dir>` | **writes** — register a directory. It only registers: no file is created inside it |
 | `svc project remove <dir>` (`rm`) | **writes** — unregister a directory. The `.svc.toml` in the repository is left alone |
+| `svc project prune` | **writes** — unregister every project whose directory no longer exists. Only `~/.svc/projects.json` changes; nothing on disk is deleted |
 
 The read commands answer for the global configuration unless `--project` is
 given: `svc list --project`, `svc current [sdk] --project`,

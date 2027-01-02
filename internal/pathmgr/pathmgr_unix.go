@@ -486,50 +486,75 @@ func (m *UnixPathManager) appendIfNotExists(file, line, checkStr string) error {
 
 // DetectSystemConflicts checks whether system-level config files contain matching env var configs for the SDK
 func (m *UnixPathManager) DetectSystemConflicts(sdkType string, envKeys []string) []string {
-	var conflicts []string
 	sdkDir := m.cfg.SdkDir(sdkType)
-
-	systemFiles := m.getSystemConfigFiles()
-	for _, file := range systemFiles {
+	var conflicts []string
+	seen := map[string]bool{}
+	for _, file := range m.getSystemConfigFiles() {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			continue
 		}
-		content := string(data)
-		for _, line := range strings.Split(content, "\n") {
-			line = strings.TrimSpace(line)
-			if line == "" || strings.HasPrefix(line, "#") {
-				continue
-			}
-			if strings.Contains(line, "PATH") || strings.Contains(line, "path") {
-				for _, word := range strings.Fields(line) {
-					word = strings.Trim(word, "\"':=")
-					if word == "" || word == "$PATH" {
-						continue
-					}
-					if strings.HasPrefix(word, sdkDir) {
-						conflicts = append(conflicts, fmt.Sprintf("%s: %s", filepath.Base(file), word))
-						continue
-					}
-					detectedTypes := detectSdkTypesByBin(word)
-					if len(detectedTypes) == 0 {
-						if t := detectSdkTypeFromPath(word); t != "" {
-							detectedTypes = []string{t}
-						}
-					}
-					if sliceContains(detectedTypes, sdkType) {
-						conflicts = append(conflicts, fmt.Sprintf("%s: %s", filepath.Base(file), word))
-					}
-				}
-			}
-			for _, key := range envKeys {
-				if envAssignsKey(line, key) {
-					conflicts = append(conflicts, fmt.Sprintf("%s: %s", filepath.Base(file), line))
-				}
+		for _, c := range scanSystemConfigContent(file, string(data), sdkDir, sdkType, envKeys) {
+			if !seen[c] {
+				seen[c] = true
+				conflicts = append(conflicts, c)
 			}
 		}
 	}
+	return conflicts
+}
 
+// scanSystemConfigContent returns the conflicts one config file declares:
+// "<file>: <word>" for a PATH-ish line naming the SDK's own directory or a
+// directory that carries one of its binaries, and "<file>: <line>" for an
+// assignment of one of envKeys.
+//
+// The same entry is reported once however many lines mention it. Fedora's
+// /etc/profile pathmunges /usr/sbin on both the root and the non-root branch,
+// and /usr/sbin holds the distro's python3; listing "profile: /usr/sbin" twice
+// reads as two problems instead of one and made doctor's conflict line look
+// like a duplicate-entry bug.
+func scanSystemConfigContent(file, content, sdkDir, sdkType string, envKeys []string) []string {
+	var conflicts []string
+	seen := map[string]bool{}
+	add := func(entry string) {
+		if !seen[entry] {
+			seen[entry] = true
+			conflicts = append(conflicts, entry)
+		}
+	}
+	for _, line := range strings.Split(content, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if strings.Contains(line, "PATH") || strings.Contains(line, "path") {
+			for _, word := range strings.Fields(line) {
+				word = strings.Trim(word, "\"':=")
+				if word == "" || word == "$PATH" {
+					continue
+				}
+				if strings.HasPrefix(word, sdkDir) {
+					add(fmt.Sprintf("%s: %s", filepath.Base(file), word))
+					continue
+				}
+				detectedTypes := detectSdkTypesByBin(word)
+				if len(detectedTypes) == 0 {
+					if t := detectSdkTypeFromPath(word); t != "" {
+						detectedTypes = []string{t}
+					}
+				}
+				if sliceContains(detectedTypes, sdkType) {
+					add(fmt.Sprintf("%s: %s", filepath.Base(file), word))
+				}
+			}
+		}
+		for _, key := range envKeys {
+			if envAssignsKey(line, key) {
+				add(fmt.Sprintf("%s: %s", filepath.Base(file), line))
+			}
+		}
+	}
 	return conflicts
 }
 

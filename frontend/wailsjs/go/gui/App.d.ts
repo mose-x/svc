@@ -92,6 +92,8 @@ export function InstallSdk(arg1:string,arg2:string):Promise<void>;
 
 export function MigrateInstallPath(arg1:string):Promise<void>;
 
+export function PruneProjects():Promise<Array<string>>;
+
 export function RemoveProject(arg1:string):Promise<void>;
 
 export function RollbackUpdate():Promise<void>;

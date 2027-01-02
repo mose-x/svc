@@ -683,6 +683,10 @@
         "short": "取消登记一个项目",
         "long": "把目录从项目列表里移除。仓库里的 .svc.toml 原封不动保留。"
       },
+      "prune": {
+        "short": "清理目录已不存在的项目登记",
+        "long": "取消登记那些目录已经不存在的项目（比如仓库被删掉或移走了）。只动 ~/.svc/projects.json：目录还在、只是 .svc.toml 写坏了的项目会保留下来，等你修文件；不会删除磁盘上的任何东西。"
+      },
       "columnPins": "固定的版本"
     }
   },
@@ -697,6 +701,12 @@
     "confirmAddDesc": "只登记路径供界面显示，不会在目录里创建任何文件。",
     "confirmRemove": "取消登记项目 {{path}}？",
     "confirmRemoveDesc": "只从项目列表移除，仓库里的 .svc.toml 不受影响。",
+    "missingBanner": "{{count}} 个已登记的项目目录已不存在",
+    "pruneAction": "清理失效项目",
+    "confirmPrune": "移除这 {{count}} 个失效的项目登记？",
+    "confirmPruneDesc": "只从项目列表里取消登记，不会动磁盘上的任何文件。",
+    "pruneSuccess": "已清理 {{count}} 个失效的项目登记",
+    "pruneNothing": "没有失效的项目登记",
     "confirmPin": "在 {{file}} 固定 {{sdk}} {{version}}？",
     "confirmPinDesc": "在该目录（含子目录）运行 {{sdk}} 的命令时使用 {{version}}；其他目录不受影响。",
     "confirmUnpin": "从 {{file}} 移除 {{sdk}} {{version}} 的固定？",

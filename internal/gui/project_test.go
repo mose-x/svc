@@ -131,3 +131,57 @@ func TestProjectBindingsRoundTrip(t *testing.T) {
 		t.Error("RemoveProject of an unregistered directory succeeded")
 	}
 }
+
+// TestPruneProjectsBinding pins the window's clean-up binding: only projects
+// whose directory is gone are unregistered, the returned slice is never nil
+// (the TS side iterates it), and a project that still exists is left alone.
+func TestPruneProjectsBinding(t *testing.T) {
+	app, cfg := newProjectTestApp(t)
+	keep := filepath.Join(cfg.HomeDir(), "keep")
+	gone := filepath.Join(cfg.HomeDir(), "gone")
+	for _, d := range []string{keep, gone} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, d := range []string{keep, gone} {
+		if err := app.AddProject(d); err != nil {
+			t.Fatalf("AddProject(%s): %v", d, err)
+		}
+	}
+	views, err := app.GetProjects()
+	if err != nil || len(views) != 2 {
+		t.Fatalf("GetProjects = (%+v, %v), want two", views, err)
+	}
+	if views[0].Missing || views[1].Missing {
+		t.Fatalf("Missing flags = (%v, %v), want both false while both directories exist", views[0].Missing, views[1].Missing)
+	}
+	if err := os.RemoveAll(gone); err != nil {
+		t.Fatal(err)
+	}
+	views, err = app.GetProjects()
+	if err != nil || len(views) != 2 {
+		t.Fatalf("GetProjects after rm = (%+v, %v), want two", views, err)
+	}
+	if views[0].Missing || !views[1].Missing {
+		t.Fatalf("Missing flags = (%v, %v), want (false, true) for keep, gone", views[0].Missing, views[1].Missing)
+	}
+
+	removed, err := app.PruneProjects()
+	if err != nil {
+		t.Fatalf("PruneProjects: %v", err)
+	}
+	if len(removed) != 1 || removed[0] != views[1].Path {
+		t.Fatalf("removed = %v, want [%s]", removed, views[1].Path)
+	}
+	left, err := app.GetProjects()
+	if err != nil || len(left) != 1 || left[0].Path != views[0].Path {
+		t.Fatalf("GetProjects after prune = (%+v, %v), want only the kept project", left, err)
+	}
+
+	// Nothing left to prune: empty slice, no error.
+	again, err := app.PruneProjects()
+	if err != nil || again == nil || len(again) != 0 {
+		t.Fatalf("second PruneProjects = (%v, %v), want empty non-nil slice and nil error", again, err)
+	}
+}

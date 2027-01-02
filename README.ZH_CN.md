@@ -198,6 +198,7 @@ shim 跟随 SDK bin 目录的实际内容，而不只是安装时的快照：之
 | `svc project list`（`ls`） | 每个已登记的项目及它固定的版本 |
 | `svc project add <dir>` | 把目录登记进窗口的项目页。只登记——不会在目录里创建任何文件 |
 | `svc project remove <dir>`（`rm`） | 取消登记。仓库里的 `.svc.toml` 原样保留 |
+| `svc project prune` | 取消登记所有目录已不存在的项目。目录还在的项目会保留，即使它的 `.svc.toml` 写坏了、等你修 |
 
 `svc list`、`svc status`、`svc current`、`svc dir`、`svc versions` 默认仍回答全局配置；给它们任意一个加 `--project` 就切换到项目视图（项目固定、全局版本、生效版本、来源）。在终端里，如果有 `.svc.toml` 管着当前目录，这些命令会在 stderr 提示一行，免得全局答案看起来和 shim 实际运行的版本矛盾。
 
@@ -257,7 +258,7 @@ shim 跟随 SDK bin 目录的实际内容，而不只是安装时的快照：之
 
 ### 并发
 
-所有会改动 SVC 所管内容的命令——`install`、`reinstall`、`switch`、`use`、`project add`、`project remove`、`uninstall`、`import`、`clean tmp`、`clean inactive`、`pkg` 下的各类变更、`settings set`、`settings token`、`endpoints set`、`endpoints unset`、`self update`、`self rollback`——在动 `config.json`、`shims.json` 或 shell rc 之前，都会对 SVC 目录取一把跨进程锁。因此终端与开着的窗口之间是排队执行，而不是互相竞争。默认行为是等待，并在 stderr 上说明；加 `--no-wait` 则直接以退出码 7 失败。
+所有会改动 SVC 所管内容的命令——`install`、`reinstall`、`switch`、`use`、`project add`、`project remove`、`project prune`、`uninstall`、`import`、`clean tmp`、`clean inactive`、`pkg` 下的各类变更、`settings set`、`settings token`、`endpoints set`、`endpoints unset`、`self update`、`self rollback`——在动 `config.json`、`shims.json` 或 shell rc 之前，都会对 SVC 目录取一把跨进程锁。因此终端与开着的窗口之间是排队执行，而不是互相竞争。默认行为是等待，并在 stderr 上说明；加 `--no-wait` 则直接以退出码 7 失败。
 
 日志类命令是例外，不取锁：它们只动日志目录，每个 SVC 进程都独立往里写，而在一个正在运行的进程脚下被删掉的日志文件会被重新创建。
 
