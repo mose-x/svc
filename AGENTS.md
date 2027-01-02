@@ -35,7 +35,7 @@ Key rules (full rules take precedence from the hook repo):
 
 - SDK fetchers: `internal/sdk/*_test.go` (rust, dotnet, flutter, perl, php, android, jdk, nodejs, dart, endpoint)
 - SDK layout: `internal/sdk/layout_test.go` — per-GOOS resolution and fallback, accessor copies, unknown SDK, and the guard that every fetcher delegates to the data
-- SDK backends: `internal/sdk/backend_test.go` — json-index and html-listing parity fixtures, six-platform templates, custom-endpoint mirroring, error paths, backend validation, and the data-only-SDK registration proof
+- SDK backends: `internal/sdk/backend_test.go` — backend kind parity fixtures (json-index, html-listing, regex-listing, github-releases, gcs-prefix-list, adoptium, android-repository), six-platform templates, custom-endpoint mirroring, error paths, backend validation, and the data-only-SDK registration proof
 - Shim system: `internal/shim/shim_test.go` + `internal/shimmanager/manager_test.go` + `rcfile_unix_test.go`
 - Install lifecycle: `internal/installer/*_test.go` (residual-dir filter, reinstall wait, fetcher locks, checksum, extractor failure)
 - Import flows: `internal/importer/importer_test.go` (atomic copy, layout alignment, critical files)

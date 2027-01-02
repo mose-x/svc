@@ -505,6 +505,12 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 
 **Privacy policy.** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The only network traffic SVC initiates is what you ask for: SDK version lists and downloads go to that SDK's download endpoint (or the mirror/proxy you configured), `svc self check` and the Settings page's update button query the GitHub Releases API, and `svc settings check-proxy` probes only the URLs you pass. There is no telemetry, no analytics and no background phone-home: nothing is fetched on startup or on a timer, and the detached version-list refresh runs only as part of a `svc versions` invocation you made.
 
+## Documentation
+
+- [docs/adding-an-sdk.md](docs/adding-an-sdk.md) — adding a new SDK: the `registry.json` entry, the backend kinds, what else has to change, and the guard tests that check it
+- [docs/mdm-install.md](docs/mdm-install.md) — installing SVC on MDM-managed Macs (allowlist details for IT, the local packaging flow)
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, what a change has to satisfy, the release process
+
 ## Contributing
 
 Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development setup, what a change has to satisfy before it can merge — tests, i18n and documentation parity, commit format — and the release process.
