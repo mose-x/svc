@@ -4,6 +4,7 @@ import {
   CheckCircleFilled,
   CloseCircleFilled,
   ExclamationCircleFilled,
+  AppstoreFilled,
   CodeOutlined,
   ToolOutlined,
   MobileOutlined,
@@ -108,7 +109,8 @@ const HomePage: React.FC<HomePageProps> = ({
             <Statistic
               title={t('home.totalSdks')}
               value={stats.total}
-              suffix={<span style={{ fontSize: 14, color: '#888' }}></span>}
+              valueStyle={{ color: '#1677ff' }}
+              prefix={<AppstoreFilled />}
             />
           </Card>
         </Col>
