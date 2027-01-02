@@ -11,7 +11,7 @@
 ## 功能特性
 
 ### SDK 管理
-- **支持 14 种 SDK**：Node.js、JDK、Go、Python、Rust、Ruby、.NET、PHP、Perl、Maven、Gradle、Flutter、Android、Dart
+- **支持 27 种 SDK**：Node.js、JDK、Go、Python、Rust、Ruby、.NET、PHP、Perl、Bun、Deno、Maven、Gradle、CMake、just、Buf、Flutter、Android、Dart、Helm、Kustomize、k9s、OpenTofu、uv、GitHub CLI、DuckDB、Nushell
 - **一键安装**：从官方源获取可用版本列表，一键下载安装
 - **版本切换**：已安装版本可快速切换，无需重新下载
 - **重新安装**：已安装版本支持覆盖安装
@@ -287,7 +287,7 @@ cp -R skills/svc ~/.codex/skills/svc     # 或者让 Codex 的 skill-installer �
 
 | 对比项 | SVC（本项目） | nvm / sdkman / pyenv 等 | VS Code 插件 |
 |---|:---:|:---:|:---:|
-| SDK 统一管理（14 种） | ✅ | ❌ 单一 SDK | ❌ 分散 |
+| SDK 统一管理（27 种） | ✅ | ❌ 单一 SDK | ❌ 分散 |
 | 图形化界面 | ✅ | ❌ 命令行 | ✅ |
 | 覆盖相同操作的命令行 | ✅ | ✅ | ❌ |
 | 自动配置 PATH | ✅ | ⚠️ 需配置 shell | ❌ |
