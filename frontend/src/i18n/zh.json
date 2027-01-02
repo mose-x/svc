@@ -595,7 +595,7 @@
     "root": {
       "root": {
         "short": "SDK 版本管理",
-        "long": "svc 安装、切换和管理 27 种 SDK 的多个版本。\n不带参数运行 svc 打印本帮助；图形应用从桌面入口启动\n（开始菜单、Applications 或应用启动器）。\n\n早于 CLI 的命令保持原有行为和输出，因此不列在下面：\n\n  svc init       一次性 shim 初始化（创建 ~/.svc/shims 和 .svc.rc）\n  svc version    打印版本行\n\n安装 SDK 后，它的命令（node、go、java……）通过 ~/.svc/shims\n里的 shim 在每个新 shell 中可用。"
+        "long": "svc 安装、切换和管理 33 种 SDK 的多个版本。\n不带参数运行 svc 打印本帮助；图形应用从桌面入口启动\n（开始菜单、Applications 或应用启动器）。\n\n早于 CLI 的命令保持原有行为和输出，因此不列在下面：\n\n  svc init       一次性 shim 初始化（创建 ~/.svc/shims 和 .svc.rc）\n  svc version    打印版本行\n\n安装 SDK 后，它的命令（node、go、java……）通过 ~/.svc/shims\n里的 shim 在每个新 shell 中可用。"
       }
     },
     "flag": {
@@ -773,6 +773,7 @@
     "path-not-absolute": "安装路径必须是绝对路径：{{path}}",
     "system-dir": "不能迁移到系统目录：{{path}}",
     "need-sdk": "使用 {{name}} 需要先安装 {{sdk}}",
+    "platform-unsupported": "{{sdk}} 没有为 {{platform}} 提供预编译版本",
     "pm-bundled": "{{name}} 随 {{sdk}} 一同提供，无需单独安装；如需升级请使用更新",
     "composer-manual": "Composer 需要手动下载：{{url}}",
     "unknown-package-manager": "未知的包管理器：{{name}}",

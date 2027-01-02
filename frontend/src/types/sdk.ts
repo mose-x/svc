@@ -26,6 +26,12 @@ export type SdkType =
   | 'k9s'
   | 'buf'
   | 'opentofu'
+  | 'zig'
+  | 'kotlin'
+  | 'sbt'
+  | 'protoc'
+  | 'terraform'
+  | 'kubectl'
 
 export interface PackageManagerInfo {
   name: string
