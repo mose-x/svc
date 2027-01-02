@@ -213,7 +213,7 @@ func TestSdkCompletionOffersTheRegistryNames(t *testing.T) {
 		{"no prefix offers every SDK", "", nil},
 		{"a prefix narrows it", "no", []string{"nodejs"}},
 		{"the prefix is case-insensitive", "NO", []string{"nodejs"}},
-		{"two SDKs share a prefix", "d", []string{"dotnet", "dart"}},
+		{"several SDKs share a prefix", "d", []string{"dotnet", "deno", "dart", "duckdb"}},
 		{"a full name still completes", "rust", []string{"rust"}},
 		{"nothing matches", "zzz", nil},
 	}

@@ -483,8 +483,36 @@ func TestRubyWindowsOverrideNeedsNoTarget(t *testing.T) {
 		t.Fatalf("fixture assumption broken: the Windows override should keep the Unix targets table (%v)", win.Targets)
 	}
 
-	// Rust names its archive from {{platform}}, so it still needs the table.
-	if d, _ := DefaultCatalog().Definition(Rust); !specNeedsTarget(d.Backend) {
-		t.Error("the Rust spec names the archive from {{platform}}; it must need a target")
+	// Rust names its archive from {{platform}} (the Platforms table), not from
+	// the Targets token table: it must NOT be gated on a target entry. When it
+	// was, `svc versions rust` failed on every host with "Rust prebuilt
+	// binaries are not available for <goos>/<goarch>".
+	if d, _ := DefaultCatalog().Definition(Rust); specNeedsTarget(d.Backend) {
+		t.Error("the Rust spec builds its URL from {{platform}}; it must not be gated on the Targets table")
+	}
+}
+
+// TestURLTemplateBackendIsNotGatedOnTargets is the `svc versions rust`
+// regression: a github-releases spec that builds its download URL from
+// {{platform}} + Platforms (empty Targets) must not trip the availability
+// gate, and must still resolve a URL for all six platforms.
+func TestURLTemplateBackendIsNotGatedOnTargets(t *testing.T) {
+	def, ok := DefaultCatalog().Definition(Rust)
+	if !ok {
+		t.Fatal("no Rust definition in the catalog")
+	}
+	if got := len(def.Backend.Targets); got != 0 {
+		t.Fatalf("fixture assumption broken: Rust now has %d Targets entries", got)
+	}
+	if specNeedsTarget(def.Backend) {
+		t.Fatal("specNeedsTarget says Rust needs a Targets entry; the gate would reject it")
+	}
+	g := newGenericFetcher(nil, nil, def)
+	for _, plat := range []string{"linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64", "windows/amd64", "windows/arm64"} {
+		goos, goarch, _ := strings.Cut(plat, "/")
+		url, name := g.renderTemplates("1.2.3", goos, goarch)
+		if url == "" || name == "" {
+			t.Errorf("renderTemplates(%s) = (%q, %q), want a URL and a file name", plat, url, name)
+		}
 	}
 }

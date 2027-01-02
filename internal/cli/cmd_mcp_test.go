@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"svc/internal/sdk"
 )
 
 // mcpSession drives `svc mcp` over a canned stdin transcript and returns the
@@ -141,8 +143,8 @@ func TestMCPToolCallForwardsToTheCLI(t *testing.T) {
 		if err := json.Unmarshal([]byte(textOf(result)), &rows); err != nil {
 			t.Fatalf("svc_list text is not a JSON array: %v\n%s", err, textOf(result))
 		}
-		if len(rows) != 14 {
-			t.Errorf("svc_list returned %d SDKs, want 14", len(rows))
+		if want := len(sdk.AllSdkTypes()); len(rows) != want {
+			t.Errorf("svc_list returned %d SDKs, want %d", len(rows), want)
 		}
 	}
 

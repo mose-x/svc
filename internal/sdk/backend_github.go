@@ -110,25 +110,8 @@ func (f *genericFetcher) fetchGithubReleases(spec BackendSpec) ([]VersionInfo, e
 				versions = f.appendAssetRegexVersions(spec, rel, r.page, date, versions, seen, seenPage, runtime.GOOS, runtime.GOARCH)
 				continue
 			}
-			ver := rel.TagName
-			excluded := false
-			for _, frag := range spec.TagExcludeContains {
-				if strings.Contains(ver, frag) {
-					excluded = true
-				}
-			}
-			if excluded {
-				continue
-			}
-			for _, prefix := range spec.TagPrefixes {
-				ver = strings.TrimPrefix(ver, prefix)
-			}
-			if spec.TagCutAt != "" {
-				if i := strings.Index(ver, spec.TagCutAt); i > 0 {
-					ver = ver[:i]
-				}
-			}
-			if ver == "" || strings.Count(ver, ".")+1 < spec.MinParts {
+			ver, ok := versionFromGithubTag(spec, rel.TagName)
+			if !ok {
 				continue
 			}
 			var url, name string
@@ -168,6 +151,35 @@ func (f *genericFetcher) fetchGithubReleases(spec BackendSpec) ([]VersionInfo, e
 		return CompareVersions(versions[i].Version, versions[j].Version) > 0
 	})
 	return versions, nil
+}
+
+// versionFromGithubTag turns a release tag into the version string this spec
+// publishes, or ok=false when the tag is not a version this SDK accepts. The
+// rules, in order: any TagExcludeContains fragment rejects the tag outright
+// (the repo cuts releases for other modules, e.g. kustomize's kyaml/vX tags);
+// each TagPrefixes entry is trimmed in order (kustomize/v then v, so both the
+// current and the pre-split plain tags reduce to the bare number); TagCutAt
+// keeps the part before a separator; what is left must be non-empty and have
+// at least MinParts dot-separated components.
+func versionFromGithubTag(spec BackendSpec, tag string) (string, bool) {
+	ver := tag
+	for _, frag := range spec.TagExcludeContains {
+		if strings.Contains(ver, frag) {
+			return "", false
+		}
+	}
+	for _, prefix := range spec.TagPrefixes {
+		ver = strings.TrimPrefix(ver, prefix)
+	}
+	if spec.TagCutAt != "" {
+		if i := strings.Index(ver, spec.TagCutAt); i > 0 {
+			ver = ver[:i]
+		}
+	}
+	if ver == "" || strings.Count(ver, ".")+1 < spec.MinParts {
+		return "", false
+	}
+	return ver, true
 }
 
 // appendAssetRegexVersions extracts versions from asset names (python-build-
@@ -225,11 +237,19 @@ func (f *genericFetcher) pickGithubAsset(spec BackendSpec, ver string, assets []
 	return "", "", false
 }
 
-// specNeedsTarget reports whether this spec's asset selection depends on the
-// per-platform token table. A spec whose suffix list never mentions
+// specNeedsTarget reports whether this spec's asset selection looks up the
+// per-platform token in spec.Targets (the {{target}} suffix table or the
+// {{suffix}} of an asset-regex). A spec whose suffix list never mentions
 // {{target}} (RubyInstaller's fixed "-x64.7z", built for every Windows host)
 // needs none, so an empty lookup is not "platform unavailable" -- that check
 // exists for platforms the feed genuinely does not build for.
+//
+// A spec that builds its URLs from {{platform}} (Rust's dist tarballs, Helm's
+// get.helm.sh) reads spec.Platforms instead and never consults Targets; this
+// function must say false for it. When it said true, fetchGithubReleases'
+// availability gate fired for Rust on every host ("Rust prebuilt binaries are
+// not available for darwin/arm64") even though renderTemplates resolves all
+// six rows of its Platforms table.
 func specNeedsTarget(spec BackendSpec) bool {
 	for _, list := range spec.AssetSuffixes {
 		for _, suffix := range list {
@@ -238,5 +258,5 @@ func specNeedsTarget(spec BackendSpec) bool {
 			}
 		}
 	}
-	return strings.Contains(spec.AssetRegex, "{{suffix}}") || strings.Contains(spec.URLTemplate, "{{platform}}")
+	return strings.Contains(spec.AssetRegex, "{{suffix}}")
 }

@@ -19,8 +19,8 @@ import (
 // on every run, on all three CI operating systems.
 func TestEmbeddedRegistryParses(t *testing.T) {
 	c := DefaultCatalog()
-	if len(c.Order()) != 14 {
-		t.Errorf("the registry holds %d SDKs, want the 14 this release ships", len(c.Order()))
+	if len(c.Order()) != 27 {
+		t.Errorf("the registry holds %d SDKs, want the 27 this release ships", len(c.Order()))
 	}
 	for _, id := range c.Order() {
 		def, ok := c.Definition(id)
@@ -245,7 +245,7 @@ func TestEverySdkConstantHasACatalogEntry(t *testing.T) {
 		}
 		return true
 	})
-	if found < 14 {
+	if found < 27 {
 		t.Fatalf("found %d SdkType constants, far fewer than this repo ships; the walk is probably broken", found)
 	}
 }
