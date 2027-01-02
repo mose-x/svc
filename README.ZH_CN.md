@@ -505,6 +505,12 @@ Homebrew 7 会拒绝加载未信任第三方 tap 的**任何**条目，上面的
 
 **隐私政策。** 除非用户或安装、运行本程序的人明确要求，本程序不会向任何其他联网系统传输任何信息。SVC 主动发起的网络流量仅限于你所请求的内容：SDK 版本列表与下载发往该 SDK 的下载端点（或你配置的镜像/代理），`svc self check` 与设置页的「检查更新」按钮查询 GitHub Releases API，`svc settings check-proxy` 只探测你传入的 URL。没有遥测、没有统计、没有后台上报：启动时和定时任务里都不会拉取任何东西，后台的版本列表刷新只作为你执行的那次 `svc versions` 的一部分运行。
 
+## 文档
+
+- [docs/adding-an-sdk.md](docs/adding-an-sdk.md) — 新增一个 SDK：`registry.json` 条目、backend 种类、还要改哪些地方，以及盯着你的守卫测试
+- [docs/mdm-install.md](docs/mdm-install.md) — MDM 纳管 Mac 上安装 SVC（给 IT 的白名单信息与本地打包流程）
+- [CONTRIBUTING.ZH_CN.md](CONTRIBUTING.ZH_CN.md) — 开发环境、一个改动要满足的规则、发布流程
+
 ## 贡献
 
 欢迎提 issue 和 PR。[CONTRIBUTING.ZH_CN.md](CONTRIBUTING.ZH_CN.md) 里有开发环境搭建、一个改动合入前要满足的条件（测试、双语文案与文档对齐、提交信息格式），以及发布流程。
