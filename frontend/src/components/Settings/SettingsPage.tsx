@@ -111,6 +111,8 @@ interface SettingsPageProps {
   refreshKey: number
   onHome: () => void
   onNavigate: (target: NavSection) => void
+  /** Same cache-busting version the other pages use for the header logo. */
+  appVersion?: string
 }
 
 const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -119,6 +121,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   refreshKey,
   onHome,
   onNavigate,
+  appVersion,
 }) => {
   const { t, i18n } = useTranslation()
   const { message: msgApi } = App.useApp()
@@ -1459,6 +1462,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
       <div className="settings-layout">
         <div className="settings-nav">
           <SidebarHeader
+            appVersion={appVersion}
             active="settings"
             onHome={onHome}
             onNavigate={onNavigate}

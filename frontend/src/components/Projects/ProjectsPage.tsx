@@ -44,6 +44,8 @@ interface ProjectsPageProps {
   onRefresh: () => void
   onHome: () => void
   onNavigate: (target: NavSection) => void
+  /** Same cache-busting version the other pages use for the header logo. */
+  appVersion?: string
 }
 
 const ProjectsPage: React.FC<ProjectsPageProps> = ({
@@ -52,6 +54,7 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
   onRefresh,
   onHome,
   onNavigate,
+  appVersion,
 }) => {
   const { t } = useTranslation()
   const { message: msgApi } = App.useApp()
@@ -199,19 +202,16 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
     projects.map((p) => p.path).join('|'),
   )
 
-  if (loading) {
-    return (
-      <div className="projects-page projects-loading">
-        <Spin />
-      </div>
-    )
-  }
-
+  // The shell (header with the logo, the 260px column, the page title) is
+  // rendered from the first frame: swapping it for a centred spinner while
+  // GetProjects is in flight made the logo area blink on every switch to this
+  // page. Only the two data areas wait for the list.
   return (
     <div className="projects-page">
       <div className="projects-body">
         <div className="project-list">
           <SidebarHeader
+            appVersion={appVersion}
             active="projects"
             onHome={onHome}
             onNavigate={onNavigate}
@@ -219,45 +219,55 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
           {/* Same anatomy as the SDK list on the detail page: the header sits
               flush at the top of the 260px column and only the rows scroll. */}
           <div className="project-list-scroll" ref={listRef}>
-            {pill.rect && (
-              <span
-                aria-hidden="true"
-                className={`sliding-pill${pill.animated ? '' : ' no-anim'}`}
-                style={{
-                  transform: `translate(${pill.rect.x}px, ${pill.rect.y}px)`,
-                  width: pill.rect.w,
-                  height: pill.rect.h,
-                }}
-              />
-            )}
-            {projects.map((p) => (
-              <div
-                key={p.path}
-                role="button"
-                tabIndex={0}
-                data-pill-key={p.path}
-                className={`project-item ${p.path === selected ? 'active' : ''}`}
-                onClick={() => setSelected(p.path)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    setSelected(p.path)
-                  }
-                }}
-              >
-                <span
-                  className="sdk-item-icon"
-                  style={{ background: '#1677ff22', color: '#1677ff' }}
-                >
-                  <FolderOutlined />
-                </span>
-                <div className="sdk-item-info">
-                  <div className="project-item-name">{p.name}</div>
-                  <div className="project-item-path">{p.path}</div>
-                </div>
-                <span className={`sdk-item-status ${projectStatusClass(p)}`} />
+            {loading ? (
+              <div className="loading-container">
+                <Spin size="small" />
               </div>
-            ))}
+            ) : (
+              <>
+                {pill.rect && (
+                  <span
+                    aria-hidden="true"
+                    className={`sliding-pill${pill.animated ? '' : ' no-anim'}`}
+                    style={{
+                      transform: `translate(${pill.rect.x}px, ${pill.rect.y}px)`,
+                      width: pill.rect.w,
+                      height: pill.rect.h,
+                    }}
+                  />
+                )}
+                {projects.map((p) => (
+                  <div
+                    key={p.path}
+                    role="button"
+                    tabIndex={0}
+                    data-pill-key={p.path}
+                    className={`project-item ${p.path === selected ? 'active' : ''}`}
+                    onClick={() => setSelected(p.path)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        setSelected(p.path)
+                      }
+                    }}
+                  >
+                    <span
+                      className="sdk-item-icon"
+                      style={{ background: '#1677ff22', color: '#1677ff' }}
+                    >
+                      <FolderOutlined />
+                    </span>
+                    <div className="sdk-item-info">
+                      <div className="project-item-name">{p.name}</div>
+                      <div className="project-item-path">{p.path}</div>
+                    </div>
+                    <span
+                      className={`sdk-item-status ${projectStatusClass(p)}`}
+                    />
+                  </div>
+                ))}
+              </>
+            )}
           </div>
         </div>
 
@@ -272,7 +282,7 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
             </Button>
           </div>
 
-          {projects.length === 0 ? (
+          {loading ? null : projects.length === 0 ? (
             <div className="projects-empty">
               <Empty description={t('project.empty')} />
             </div>

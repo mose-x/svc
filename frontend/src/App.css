@@ -1155,11 +1155,6 @@ body,
   color: var(--svc-gray-333);
 }
 
-.projects-loading {
-  align-items: center;
-  justify-content: center;
-}
-
 .projects-header {
   display: flex;
   align-items: flex-start;
