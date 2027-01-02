@@ -60,6 +60,8 @@ func TestCanonicalSettingValue(t *testing.T) {
 		{"a restricted key rejects a value the GUI cannot express", settingDownloadThreads, "3", "", true},
 		{"a restricted key rejects a value of the wrong type", settingProxyEnabled, "maybe", "", true},
 		{"downloadThreads accepts every GUI radio value", settingDownloadThreads, "8", "8", false},
+		{"floatingMenu accepts every GUI radio value", settingFloatingMenu, "Handle", "handle", false},
+		{"floatingMenu rejects a mode the GUI cannot express", settingFloatingMenu, "floating", "", true},
 		{"proxy.protocol accepts both GUI radio values", settingProxyProtocol, "SOCKS5", "socks5", false},
 		{"a free-text key is trimmed and kept as typed", settingGithubMirror, " https://mirror.example/ ", "https://mirror.example/", false},
 		{"a free-text key may be cleared", settingGithubMirror, "  ", "", false},
@@ -114,6 +116,11 @@ func TestApplySettingFoldsEveryKey(t *testing.T) {
 		{settingDownloadThreads, "8", func(t *testing.T, got config.AppSettings) {
 			if got.DownloadThreads != 8 {
 				t.Errorf("DownloadThreads = %d, want 8", got.DownloadThreads)
+			}
+		}},
+		{settingFloatingMenu, "handle", func(t *testing.T, got config.AppSettings) {
+			if got.FloatingMenu != config.FloatingMenuHandle {
+				t.Errorf("FloatingMenu = %q, want %q", got.FloatingMenu, config.FloatingMenuHandle)
 			}
 		}},
 		{settingGithubMirror, "https://mirror.example/", func(t *testing.T, got config.AppSettings) {
@@ -203,6 +210,11 @@ func TestSettingsSetWritesTheSetting(t *testing.T) {
 		{settingDownloadThreads, "2", func(t *testing.T, got config.AppSettings) {
 			if got.DownloadThreads != 2 {
 				t.Errorf("stored DownloadThreads = %d, want 2", got.DownloadThreads)
+			}
+		}},
+		{settingFloatingMenu, "free", func(t *testing.T, got config.AppSettings) {
+			if got.FloatingMenu != config.FloatingMenuFree {
+				t.Errorf("stored FloatingMenu = %q, want %q", got.FloatingMenu, config.FloatingMenuFree)
 			}
 		}},
 		{settingProxyEnabled, "true", func(t *testing.T, got config.AppSettings) {

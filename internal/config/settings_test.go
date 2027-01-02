@@ -33,6 +33,42 @@ func TestSettingsLoad_KeepsDefaultsOnParseError(t *testing.T) {
 	if got.DownloadThreads != 4 {
 		t.Errorf("DownloadThreads: got %d, want default 4", got.DownloadThreads)
 	}
+	if got.FloatingMenu != FloatingMenuOff {
+		t.Errorf("FloatingMenu: got %q, want default %q", got.FloatingMenu, FloatingMenuOff)
+	}
+}
+
+// TestSettingsLoad_NormalizesFloatingMenu pins the three-way setting: an old
+// settings.json without the field, or a hand-edited value no code path
+// implements, must read back as the documented default "off", while the two
+// real modes survive untouched.
+func TestSettingsLoad_NormalizesFloatingMenu(t *testing.T) {
+	cases := []struct {
+		name string
+		file string
+		want string
+	}{
+		{"missing field (settings.json written before the setting existed)", `{"theme":"dark"}`, FloatingMenuOff},
+		{"empty value", `{"floatingMenu":""}`, FloatingMenuOff},
+		{"unknown value", `{"floatingMenu":"sidebar"}`, FloatingMenuOff},
+		{"free", `{"floatingMenu":"free"}`, FloatingMenuFree},
+		{"handle", `{"floatingMenu":"handle"}`, FloatingMenuHandle},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			svcDir := filepath.Join(dir, ".svc")
+			if err := os.MkdirAll(svcDir, 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(svcDir, settingsFile), []byte(c.file), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if got := NewSettingsManager(dir).Get().FloatingMenu; got != c.want {
+				t.Errorf("FloatingMenu = %q, want %q", got, c.want)
+			}
+		})
+	}
 }
 
 // TestSettingsLoad_ValidJSON confirms a well-formed file loads into settings.
