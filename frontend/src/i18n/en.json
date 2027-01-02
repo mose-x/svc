@@ -153,6 +153,10 @@
     "themeSystem": "System",
     "themeDark": "Dark",
     "themeLight": "Light",
+    "floatingMenu": "Floating menu",
+    "floatingMenuOff": "Off",
+    "floatingMenuFree": "Draggable",
+    "floatingMenuHandle": "Top handle",
     "language": "Language",
     "proxy": "Proxy",
     "proxySystem": "System Proxy",
@@ -541,7 +545,7 @@
     "settings": {
       "set": {
         "short": "Change one setting",
-        "long": "Change one setting in <home>/.svc/settings.json, the same file the GUI edits.\n\nKeys and their accepted values:\n\n  theme             system | dark | light\n  language          zh | en\n  downloadThreads   1 | 2 | 4 | 8\n  githubMirror      any URL, empty to clear\n  proxy.enabled     true | false\n  proxy.mode        system | custom\n  proxy.url         any URL\n  proxy.protocol    http | socks5\n  installPath       an absolute path, or 'default' to move it back\n\nTwo keys are refused here because another command owns them: the GitHub token\nbelongs to 'svc settings token', which reads it from stdin rather than from an\nargument so it never reaches the shell's history, and the download endpoints\nbelong to 'svc endpoints set'.\n\n'installPath' does not edit a field: it copies the whole SDK tree to the new\ndirectory, backs the old one up to the desktop, re-runs the shim setup there\nand deletes the original. It asks before doing any of that, and it is refused\nwhile --install-path is in effect."
+        "long": "Change one setting in <home>/.svc/settings.json, the same file the GUI edits.\n\nKeys and their accepted values:\n\n  theme             system | dark | light\n  floatingMenu      off | free | handle\n  language          zh | en\n  downloadThreads   1 | 2 | 4 | 8\n  githubMirror      any URL, empty to clear\n  proxy.enabled     true | false\n  proxy.mode        system | custom\n  proxy.url         any URL\n  proxy.protocol    http | socks5\n  installPath       an absolute path, or 'default' to move it back\n\nTwo keys are refused here because another command owns them: the GitHub token\nbelongs to 'svc settings token', which reads it from stdin rather than from an\nargument so it never reaches the shell's history, and the download endpoints\nbelong to 'svc endpoints set'.\n\n'installPath' does not edit a field: it copies the whole SDK tree to the new\ndirectory, backs the old one up to the desktop, re-runs the shim setup there\nand deletes the original. It asks before doing any of that, and it is refused\nwhile --install-path is in effect."
       },
       "token": {
         "short": "Store or clear the GitHub token",

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { HomeOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { ProjectsIcon, SettingsIcon, SystemSdkIcon } from '../common/NavIcons'
+import HandleMenu from './HandleMenu'
+import type { MenuMode } from './menuMode'
 
 // The floating radial menu that replaced the four sidebar-header buttons.
 //
@@ -26,6 +28,8 @@ import { ProjectsIcon, SettingsIcon, SystemSdkIcon } from '../common/NavIcons'
 export type MenuTarget = 'home' | 'system' | 'projects' | 'settings'
 
 interface FloatingMenuProps {
+  /** Which floating menu to show; "off" renders nothing at all. */
+  mode: MenuMode
   /** The page currently shown; its satellite is highlighted. */
   active: MenuTarget
   onNavigate: (target: MenuTarget) => void
@@ -121,7 +125,8 @@ const TIP_GEOM: Record<string, { cx: number; cy: number; r: number }> = {
   'menu.settings': { cx: SIZE / 2 - RADIUS, cy: SIZE / 2, r: SAT / 2 },
 }
 
-const FloatingMenu: React.FC<FloatingMenuProps> = ({
+// The free-floating clover: draggable, remembers its corner in localStorage.
+const FreeMenu: React.FC<FloatingMenuProps> = ({
   active,
   onNavigate,
   onRefresh,
@@ -358,6 +363,34 @@ const FloatingMenu: React.FC<FloatingMenuProps> = ({
         </svg>
       </button>
     </div>
+  )
+}
+
+// The mode switch lives outside the two menu components so each of them keeps
+// a fixed hook order no matter how the setting changes at runtime.
+const FloatingMenu: React.FC<FloatingMenuProps> = ({
+  mode,
+  active,
+  onNavigate,
+  onRefresh,
+}) => {
+  if (mode === 'off') return null
+  if (mode === 'handle') {
+    return (
+      <HandleMenu
+        active={active}
+        onNavigate={onNavigate}
+        onRefresh={onRefresh}
+      />
+    )
+  }
+  return (
+    <FreeMenu
+      mode={mode}
+      active={active}
+      onNavigate={onNavigate}
+      onRefresh={onRefresh}
+    />
   )
 }
 

@@ -27,6 +27,7 @@ export namespace config {
 	    githubMirror: string;
 	    githubToken: string;
 	    downloadThreads: number;
+	    floatingMenu: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new AppSettings(source);
@@ -42,6 +43,7 @@ export namespace config {
 	        this.githubMirror = source["githubMirror"];
 	        this.githubToken = source["githubToken"];
 	        this.downloadThreads = source["downloadThreads"];
+	        this.floatingMenu = source["floatingMenu"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

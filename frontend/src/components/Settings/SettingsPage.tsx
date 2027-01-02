@@ -16,6 +16,7 @@ import {
 import {
   SettingOutlined,
   BgColorsOutlined,
+  CompassOutlined,
   GlobalOutlined,
   SyncOutlined,
   InfoCircleOutlined,
@@ -59,6 +60,7 @@ import { BrowserOpenURL, EventsOn } from '../../../wailsjs/runtime/runtime'
 import { SDK_CATEGORIES } from '../../constants/sdk'
 import SlidingNav from './SlidingNav'
 import SidebarHeader, { NavSection } from '../common/SidebarHeader'
+import type { MenuMode } from '../FloatingMenu/menuMode'
 import { errMsg } from '../../utils/error'
 import { formatBytes } from '../../utils/format'
 
@@ -80,6 +82,8 @@ interface AppSettings {
   githubMirror: string
   githubToken: string
   downloadThreads: number
+  // The optional floating navigation menu: "off" (default) | "free" | "handle".
+  floatingMenu: string
 }
 
 interface AppInfo {
@@ -113,6 +117,8 @@ interface SettingsPageProps {
   onNavigate: (target: NavSection) => void
   /** Same cache-busting version the other pages use for the header logo. */
   appVersion?: string
+  /** Mirrors the saved floating-menu mode into the app shell. */
+  onFloatingMenuChange?: (mode: MenuMode) => void
 }
 
 const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -122,6 +128,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   onHome,
   onNavigate,
   appVersion,
+  onFloatingMenuChange,
 }) => {
   const { t, i18n } = useTranslation()
   const { message: msgApi } = App.useApp()
@@ -138,6 +145,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
     githubMirror: '',
     githubToken: '',
     downloadThreads: 4,
+    floatingMenu: 'off',
   })
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
   // Whether a rollback backup (.bak) exists. Fetched on mount so the rollback
@@ -435,6 +443,11 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
   const handleThemeChange = (theme: string) =>
     updateSettings({ theme }, () => onThemeChange(theme))
 
+  const handleFloatingMenuChange = (mode: string) =>
+    updateSettings({ floatingMenu: mode }, () =>
+      onFloatingMenuChange?.(mode as MenuMode),
+    )
+
   const handleLanguageChange = (lang: string) =>
     updateSettings({ language: lang }, () => {
       i18n.changeLanguage(lang)
@@ -712,6 +725,33 @@ const SettingsPage: React.FC<SettingsPageProps> = ({
               </Radio.Button>
               <Radio.Button value="light">
                 {t('settings.themeLight')}
+              </Radio.Button>
+            </Radio.Group>
+          </div>
+
+          <Divider />
+
+          {/* Floating navigation menu: off by default, then free drag or the
+              top-edge handle. */}
+          <div className="settings-section">
+            <div className="settings-label">
+              <CompassOutlined style={{ marginRight: 8 }} />
+              {t('settings.floatingMenu')}
+            </div>
+            <Radio.Group
+              value={settings.floatingMenu || 'off'}
+              onChange={(e) => handleFloatingMenuChange(e.target.value)}
+              optionType="button"
+              buttonStyle="solid"
+            >
+              <Radio.Button value="off">
+                {t('settings.floatingMenuOff')}
+              </Radio.Button>
+              <Radio.Button value="free">
+                {t('settings.floatingMenuFree')}
+              </Radio.Button>
+              <Radio.Button value="handle">
+                {t('settings.floatingMenuHandle')}
               </Radio.Button>
             </Radio.Group>
           </div>
