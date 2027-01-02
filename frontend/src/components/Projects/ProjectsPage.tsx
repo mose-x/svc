@@ -210,51 +210,55 @@ const ProjectsPage: React.FC<ProjectsPageProps> = ({
   return (
     <div className="projects-page">
       <div className="projects-body">
-        <div className="project-list" ref={listRef}>
+        <div className="project-list">
           <SidebarHeader
             active="projects"
             onHome={onHome}
             onNavigate={onNavigate}
           />
-          {pill.rect && (
-            <span
-              aria-hidden="true"
-              className={`sliding-pill${pill.animated ? '' : ' no-anim'}`}
-              style={{
-                transform: `translate(${pill.rect.x}px, ${pill.rect.y}px)`,
-                width: pill.rect.w,
-                height: pill.rect.h,
-              }}
-            />
-          )}
-          {projects.map((p) => (
-            <div
-              key={p.path}
-              role="button"
-              tabIndex={0}
-              data-pill-key={p.path}
-              className={`project-item ${p.path === selected ? 'active' : ''}`}
-              onClick={() => setSelected(p.path)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  setSelected(p.path)
-                }
-              }}
-            >
+          {/* Same anatomy as the SDK list on the detail page: the header sits
+              flush at the top of the 260px column and only the rows scroll. */}
+          <div className="project-list-scroll" ref={listRef}>
+            {pill.rect && (
               <span
-                className="sdk-item-icon"
-                style={{ background: '#1677ff22', color: '#1677ff' }}
+                aria-hidden="true"
+                className={`sliding-pill${pill.animated ? '' : ' no-anim'}`}
+                style={{
+                  transform: `translate(${pill.rect.x}px, ${pill.rect.y}px)`,
+                  width: pill.rect.w,
+                  height: pill.rect.h,
+                }}
+              />
+            )}
+            {projects.map((p) => (
+              <div
+                key={p.path}
+                role="button"
+                tabIndex={0}
+                data-pill-key={p.path}
+                className={`project-item ${p.path === selected ? 'active' : ''}`}
+                onClick={() => setSelected(p.path)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setSelected(p.path)
+                  }
+                }}
               >
-                <FolderOutlined />
-              </span>
-              <div className="sdk-item-info">
-                <div className="project-item-name">{p.name}</div>
-                <div className="project-item-path">{p.path}</div>
+                <span
+                  className="sdk-item-icon"
+                  style={{ background: '#1677ff22', color: '#1677ff' }}
+                >
+                  <FolderOutlined />
+                </span>
+                <div className="sdk-item-info">
+                  <div className="project-item-name">{p.name}</div>
+                  <div className="project-item-path">{p.path}</div>
+                </div>
+                <span className={`sdk-item-status ${projectStatusClass(p)}`} />
               </div>
-              <span className={`sdk-item-status ${projectStatusClass(p)}`} />
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
         <div className="projects-main">

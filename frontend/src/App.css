@@ -654,13 +654,15 @@ body,
 
 /* Left sidebar: no scrollbar */
 .sidebar::-webkit-scrollbar,
-.sdk-list::-webkit-scrollbar {
+.sdk-list::-webkit-scrollbar,
+.project-list-scroll::-webkit-scrollbar {
   width: 0;
   display: none;
 }
 
 .sidebar,
-.sdk-list {
+.sdk-list,
+.project-list-scroll {
   scrollbar-width: none;
 }
 
@@ -1190,17 +1192,25 @@ body,
 
 /* Same 260px list column as the SDK list on the detail page. */
 .project-list {
-  position: relative;
   flex: 0 0 260px;
   width: 260px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--svc-gray-1a1a1a);
+  border-right: 1px solid var(--svc-gray-303030);
+  box-sizing: border-box;
+}
+
+/* Rows scroll under a flush header, exactly like .sdk-list. */
+.project-list-scroll {
+  position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 8px;
   overflow-y: auto;
-  background: var(--svc-gray-1a1a1a);
-  border-right: 1px solid var(--svc-gray-303030);
-  box-sizing: border-box;
 }
 
 .light .project-list {
