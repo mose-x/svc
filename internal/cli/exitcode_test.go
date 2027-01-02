@@ -104,6 +104,7 @@ func TestExitCodeForCode(t *testing.T) {
 		{"managed-dir", ExitUsage},
 		{"jdk-required", ExitUsage},
 		{"need-sdk", ExitUsage},
+		{"platform-unsupported", ExitUsage},
 		{"pm-bundled", ExitUsage},
 		{"protected-package", ExitUsage},
 		{"cli-no-dialog", ExitUsage},

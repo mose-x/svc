@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"regexp"
 	"runtime"
@@ -25,12 +26,18 @@ import (
 // VersionFetcher over it. That is the point of the whole registry exercise --
 // adding an SDK becomes a data edit.
 //
-// Seven kinds exist today, each covering a shape a shipped fetcher used:
+// Eight kinds exist today, each covering a shape a shipped fetcher used:
 //
 //   - json-index: a JSON array of records (nodejs.org/dist/index.json,
 //     services.gradle.org/versions/all), or an object wrapping one behind
 //     recordsField. Fields name the version, the date, the LTS marker and
 //     optionally the download URL; require/exclude filter records by equality.
+//   - json-object-index: a JSON object keyed by version whose values are
+//     json-index-shaped records (ziglang.org/download/index.json; HashiCorp's
+//     index.json wraps the same map under "versions"). The key is the version;
+//     the per-platform archive is either a nested array chosen by assetMatch
+//     (terraform's builds[]) or an object stored under the platform token
+//     (zig's "x86_64-linux": {tarball, shasum}).
 //   - html-listing: an Apache-style directory page (archive.apache.org). A
 //     goquery selector yields link texts that are version directories.
 //   - regex-listing: capture the version out of the raw page body (PHP's
@@ -98,10 +105,24 @@ type BackendSpec struct {
 	// AssetArrayField names a nested array of per-platform archives on each
 	// record (go.dev's "files"); AssetMatch selects one by equality, with
 	// {{os}}/{{arch}} substituted, and AssetNameField names its file name.
+	// AssetChecksumField names the field holding the archive's sha256 where
+	// the feed publishes one per asset (go.dev, and zig's per-platform object).
 	AssetArrayField    string            `json:"assetArrayField,omitempty"`
 	AssetMatch         map[string]string `json:"assetMatch,omitempty"`
 	AssetNameField     string            `json:"assetNameField,omitempty"`
 	AssetChecksumField string            `json:"assetChecksumField,omitempty"`
+
+	// --- json-object-index ---
+	// VersionsField locates the version map inside a document that wraps it
+	// (HashiCorp's index.json keeps it under "versions"); empty means the
+	// document itself is the map (ziglang.org/download/index.json).
+	VersionsField string `json:"versionsField,omitempty"`
+	// AssetURLField names the field inside a json-object-index record's
+	// per-platform object that holds the download URL: zig stores each
+	// platform under the token the platforms table names, as
+	// "x86_64-linux": {tarball, shasum, size}. Its checksum field is
+	// AssetChecksumField ("shasum").
+	AssetURLField string `json:"assetURLField,omitempty"`
 
 	// --- html-listing ---
 	// Selector is the goquery selector for version links.
@@ -197,8 +218,11 @@ type BackendSpec struct {
 	// Targets maps "goos/goarch" to the token used in asset names.
 	Targets map[string]string `json:"targets,omitempty"`
 	// AssetSuffixes maps GOOS (and "default") to a PRIORITY list of asset-name
-	// suffix templates ({{target}}); the first suffix that matches an asset
-	// wins, which is how Ruby prefers the YJIT build over no_yjit.
+	// suffix templates ({{target}}, {{version}}); the first suffix that
+	// matches an asset wins, which is how Ruby prefers the YJIT build over
+	// no_yjit. {{version}} lets a spec name the archive exactly where the
+	// release carries several zips (Kotlin's kotlin-compiler-<ver>.zip among
+	// graalvm/native ones; sbt's sbt-<ver>.zip among msi/asc).
 	AssetSuffixes map[string][]string `json:"assetSuffixes,omitempty"`
 	// AssetRegex extracts the version from an ASSET name (python-build-
 	// standalone tags are dates, not versions). {{suffix}} is replaced with
@@ -247,6 +271,15 @@ func (f *genericFetcher) VerifyCommand() (string, []string) {
 }
 func (f *genericFetcher) StripArchiveTopDir() bool {
 	return DefaultCatalog().StripArchiveTopDir(f.def.ID, runtime.GOOS)
+}
+func (f *genericFetcher) SupportedPlatforms() []string {
+	return DefaultCatalog().SupportedPlatforms(f.def.ID)
+}
+func (f *genericFetcher) Prerequisites() []SdkType {
+	return DefaultCatalog().Prerequisites(f.def.ID)
+}
+func (f *genericFetcher) RawBinary() bool {
+	return DefaultCatalog().RawBinary(f.def.ID)
 }
 func (f *genericFetcher) GetLocalStatus() (*SdkStatus, error) {
 	cmd, _ := DefaultCatalog().VerifyCommand(f.def.ID, runtime.GOOS)
@@ -316,6 +349,9 @@ func (f *genericFetcher) FetchChecksum(version string) (string, error) {
 	}
 	if spec.Kind == "adoptium" {
 		return f.adoptiumChecksum(spec, version)
+	}
+	if spec.Kind == "json-object-index" && spec.AssetChecksumField != "" {
+		return f.checksumFromObjectIndex(spec, version)
 	}
 	if spec.ChecksumSidecarSuffix != "" {
 		url, _, err := f.GetDownloadURL(version)
@@ -461,6 +497,8 @@ func (f *genericFetcher) FetchRemoteVersions() ([]VersionInfo, error) {
 	switch spec.Kind {
 	case "json-index":
 		versions, err = parseJSONIndex(spec, body, runtime.GOOS, runtime.GOARCH)
+	case "json-object-index":
+		versions, err = parseJSONObjectIndex(spec, body, runtime.GOOS, runtime.GOARCH)
 	case "html-listing":
 		versions, err = parseHTMLListing(spec, body)
 	case "regex-listing":
@@ -608,6 +646,61 @@ func parseJSONIndex(spec BackendSpec, body []byte, goos, goarch string) ([]Versi
 			base, _ = lookupField(doc, spec.BaseURLField).(string)
 		}
 	}
+	return jsonIndexFromRecords(spec, raw, base, goos, goarch)
+}
+
+// parseJSONObjectIndex handles the json-object-index kind: a JSON object keyed
+// by version whose values are records shaped like json-index records. Zig's
+// download index is the bare form ({"0.17.1": {...}, "master": {...}}) and
+// HashiCorp's index.json wraps the same map under "versions" (VersionsField).
+// The key IS the version -- the record's own version field is overwritten with
+// it -- and keys that cannot be a version (zig's "master") are skipped. The
+// per-platform archive is then picked by the shared record rules: a nested
+// array via assetArrayField/assetMatch (terraform's builds[]) or, for zig, the
+// object stored under the token the platforms table names (AssetURLField).
+func parseJSONObjectIndex(spec BackendSpec, body []byte, goos, goarch string) ([]VersionInfo, error) {
+	var doc map[string]any
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return nil, err
+	}
+	versions := doc
+	if spec.VersionsField != "" {
+		m, ok := lookupField(doc, spec.VersionsField).(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("field %q is not an object of versions", spec.VersionsField)
+		}
+		versions = m
+	}
+	field := spec.VersionField
+	if field == "" {
+		field = "version"
+	}
+	spec.VersionField = field // the shared record loop reads it from the spec
+	keys := make([]string, 0, len(versions))
+	for k := range versions {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	records := make([]map[string]any, 0, len(keys))
+	for _, k := range keys {
+		if k == "" || k[0] < '0' || k[0] > '9' {
+			continue // "master" and friends are not versions
+		}
+		rec, ok := versions[k].(map[string]any)
+		if !ok {
+			continue
+		}
+		rec = maps.Clone(rec)
+		rec[field] = k
+		records = append(records, rec)
+	}
+	return jsonIndexFromRecords(spec, records, "", goos, goarch)
+}
+
+// jsonIndexFromRecords is the record loop both JSON index kinds share: each
+// record is filtered, its version and date read, and its download URL filled
+// from whichever shape the spec names.
+func jsonIndexFromRecords(spec BackendSpec, raw []map[string]any, base, goos, goarch string) ([]VersionInfo, error) {
 	target := spec.Targets[goos+"/"+goarch]
 	if target == "" {
 		target = spec.Targets["default"]
@@ -678,6 +771,22 @@ func parseJSONIndex(spec BackendSpec, body []byte, goos, goarch string) ([]Versi
 			info.DownloadURL = strings.ReplaceAll(spec.URLTemplate, "{{base}}", strings.TrimRight(base, "/"))
 			info.DownloadURL = strings.ReplaceAll(info.DownloadURL, "{{asset}}", asset)
 			info.DownloadURL = renderWithAsset(info.DownloadURL, ver, asset, goos, goarch)
+		}
+		if spec.Kind == "json-object-index" && spec.AssetURLField != "" {
+			// zig: the record carries one object per platform, keyed by the
+			// token the platforms table names. A version without one was
+			// built for other hosts only and is not offered here.
+			obj, ok := platformAssetObject(rec, spec, goos, goarch)
+			if !ok {
+				continue
+			}
+			u, _ := lookupField(obj, spec.AssetURLField).(string)
+			if u == "" {
+				continue
+			}
+			segs := strings.Split(u, "/")
+			info.DownloadURL = u
+			info.FileName = segs[len(segs)-1]
 		}
 		if info.DownloadURL == "" && spec.URLTemplate != "" {
 			// Records mode with a URL pattern instead of an asset field
@@ -929,6 +1038,18 @@ func pickNestedAsset(rec map[string]any, spec BackendSpec, goos, goarch string) 
 	return nil, false
 }
 
+// platformAssetObject returns the per-platform object a json-object-index
+// record stores under the token the platforms table names for this host
+// (zig: record["x86_64-linux"] is {tarball, shasum, size}).
+func platformAssetObject(rec map[string]any, spec BackendSpec, goos, goarch string) (map[string]any, bool) {
+	a, ok := spec.Platforms[goos+"/"+goarch]
+	if !ok || a.Platform == "" {
+		return nil, false
+	}
+	obj, ok := rec[a.Platform].(map[string]any)
+	return obj, ok
+}
+
 // renderWithAsset fills a template including the selected archive name.
 func renderWithAsset(tmpl, version, asset, goos, goarch string) string {
 	tmpl = strings.ReplaceAll(tmpl, "{{version}}", version)
@@ -936,6 +1057,39 @@ func renderWithAsset(tmpl, version, asset, goos, goarch string) string {
 	tmpl = strings.ReplaceAll(tmpl, "{{os}}", goos)
 	tmpl = strings.ReplaceAll(tmpl, "{{arch}}", goarch)
 	return tmpl
+}
+
+// checksumFromObjectIndex reads the sha256 off the per-platform object of a
+// json-object-index record (zig's "shasum"). The document is fetched again --
+// it is the only place the value exists, and checksum verification runs after
+// the download, long after the version list was cached.
+func (f *genericFetcher) checksumFromObjectIndex(spec BackendSpec, version string) (string, error) {
+	resp, err := f.httpClient.Get(f.useEndpoint(spec.URL))
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("checksum fetch failed: HTTP %d", resp.StatusCode)
+	}
+	var doc map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
+		return "", err
+	}
+	versions := doc
+	if spec.VersionsField != "" {
+		versions, _ = lookupField(doc, spec.VersionsField).(map[string]any)
+	}
+	rec, ok := versions[version].(map[string]any)
+	if !ok {
+		return "", nil
+	}
+	obj, ok := platformAssetObject(rec, spec, runtime.GOOS, runtime.GOARCH)
+	if !ok {
+		return "", nil
+	}
+	sum, _ := lookupField(obj, spec.AssetChecksumField).(string)
+	return sum, nil
 }
 
 // checksumFromNestedAsset reads the sha256 off the selected per-platform

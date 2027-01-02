@@ -13,7 +13,9 @@
         "php",
         "perl",
         "bun",
-        "deno"
+        "deno",
+        "zig",
+        "kotlin"
       ]
     },
     {
@@ -23,7 +25,9 @@
         "gradle",
         "cmake",
         "just",
-        "buf"
+        "buf",
+        "sbt",
+        "protoc"
       ]
     },
     {
@@ -40,7 +44,9 @@
         "helm",
         "kustomize",
         "k9s",
-        "opentofu"
+        "opentofu",
+        "terraform",
+        "kubectl"
       ]
     },
     {
@@ -1709,6 +1715,313 @@
             "_{{target}}.zip"
           ]
         }
+      }
+    },
+    "zig": {
+      "displayName": "Zig",
+      "color": "#F7A41D",
+      "endpoint": "https://ziglang.org",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "zig",
+            "args": [
+              "version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "backend": {
+        "kind": "json-object-index",
+        "url": "https://ziglang.org/download/index.json",
+        "mirrorHost": "ziglang.org",
+        "dateField": "date",
+        "platforms": {
+          "linux/amd64": {
+            "platform": "x86_64-linux"
+          },
+          "linux/arm64": {
+            "platform": "aarch64-linux"
+          },
+          "darwin/amd64": {
+            "platform": "x86_64-macos"
+          },
+          "darwin/arm64": {
+            "platform": "aarch64-macos"
+          },
+          "windows/amd64": {
+            "platform": "x86_64-windows"
+          },
+          "windows/arm64": {
+            "platform": "aarch64-windows"
+          }
+        },
+        "assetURLField": "tarball",
+        "assetChecksumField": "shasum"
+      }
+    },
+    "kotlin": {
+      "displayName": "Kotlin",
+      "color": "#7F52FF",
+      "endpoint": "https://github.com",
+      "prerequisites": [
+        "jdk"
+      ],
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "kotlinc",
+            "args": [
+              "-version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "JetBrains/kotlin"
+        },
+        "pages": 4,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "dateFromPublished": true,
+        "assetSuffixes": {
+          "default": [
+            "kotlin-compiler-{{version}}.zip"
+          ]
+        },
+        "checksumSidecarSuffix": ".sha256"
+      }
+    },
+    "sbt": {
+      "displayName": "sbt",
+      "color": "#DE3423",
+      "endpoint": "https://github.com",
+      "prerequisites": [
+        "jdk"
+      ],
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "sbt",
+            "args": [
+              "--script-version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "sbt/sbt"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "dateFromPublished": true,
+        "assetSuffixes": {
+          "default": [
+            "sbt-{{version}}.tgz"
+          ],
+          "windows": [
+            "sbt-{{version}}.zip"
+          ]
+        },
+        "checksumSidecarSuffix": ".sha256"
+      }
+    },
+    "protoc": {
+      "displayName": "Protocol Buffers",
+      "color": "#4285F4",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "protoc",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "protocolbuffers/protobuf"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "linux-x86_64",
+          "linux/arm64": "linux-aarch_64",
+          "darwin/amd64": "osx-x86_64",
+          "darwin/arm64": "osx-aarch_64",
+          "windows/amd64": "win64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "-{{target}}.zip"
+          ]
+        }
+      },
+      "supportedPlatforms": [
+        "linux/amd64",
+        "linux/arm64",
+        "darwin/amd64",
+        "darwin/arm64",
+        "windows/amd64"
+      ]
+    },
+    "terraform": {
+      "displayName": "Terraform",
+      "color": "#7B42BC",
+      "endpoint": "https://releases.hashicorp.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "terraform",
+            "args": [
+              "version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "backend": {
+        "kind": "json-object-index",
+        "url": "https://releases.hashicorp.com/terraform/index.json",
+        "mirrorHost": "releases.hashicorp.com",
+        "versionsField": "versions",
+        "versionSkipContains": [
+          "-rc",
+          "-beta",
+          "-alpha",
+          "-oci"
+        ],
+        "assetArrayField": "builds",
+        "assetMatch": {
+          "os": "{{os}}",
+          "arch": "{{arch}}"
+        },
+        "assetNameField": "filename",
+        "urlTemplate": "https://releases.hashicorp.com/terraform/{{version}}/{{asset}}",
+        "fileNameTemplate": "terraform_{{version}}_{{os}}_{{arch}}.zip",
+        "checksumURLTemplate": "https://releases.hashicorp.com/terraform/{{version}}/terraform_{{version}}_SHA256SUMS"
+      }
+    },
+    "kubectl": {
+      "displayName": "kubectl",
+      "color": "#326CE5",
+      "endpoint": "https://dl.k8s.io",
+      "rawBinary": true,
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "kubectl",
+            "args": [
+              "version",
+              "--client"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "kubernetes/kubernetes"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "dateFromPublished": true,
+        "mirrorHost": "dl.k8s.io",
+        "platforms": {
+          "linux/amd64": {
+            "ext": ""
+          },
+          "linux/arm64": {
+            "ext": ""
+          },
+          "darwin/amd64": {
+            "ext": ""
+          },
+          "darwin/arm64": {
+            "ext": ""
+          },
+          "windows/amd64": {
+            "ext": ".exe"
+          },
+          "windows/arm64": {
+            "ext": ".exe"
+          }
+        },
+        "urlTemplate": "https://dl.k8s.io/release/v{{version}}/bin/{{os}}/{{arch}}/kubectl{{ext}}",
+        "fileNameTemplate": "kubectl{{ext}}",
+        "checksumSidecarSuffix": ".sha256"
       }
     }
   },

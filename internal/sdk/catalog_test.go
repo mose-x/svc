@@ -19,8 +19,8 @@ import (
 // on every run, on all three CI operating systems.
 func TestEmbeddedRegistryParses(t *testing.T) {
 	c := DefaultCatalog()
-	if len(c.Order()) != 27 {
-		t.Errorf("the registry holds %d SDKs, want the 27 this release ships", len(c.Order()))
+	if len(c.Order()) != 33 {
+		t.Errorf("the registry holds %d SDKs, want the 33 this release ships", len(c.Order()))
 	}
 	for _, id := range c.Order() {
 		def, ok := c.Definition(id)
@@ -135,6 +135,15 @@ func TestLoadCatalogRejectsBadDocuments(t *testing.T) {
 		{"mirror key is a URL", func(d map[string]any) {
 			d["mirrors"] = map[string]any{"https://a/x": "https://m.example"}
 		}, "not a hostname"},
+		{"supportedPlatforms names an unknown combo", func(d map[string]any) {
+			sdkEntry(d)["supportedPlatforms"] = []any{"linux/mips"}
+		}, "supportedPlatforms entry"},
+		{"prerequisite is not a defined SDK", func(d map[string]any) {
+			sdkEntry(d)["prerequisites"] = []any{"ghost"}
+		}, "not a defined SDK"},
+		{"prerequisite is the SDK itself", func(d map[string]any) {
+			sdkEntry(d)["prerequisites"] = []any{"a"}
+		}, "itself as a prerequisite"},
 		{"mirror without https", func(d map[string]any) {
 			d["mirrors"] = map[string]any{"a.example": "http://m.example"}
 		}, "must be an https URL"},
@@ -245,7 +254,7 @@ func TestEverySdkConstantHasACatalogEntry(t *testing.T) {
 		}
 		return true
 	})
-	if found < 27 {
+	if found < 33 {
 		t.Fatalf("found %d SdkType constants, far fewer than this repo ships; the walk is probably broken", found)
 	}
 }

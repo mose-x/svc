@@ -89,6 +89,7 @@ var codeExitCodes = map[string]int{
 	"path-not-absolute":       ExitUsage,
 	"system-dir":              ExitUsage,
 	"need-sdk":                ExitUsage,
+	"platform-unsupported":    ExitUsage,
 	"pm-bundled":              ExitUsage,
 	"composer-manual":         ExitUsage,
 	"unknown-package-manager": ExitUsage,

@@ -22,9 +22,12 @@ func (stubFetcher) GetExtraEnvVars() map[string]string              { return nil
 func (stubFetcher) VerifyCommand() (string, []string) {
 	return "svc_test_nonexistent_cmd_xyz", []string{"--version"}
 }
-func (stubFetcher) Type() sdk.SdkType          { return sdk.NodeJS }
-func (stubFetcher) SetHTTPClient(*http.Client) {}
-func (stubFetcher) StripArchiveTopDir() bool   { return false }
+func (stubFetcher) Type() sdk.SdkType            { return sdk.NodeJS }
+func (stubFetcher) SetHTTPClient(*http.Client)   {}
+func (stubFetcher) StripArchiveTopDir() bool     { return false }
+func (stubFetcher) SupportedPlatforms() []string { return nil }
+func (stubFetcher) Prerequisites() []sdk.SdkType { return nil }
+func (stubFetcher) RawBinary() bool              { return false }
 
 func TestCompletePathInfoFillsEmptyFields(t *testing.T) {
 	status := &sdk.SdkStatus{PathConfigured: true}

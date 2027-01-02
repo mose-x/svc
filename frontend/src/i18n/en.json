@@ -595,7 +595,7 @@
     "root": {
       "root": {
         "short": "SDK version control",
-        "long": "svc installs, switches and manages multiple versions of 27 SDKs.\nRunning svc with no arguments prints this help; the graphical\napplication starts from its desktop entry (Start menu, Applications\nor the app launcher).\n\nThe commands that predate the CLI keep their original behaviour and\noutput, and are therefore not listed below:\n\n  svc init       One-time shim setup (creates ~/.svc/shims and .svc.rc)\n  svc version    Print the version line\n\nAfter installing an SDK, its commands (node, go, java, ...) are\navailable in every new shell via the shims in ~/.svc/shims."
+        "long": "svc installs, switches and manages multiple versions of 33 SDKs.\nRunning svc with no arguments prints this help; the graphical\napplication starts from its desktop entry (Start menu, Applications\nor the app launcher).\n\nThe commands that predate the CLI keep their original behaviour and\noutput, and are therefore not listed below:\n\n  svc init       One-time shim setup (creates ~/.svc/shims and .svc.rc)\n  svc version    Print the version line\n\nAfter installing an SDK, its commands (node, go, java, ...) are\navailable in every new shell via the shims in ~/.svc/shims."
       }
     },
     "flag": {
@@ -773,6 +773,7 @@
     "path-not-absolute": "The install path must be absolute: {{path}}",
     "system-dir": "Cannot migrate into a system directory: {{path}}",
     "need-sdk": "{{name}} requires {{sdk}}. Please install {{sdk}} first.",
+    "platform-unsupported": "{{sdk}} has no prebuilt binaries for {{platform}}",
     "pm-bundled": "{{name}} ships with {{sdk}}, so there is nothing to install. Use update to move it to the latest version.",
     "composer-manual": "Composer requires a manual download: {{url}}",
     "unknown-package-manager": "Unknown package manager: {{name}}",
