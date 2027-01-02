@@ -274,6 +274,36 @@ func (f *genericFetcher) GetLocalStatus() (*SdkStatus, error) {
 	return st, nil
 }
 
+// digestFromSidecar picks the SHA-256 out of a sidecar file's body. Most
+// sidecars are the sha256sum line ("<hash>  <file>"), but not all: Deno's
+// Windows archives ship PowerShell's Get-FileHash layout
+//
+//	Algorithm : SHA256
+//	Hash      : E596785F62CFF5B634258F31B09BB13DC4ED5D545E8A6DAAD387D48821CA009F
+//	Path      : D:\a\...
+//
+// where the hash is neither the first field nor lowercase. The first token
+// that is a 64-character hex string is the digest in both shapes; "" means
+// the body has none and the caller falls back to its first field.
+func digestFromSidecar(body string) string {
+	for _, f := range strings.Fields(body) {
+		if len(f) != 64 {
+			continue
+		}
+		hexOnly := true
+		for _, c := range f {
+			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+				hexOnly = false
+				break
+			}
+		}
+		if hexOnly {
+			return f
+		}
+	}
+	return ""
+}
+
 // FetchChecksum implements ChecksumFetcher for feeds that publish a
 // SHASUMS256-style manifest next to the archives.
 func (f *genericFetcher) FetchChecksum(version string) (string, error) {
@@ -304,8 +334,10 @@ func (f *genericFetcher) FetchChecksum(version string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		fields := strings.Fields(string(body))
-		if len(fields) > 0 {
+		if sum := digestFromSidecar(string(body)); sum != "" {
+			return sum, nil
+		}
+		if fields := strings.Fields(string(body)); len(fields) > 0 {
 			return fields[0], nil
 		}
 		return "", nil

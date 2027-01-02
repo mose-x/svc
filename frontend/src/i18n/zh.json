@@ -37,7 +37,9 @@
   "categories": {
     "runtime": "运行时 & 语言",
     "build": "构建工具",
-    "mobile": "移动开发"
+    "mobile": "移动开发",
+    "cloud": "云原生",
+    "tools": "命令行工具"
   },
   "detail": {
     "selectSdk": "请选择一个 SDK",
@@ -593,7 +595,7 @@
     "root": {
       "root": {
         "short": "SDK 版本管理",
-        "long": "svc 安装、切换和管理 14 种 SDK 的多个版本。\n不带参数运行 svc 打印本帮助；图形应用从桌面入口启动\n（开始菜单、Applications 或应用启动器）。\n\n早于 CLI 的命令保持原有行为和输出，因此不列在下面：\n\n  svc init       一次性 shim 初始化（创建 ~/.svc/shims 和 .svc.rc）\n  svc version    打印版本行\n\n安装 SDK 后，它的命令（node、go、java……）通过 ~/.svc/shims\n里的 shim 在每个新 shell 中可用。"
+        "long": "svc 安装、切换和管理 27 种 SDK 的多个版本。\n不带参数运行 svc 打印本帮助；图形应用从桌面入口启动\n（开始菜单、Applications 或应用启动器）。\n\n早于 CLI 的命令保持原有行为和输出，因此不列在下面：\n\n  svc init       一次性 shim 初始化（创建 ~/.svc/shims 和 .svc.rc）\n  svc version    打印版本行\n\n安装 SDK 后，它的命令（node、go、java……）通过 ~/.svc/shims\n里的 shim 在每个新 shell 中可用。"
       }
     },
     "flag": {

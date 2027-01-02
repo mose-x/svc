@@ -11,7 +11,7 @@ A cross-platform desktop application for unified management of multiple SDK vers
 ## Features
 
 ### SDK Management
-- **14 SDKs Supported**: Node.js, JDK, Go, Python, Rust, Ruby, .NET, PHP, Perl, Maven, Gradle, Flutter, Android, Dart
+- **27 SDKs Supported**: Node.js, JDK, Go, Python, Rust, Ruby, .NET, PHP, Perl, Bun, Deno, Maven, Gradle, CMake, just, Buf, Flutter, Android, Dart, Helm, Kustomize, k9s, OpenTofu, uv, GitHub CLI, DuckDB, Nushell
 - **One-Click Install**: Fetch available versions from official sources and install with one click
 - **Version Switching**: Quickly switch between installed versions without re-downloading
 - **Reinstall**: Overwrite-install existing versions
@@ -287,7 +287,7 @@ It is documentation only: no binary reads it, and `svc <command> --help` stays t
 
 | Feature | SVC (This Project) | nvm / sdkman / pyenv etc. | VS Code Plugins |
 |---|:---:|:---:|:---:|
-| Unified SDK management (14 types) | ✅ | ❌ Single SDK per tool | ❌ Scattered |
+| Unified SDK management (27 types) | ✅ | ❌ Single SDK per tool | ❌ Scattered |
 | Graphical user interface | ✅ | ❌ CLI only | ✅ |
 | Command line covering the same operations | ✅ | ✅ | ❌ |
 | Auto PATH configuration | ✅ | ⚠️ Requires shell setup | ❌ |

@@ -8,6 +8,8 @@ import {
   CodeOutlined,
   ToolOutlined,
   MobileOutlined,
+  CloudOutlined,
+  AppstoreOutlined,
   InfoCircleOutlined,
 } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
@@ -35,6 +37,8 @@ const CATEGORY_META: Record<string, { icon: React.ReactNode; color: string }> =
     runtime: { icon: <CodeOutlined />, color: '#1677ff' },
     build: { icon: <ToolOutlined />, color: '#722ed1' },
     mobile: { icon: <MobileOutlined />, color: '#13c2c2' },
+    cloud: { icon: <CloudOutlined />, color: '#2f54eb' },
+    tools: { icon: <AppstoreOutlined />, color: '#fa8c16' },
   }
 
 const HomePage: React.FC<HomePageProps> = ({

@@ -13,6 +13,19 @@ export type SdkType =
   | 'flutter'
   | 'android'
   | 'dart'
+  | 'uv'
+  | 'bun'
+  | 'deno'
+  | 'gh'
+  | 'cmake'
+  | 'helm'
+  | 'kustomize'
+  | 'just'
+  | 'nushell'
+  | 'duckdb'
+  | 'k9s'
+  | 'buf'
+  | 'opentofu'
 
 export interface PackageManagerInfo {
   name: string

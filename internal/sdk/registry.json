@@ -11,14 +11,19 @@
         "ruby",
         "dotnet",
         "php",
-        "perl"
+        "perl",
+        "bun",
+        "deno"
       ]
     },
     {
       "key": "build",
       "sdks": [
         "maven",
-        "gradle"
+        "gradle",
+        "cmake",
+        "just",
+        "buf"
       ]
     },
     {
@@ -27,6 +32,24 @@
         "flutter",
         "android",
         "dart"
+      ]
+    },
+    {
+      "key": "cloud",
+      "sdks": [
+        "helm",
+        "kustomize",
+        "k9s",
+        "opentofu"
+      ]
+    },
+    {
+      "key": "tools",
+      "sdks": [
+        "uv",
+        "gh",
+        "duckdb",
+        "nushell"
       ]
     }
   ],
@@ -978,6 +1001,713 @@
             "platform": "arm64",
             "os": "windows"
           }
+        }
+      }
+    },
+    "uv": {
+      "displayName": "uv",
+      "color": "#DE5FE9",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "uv",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true,
+          "windows": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "astral-sh/uv"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "x86_64-unknown-linux-gnu",
+          "linux/arm64": "aarch64-unknown-linux-gnu",
+          "darwin/amd64": "x86_64-apple-darwin",
+          "darwin/arm64": "aarch64-apple-darwin",
+          "windows/amd64": "x86_64-pc-windows-msvc",
+          "windows/arm64": "aarch64-pc-windows-msvc"
+        },
+        "assetSuffixes": {
+          "default": [
+            "-{{target}}.tar.gz"
+          ],
+          "windows": [
+            "-{{target}}.zip"
+          ]
+        },
+        "checksumSidecarSuffix": ".sha256"
+      }
+    },
+    "bun": {
+      "displayName": "Bun",
+      "color": "#F472B6",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "bun",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "oven-sh/bun"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "bun-v"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "linux-x64",
+          "linux/arm64": "linux-aarch64",
+          "darwin/amd64": "darwin-x64",
+          "darwin/arm64": "darwin-aarch64",
+          "windows/amd64": "windows-x64",
+          "windows/arm64": "windows-aarch64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "-{{target}}.zip"
+          ]
+        }
+      }
+    },
+    "deno": {
+      "displayName": "Deno",
+      "color": "#70FFAF",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "deno",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "denoland/deno"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "x86_64-unknown-linux-gnu",
+          "linux/arm64": "aarch64-unknown-linux-gnu",
+          "darwin/amd64": "x86_64-apple-darwin",
+          "darwin/arm64": "aarch64-apple-darwin",
+          "windows/amd64": "x86_64-pc-windows-msvc",
+          "windows/arm64": "aarch64-pc-windows-msvc"
+        },
+        "assetSuffixes": {
+          "default": [
+            "deno-{{target}}.zip"
+          ]
+        },
+        "checksumSidecarSuffix": ".sha256sum"
+      }
+    },
+    "gh": {
+      "displayName": "GitHub CLI",
+      "color": "#24292F",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "gh",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true,
+          "windows": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "cli/cli"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "linux_amd64",
+          "linux/arm64": "linux_arm64",
+          "darwin/amd64": "macOS_amd64",
+          "darwin/arm64": "macOS_arm64",
+          "windows/amd64": "windows_amd64",
+          "windows/arm64": "windows_arm64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "_{{target}}.tar.gz"
+          ],
+          "darwin": [
+            "_{{target}}.zip"
+          ],
+          "windows": [
+            "_{{target}}.zip"
+          ]
+        }
+      }
+    },
+    "cmake": {
+      "displayName": "CMake",
+      "color": "#064F8C",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ],
+          "darwin": [
+            "CMake.app/Contents/bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "cmake",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "Kitware/CMake"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "tagExcludeContains": [
+          "-rc"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "linux-x86_64",
+          "linux/arm64": "linux-aarch64",
+          "darwin/amd64": "macos-universal",
+          "darwin/arm64": "macos-universal",
+          "windows/amd64": "windows-x86_64",
+          "windows/arm64": "windows-arm64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "-{{target}}.tar.gz"
+          ],
+          "windows": [
+            "-{{target}}.zip"
+          ]
+        }
+      }
+    },
+    "helm": {
+      "displayName": "Helm",
+      "color": "#0F1689",
+      "endpoint": "https://get.helm.sh",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "helm",
+            "args": [
+              "version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "helm/helm"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "tagExcludeContains": [
+          "-rc"
+        ],
+        "dateFromPublished": true,
+        "mirrorHost": "get.helm.sh",
+        "platforms": {
+          "linux/amd64": {
+            "platform": "linux-amd64",
+            "ext": "tar.gz"
+          },
+          "linux/arm64": {
+            "platform": "linux-arm64",
+            "ext": "tar.gz"
+          },
+          "darwin/amd64": {
+            "platform": "darwin-amd64",
+            "ext": "tar.gz"
+          },
+          "darwin/arm64": {
+            "platform": "darwin-arm64",
+            "ext": "tar.gz"
+          },
+          "windows/amd64": {
+            "platform": "windows-amd64",
+            "ext": "zip"
+          },
+          "windows/arm64": {
+            "platform": "windows-arm64",
+            "ext": "zip"
+          }
+        },
+        "urlTemplate": "https://get.helm.sh/helm-v{{version}}-{{platform}}.{{ext}}",
+        "fileNameTemplate": "helm-v{{version}}-{{platform}}.{{ext}}",
+        "checksumSidecarSuffix": ".sha256sum"
+      }
+    },
+    "kustomize": {
+      "displayName": "Kustomize",
+      "color": "#326CE5",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "kustomize",
+            "args": [
+              "version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "kubernetes-sigs/kustomize"
+        },
+        "pages": 4,
+        "perPage": 50,
+        "tagPrefixes": [
+          "kustomize/v",
+          "v"
+        ],
+        "tagExcludeContains": [
+          "kyaml",
+          "cmd/",
+          "api/",
+          "pluginator",
+          "pseudo"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "linux_amd64",
+          "linux/arm64": "linux_arm64",
+          "darwin/amd64": "darwin_amd64",
+          "darwin/arm64": "darwin_arm64",
+          "windows/amd64": "windows_amd64",
+          "windows/arm64": "windows_arm64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "_{{target}}.tar.gz"
+          ],
+          "windows": [
+            "_{{target}}.zip"
+          ]
+        }
+      }
+    },
+    "just": {
+      "displayName": "just",
+      "color": "#F59E0B",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "just",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "casey/just"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "x86_64-unknown-linux-musl",
+          "linux/arm64": "aarch64-unknown-linux-musl",
+          "darwin/amd64": "x86_64-apple-darwin",
+          "darwin/arm64": "aarch64-apple-darwin",
+          "windows/amd64": "x86_64-pc-windows-msvc",
+          "windows/arm64": "aarch64-pc-windows-msvc"
+        },
+        "assetSuffixes": {
+          "default": [
+            "-{{target}}.tar.gz"
+          ],
+          "windows": [
+            "-{{target}}.zip"
+          ]
+        }
+      }
+    },
+    "nushell": {
+      "displayName": "Nushell",
+      "color": "#4D9DE0",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "nu",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true,
+          "windows": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "nushell/nushell"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "x86_64-unknown-linux-gnu",
+          "linux/arm64": "aarch64-unknown-linux-gnu",
+          "darwin/amd64": "x86_64-apple-darwin",
+          "darwin/arm64": "aarch64-apple-darwin",
+          "windows/amd64": "x86_64-pc-windows-msvc",
+          "windows/arm64": "aarch64-pc-windows-msvc"
+        },
+        "assetSuffixes": {
+          "default": [
+            "-{{target}}.tar.gz"
+          ],
+          "windows": [
+            "-{{target}}.zip"
+          ]
+        }
+      }
+    },
+    "duckdb": {
+      "displayName": "DuckDB",
+      "color": "#FFF000",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "duckdb",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "duckdb/duckdb"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "linux-amd64",
+          "linux/arm64": "linux-arm64",
+          "darwin/amd64": "osx-amd64",
+          "darwin/arm64": "osx-arm64",
+          "windows/amd64": "windows-amd64",
+          "windows/arm64": "windows-arm64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "duckdb-cli-{{target}}.tar.gz",
+            "duckdb_cli-{{target}}.zip"
+          ],
+          "windows": [
+            "duckdb-cli-{{target}}.zip",
+            "duckdb_cli-{{target}}.zip"
+          ]
+        }
+      }
+    },
+    "k9s": {
+      "displayName": "k9s",
+      "color": "#00B4D8",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "k9s",
+            "args": [
+              "version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "derailed/k9s"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "Linux_amd64",
+          "linux/arm64": "Linux_arm64",
+          "darwin/amd64": "Darwin_amd64",
+          "darwin/arm64": "Darwin_arm64",
+          "windows/amd64": "Windows_amd64",
+          "windows/arm64": "Windows_arm64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "k9s_{{target}}.tar.gz"
+          ],
+          "windows": [
+            "k9s_{{target}}.zip"
+          ]
+        }
+      }
+    },
+    "buf": {
+      "displayName": "Buf",
+      "color": "#F43F5E",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            "bin"
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "buf",
+            "args": [
+              "--version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": true
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "bufbuild/buf"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "Linux-x86_64",
+          "linux/arm64": "Linux-aarch64",
+          "darwin/amd64": "Darwin-x86_64",
+          "darwin/arm64": "Darwin-arm64",
+          "windows/amd64": "Windows-x86_64",
+          "windows/arm64": "Windows-arm64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "buf-{{target}}.tar.gz"
+          ],
+          "windows": [
+            "buf-{{target}}.zip"
+          ]
+        }
+      }
+    },
+    "opentofu": {
+      "displayName": "OpenTofu",
+      "color": "#FFDA18",
+      "endpoint": "https://github.com",
+      "layout": {
+        "binDirs": {
+          "default": [
+            ""
+          ]
+        },
+        "env": {},
+        "verify": {
+          "default": {
+            "command": "tofu",
+            "args": [
+              "version"
+            ]
+          }
+        },
+        "stripTopDir": {
+          "default": false
+        }
+      },
+      "backend": {
+        "kind": "github-releases",
+        "repos": {
+          "default": "opentofu/opentofu"
+        },
+        "pages": 3,
+        "perPage": 30,
+        "tagPrefixes": [
+          "v"
+        ],
+        "tagExcludeContains": [
+          "-rc",
+          "-alpha",
+          "-beta"
+        ],
+        "dateFromPublished": true,
+        "targets": {
+          "linux/amd64": "linux_amd64",
+          "linux/arm64": "linux_arm64",
+          "darwin/amd64": "darwin_amd64",
+          "darwin/arm64": "darwin_arm64",
+          "windows/amd64": "windows_amd64",
+          "windows/arm64": "windows_arm64"
+        },
+        "assetSuffixes": {
+          "default": [
+            "_{{target}}.tar.gz"
+          ],
+          "windows": [
+            "_{{target}}.zip"
+          ]
         }
       }
     }
