@@ -12,6 +12,7 @@ import ProjectsPage from './components/Projects/ProjectsPage'
 import FloatingMenu, {
   MenuTarget,
 } from './components/FloatingMenu/FloatingMenu'
+import { MenuMode, normalizeMenuMode } from './components/FloatingMenu/menuMode'
 import { SdkStatus, SdkType, InstallProgress, ScanProgress } from './types/sdk'
 import {
   GetAllSdkStatus,
@@ -57,6 +58,9 @@ function App() {
   const [minBootDone, setMinBootDone] = useState(false)
   const [scanProgress, setScanProgress] = useState<ScanProgress | null>(null)
   const [appVersion, setAppVersion] = useState('')
+  // The optional floating menu (Settings > Floating menu). Off unless the settings
+  // file says otherwise; the Settings page flips it live through setFloatingMenu.
+  const [floatingMenu, setFloatingMenu] = useState<MenuMode>('off')
 
   // Load settings + app version on mount
   useEffect(() => {
@@ -67,6 +71,9 @@ function App() {
           const lang = s.language || 'zh'
           setLanguage(lang)
           i18n.changeLanguage(lang)
+          // The same file is written by `svc settings set`; an older file
+          // without the field (or a hand-edited value) normalises to "off".
+          setFloatingMenu(normalizeMenuMode(s.floatingMenu))
         }
       })
       .catch((e) => console.error('Failed to load settings:', e))
@@ -143,6 +150,18 @@ function App() {
       window.removeEventListener('focus', bumpRefresh)
     }
   }, [bumpRefresh])
+
+  // settings.json is shared with the CLI: re-read the one setting the app
+  // shell mirrors itself whenever shared state changes or the window regains
+  // focus, so `svc settings set floatingMenu handle` takes effect on return.
+  useEffect(() => {
+    if (stateRev === 0) return
+    GetSettings()
+      .then((s) => {
+        if (s) setFloatingMenu(normalizeMenuMode(s.floatingMenu))
+      })
+      .catch(() => {})
+  }, [stateRev])
 
   useEffect(() => {
     // M3: Track timers per-sdkType so multiple done events don't overwrite
@@ -312,6 +331,7 @@ function App() {
                 onHome={() => setView('home')}
                 onNavigate={handleNavigate}
                 appVersion={appVersion}
+                onFloatingMenuChange={setFloatingMenu}
               />
             ) : view === 'projects' ? (
               <ProjectsPage
@@ -362,6 +382,7 @@ function App() {
               />
             )}
             <FloatingMenu
+              mode={floatingMenu}
               active={view === 'sdk' ? (selectedSdk ? 'system' : 'home') : view}
               onNavigate={handleNavigate}
               onRefresh={bumpRefresh}

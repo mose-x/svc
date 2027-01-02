@@ -30,7 +30,30 @@ type AppSettings struct {
 	GithubMirror    string            `json:"githubMirror"`      // GitHub mirror URL, empty = no replacement
 	GitHubToken     string            `json:"githubToken"`       // base64-encoded GitHub PAT, raises API rate limit 60->5000/h
 	DownloadThreads int               `json:"downloadThreads"`   // download thread count, 0 = default 4
+	FloatingMenu    string            `json:"floatingMenu"`      // "off" | "free" | "handle": the optional floating navigation menu
 	AppPath         string            `json:"appPath,omitempty"` // running app binary path; the Windows console shim forwards `svc` to it
+}
+
+// The accepted values of AppSettings.FloatingMenu. "off" is the default and
+// means the window shows no floating navigation at all; "free" is the
+// draggable clover; "handle" is the compass tab that peeks out of the top edge.
+const (
+	FloatingMenuOff    = "off"
+	FloatingMenuFree   = "free"
+	FloatingMenuHandle = "handle"
+)
+
+// NormalizeFloatingMenu maps anything that is not one of the three documented
+// modes to "off". settings.json files written before the field existed carry
+// no value at all, and a hand-edited typo must not leave the window with a
+// menu mode no code path implements.
+func NormalizeFloatingMenu(mode string) string {
+	switch mode {
+	case FloatingMenuFree, FloatingMenuHandle:
+		return mode
+	default:
+		return FloatingMenuOff
+	}
 }
 
 // SettingsManager manages application settings.
@@ -57,6 +80,7 @@ func NewSettingsManager(homeDir string) *SettingsManager {
 			Language:        "zh",
 			Proxy:           ProxySettings{Enabled: false, Mode: "system"},
 			DownloadThreads: 4,
+			FloatingMenu:    FloatingMenuOff,
 		},
 	}
 	sm.load()
@@ -84,6 +108,10 @@ func (s *SettingsManager) load() {
 		logger.Warn("Failed to parse settings file (%s): %v, using default settings", path, err)
 		return
 	}
+	// The whole file replaces the defaults, so a field that predates this
+	// binary (or was typed by hand) arrives empty here -- bring it back to
+	// the documented default instead of storing "".
+	tmp.FloatingMenu = NormalizeFloatingMenu(tmp.FloatingMenu)
 	s.settings = tmp
 }
 

@@ -56,6 +56,7 @@ func (r *runner) newSettingsCommand() *cobra.Command {
 			}
 			r.printer.KeyValue([]Pair{
 				{Key: r.printer.T("settings.theme", nil), Value: r.themeLabel(result.Settings.Theme)},
+				{Key: r.printer.T("settings.floatingMenu", nil), Value: r.floatingMenuLabel(result.Settings.FloatingMenu)},
 				{Key: r.printer.T("settings.language", nil), Value: orNone(result.Settings.Language)},
 				{Key: r.printer.T("settings.proxy", nil), Value: r.proxyLabel(result.Settings.Proxy)},
 				{Key: r.printer.T("settings.githubMirror", nil), Value: orNone(result.Settings.GithubMirror)},
@@ -83,6 +84,20 @@ func (r *runner) themeLabel(theme string) string {
 		return r.printer.T("settings.themeLight", nil)
 	default:
 		return orNone(theme)
+	}
+}
+
+// floatingMenuLabel translates the stored floating-menu mode with the same
+// three words the GUI's radio group shows. The zero value of a settings file
+// written before the field existed reads as "off", which is also the default.
+func (r *runner) floatingMenuLabel(mode string) string {
+	switch config.NormalizeFloatingMenu(mode) {
+	case config.FloatingMenuFree:
+		return r.printer.T("settings.floatingMenuFree", nil)
+	case config.FloatingMenuHandle:
+		return r.printer.T("settings.floatingMenuHandle", nil)
+	default:
+		return r.printer.T("settings.floatingMenuOff", nil)
 	}
 }
 

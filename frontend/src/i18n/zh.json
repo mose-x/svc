@@ -153,6 +153,10 @@
     "themeSystem": "跟随系统",
     "themeDark": "暗黑",
     "themeLight": "明亮",
+    "floatingMenu": "悬浮菜单",
+    "floatingMenuOff": "关闭",
+    "floatingMenuFree": "自由拖动",
+    "floatingMenuHandle": "顶部拉手",
     "language": "语言",
     "proxy": "代理设置",
     "proxySystem": "系统代理",
@@ -541,7 +545,7 @@
     "settings": {
       "set": {
         "short": "修改一项设置",
-        "long": "修改 <home>/.svc/settings.json 里的一项设置，与 GUI 编辑的是同一个文件。\n\n键及可接受的值：\n\n  theme             system | dark | light\n  language          zh | en\n  downloadThreads   1 | 2 | 4 | 8\n  githubMirror      任意 URL，留空清除\n  proxy.enabled     true | false\n  proxy.mode        system | custom\n  proxy.url         任意 URL\n  proxy.protocol    http | socks5\n  installPath       绝对路径，或 'default' 移回默认\n\n两个键在这里被拒绝，因为另有命令负责：GitHub 令牌归 'svc settings token'，它从 stdin 读取而不是参数，因此不会进 shell 历史；下载端点归 'svc endpoints set'。\n\n'installPath' 不是改一个字段：它把整棵 SDK 树拷到新目录，把旧的备份到桌面，在那里重跑 shim 初始化，再删除原目录。做这些之前会询问，--install-path 生效期间拒绝执行。"
+        "long": "修改 <home>/.svc/settings.json 里的一项设置，与 GUI 编辑的是同一个文件。\n\n键及可接受的值：\n\n  theme             system | dark | light\n  floatingMenu      off | free | handle\n  language          zh | en\n  downloadThreads   1 | 2 | 4 | 8\n  githubMirror      任意 URL，留空清除\n  proxy.enabled     true | false\n  proxy.mode        system | custom\n  proxy.url         任意 URL\n  proxy.protocol    http | socks5\n  installPath       绝对路径，或 'default' 移回默认\n\n两个键在这里被拒绝，因为另有命令负责：GitHub 令牌归 'svc settings token'，它从 stdin 读取而不是参数，因此不会进 shell 历史；下载端点归 'svc endpoints set'。\n\n'installPath' 不是改一个字段：它把整棵 SDK 树拷到新目录，把旧的备份到桌面，在那里重跑 shim 初始化，再删除原目录。做这些之前会询问，--install-path 生效期间拒绝执行。"
       },
       "token": {
         "short": "存储或清除 GitHub 令牌",

@@ -65,6 +65,7 @@ const (
 // because it does not edit a field: it moves the whole tree.
 const (
 	settingTheme           = "theme"
+	settingFloatingMenu    = "floatingMenu"
 	settingLanguage        = "language"
 	settingDownloadThreads = "downloadThreads"
 	settingGithubMirror    = "githubMirror"
@@ -84,6 +85,7 @@ const (
 // not mention it, and the refusal names the right command itself.
 var settingsKeys = []string{
 	settingTheme,
+	settingFloatingMenu,
 	settingLanguage,
 	settingDownloadThreads,
 	settingGithubMirror,
@@ -116,6 +118,7 @@ var settingsOwnCommand = map[string]string{
 // downloader was never tested with is not a setting.
 var settingChoices = map[string][]string{
 	settingTheme:           {"system", "dark", "light"},
+	settingFloatingMenu:    {config.FloatingMenuOff, config.FloatingMenuFree, config.FloatingMenuHandle},
 	settingLanguage:        {"zh", "en"},
 	settingDownloadThreads: {"1", "2", "4", "8"},
 	settingProxyEnabled:    {"true", "false"},
@@ -168,6 +171,8 @@ func applySetting(current config.AppSettings, key, value string) (config.AppSett
 	switch key {
 	case settingTheme:
 		current.Theme = value
+	case settingFloatingMenu:
+		current.FloatingMenu = value
 	case settingLanguage:
 		current.Language = value
 	case settingDownloadThreads:

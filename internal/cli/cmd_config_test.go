@@ -33,6 +33,7 @@ func seededSettings(t *testing.T) func(home string) {
 			GithubMirror:    "https://ghfast.top",
 			GitHubToken:     base64.StdEncoding.EncodeToString([]byte(rawToken)),
 			DownloadThreads: 8,
+			FloatingMenu:    config.FloatingMenuHandle,
 		})
 	}
 }
@@ -45,7 +46,7 @@ func TestSettingsShowReportsTheEffectiveSettings(t *testing.T) {
 		}
 
 		text := s.stdout.String()
-		for _, key := range []string{"settings.theme", "settings.language", "settings.proxy",
+		for _, key := range []string{"settings.theme", "settings.floatingMenu", "settings.language", "settings.proxy",
 			"settings.githubMirror", "settings.githubToken", "settings.downloadThreads", "settings.installPath"} {
 			if want := catalogWord(t, "en", key, nil); !strings.Contains(text, want) {
 				t.Errorf("stdout does not carry the label %q (%s):\n%s", want, key, text)
@@ -53,6 +54,7 @@ func TestSettingsShowReportsTheEffectiveSettings(t *testing.T) {
 		}
 		for _, want := range []string{
 			catalogWord(t, "en", "settings.themeDark", nil),
+			catalogWord(t, "en", "settings.floatingMenuHandle", nil),
 			"en",
 			catalogWord(t, "en", "settings.proxyCustom", nil),
 			"http://127.0.0.1:7890",

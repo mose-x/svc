@@ -1676,3 +1676,207 @@ body,
   background: rgba(0, 0, 0, 0.86);
   color: #fff;
 }
+
+/* === Floating menu, "handle" mode (Settings > Floating menu > Top handle) ===
+   A compass knob docked at the top centre with a quarter of it tucked above
+   the content edge; clicking it slides the knob into view and drops a tray
+   with the four destinations + refresh. The tray captions sit below the
+   circles: the top edge leaves no room above. */
+.handle-menu {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.hm-knob {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin-top: -12px; /* 1/4 of the knob stays above the edge while closed */
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--svc-gray-303030);
+  background: rgba(26, 26, 26, 0.86);
+  color: var(--svc-gray-e8e8e8);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(140%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  transition:
+    transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1),
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.light .hm-knob {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: var(--svc-gray-d9d9d9);
+  color: var(--svc-gray-333);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+}
+
+.hm-knob:hover,
+.handle-menu.open .hm-knob {
+  color: var(--svc-color-primary);
+  border-color: var(--svc-color-primary);
+}
+
+.handle-menu.open .hm-knob {
+  transform: translateY(20px) rotate(45deg);
+}
+
+.hm-tray {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--svc-gray-303030);
+  background: rgba(26, 26, 26, 0.88);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -18px) scale(0.92);
+  transform-origin: 50% 0;
+  transition:
+    transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 0.16s ease;
+}
+
+.handle-menu.open .hm-tray {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.light .hm-tray {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: var(--svc-gray-d9d9d9);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
+}
+
+.hm-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--svc-gray-e8e8e8);
+  font-size: 18px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.light .hm-btn {
+  color: var(--svc-gray-333);
+}
+
+.hm-btn:hover,
+.hm-btn:focus-visible {
+  background: var(--svc-color-primary);
+  border-color: var(--svc-color-primary);
+  color: #fff;
+}
+
+.hm-btn.active {
+  color: var(--svc-color-primary);
+  border-color: var(--svc-color-primary);
+}
+
+.hm-btn.active:hover {
+  color: #fff;
+}
+
+/* While the refresh spins the icon must stay visible on its hover fill:
+   white on the primary background when hovered, primary when not. */
+.hm-btn.spinning {
+  color: var(--svc-color-primary);
+  border-color: var(--svc-color-primary);
+}
+
+.hm-btn.spinning:hover,
+.hm-btn.spinning:focus-visible {
+  color: #fff;
+}
+
+.hm-sep {
+  width: 1px;
+  height: 22px;
+  background: var(--svc-gray-303030);
+}
+
+.light .hm-sep {
+  background: var(--svc-gray-e8e8e8);
+}
+
+/* Caption under the hovered circle (the clover's .fm-tip sits above instead). */
+.hm-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  transform: translate(-50%, -4px);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.86);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 5;
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
+}
+
+.hm-btn:hover::after,
+.hm-btn:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@supports not (
+  (backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))
+) {
+  .hm-knob,
+  .hm-tray {
+    background: var(--svc-gray-1a1a1a);
+  }
+
+  .light .hm-knob,
+  .light .hm-tray {
+    background: var(--svc-color-white);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-knob,
+  .hm-tray,
+  .hm-btn {
+    transition: none !important;
+  }
+}
