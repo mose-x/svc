@@ -376,3 +376,29 @@ func TestNewSdkTagToVersion(t *testing.T) {
 		}
 	}
 }
+
+// TestDigestFromSidecar pins the sidecar shapes the new SDKs ship: the plain
+// sha256sum line (uv, helm, deno on unix) and PowerShell's Get-FileHash block
+// (deno's Windows archives), which a naive "first field" read turned into a
+// checksum mismatch (exit 4) on the Windows VM.
+func TestDigestFromSidecar(t *testing.T) {
+	const sum = "ca251cc3a3e5372d6e3e45fe897f618b85b810996d23397d5c07c2581e7d0b85"
+	cases := []struct {
+		name string
+		body string
+		want string
+	}{
+		{"sha256sum line", sum + "  deno-aarch64-apple-darwin.zip\n", sum},
+		{"hash only", sum + "\n", sum},
+		{"powershell Get-FileHash block",
+			"\nAlgorithm : SHA256\nHash      : " + strings.ToUpper(sum) + "\nPath      : D:\\a\\deno\\deno\\target\\release\\x.zip\n",
+			strings.ToUpper(sum)},
+		{"no digest", "not a checksum\n", ""},
+		{"short hex token is not a sha256", "abc123  file.zip\n", ""},
+	}
+	for _, tc := range cases {
+		if got := digestFromSidecar(tc.body); got != tc.want {
+			t.Errorf("%s: digestFromSidecar = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
